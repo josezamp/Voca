@@ -11,9 +11,11 @@ internal static class Program
     public static void Main()
     {
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
-        var directory = Environment.GetEnvironmentVariable("VOCA_LYRICS_DIRECTORY") ??
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Voca", "Lyrics", "youtube-music");
+        var appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Voca");
+        var custom = Environment.GetEnvironmentVariable("VOCA_LYRICS_DIRECTORY");
+        var directory = custom ?? Path.Combine(appData, "Lyrics", "youtube-music");
+        // Con una carpeta portable o aislada, el tamaño de la ventana se guarda junto a sus letras.
+        var bounds = Path.Combine(custom ?? appData, "window.txt");
         using var http = new HttpClient {
             BaseAddress = new Uri("https://lrclib.net/api/"), Timeout = TimeSpan.FromSeconds(12),
             MaxResponseContentBufferSize = 8 * 1024 * 1024
@@ -22,7 +24,7 @@ internal static class Program
         if (Environment.GetEnvironmentVariable("VOCA_LRCLIB_CONTACT") is { Length: > 0 } contact &&
             System.Net.Http.Headers.ProductInfoHeaderValue.TryParse($"({contact})", out var info))
             http.DefaultRequestHeaders.UserAgent.Add(info);
-        var window = new LyricsWindow(new LocalLyrics(directory), new LrclibClient(http));
+        var window = new LyricsWindow(new LocalLyrics(directory), new LrclibClient(http), bounds);
         app.MainWindow = window;
         if (Console.IsInputRedirected)
         {

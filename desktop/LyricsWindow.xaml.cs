@@ -18,17 +18,27 @@ internal partial class LyricsWindow : Window
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(60) };
     private Lyrics lyrics = Lyrics.Empty;
     private string? loadError;
+    private readonly string? boundsFile;
+    // El navegador puede terminar el proceso sin cerrar la ventana: se guarda poco después de mover o redimensionar.
+    private readonly DispatcherTimer boundsSaver = new() { Interval = TimeSpan.FromMilliseconds(600) };
+    private const double CurrentSize = 23, CurrentLineHeight = 26, NextSize = 15, MinScale = 0.6;
 
-    public LyricsWindow(LocalLyrics library, LrclibClient client)
+    public LyricsWindow(LocalLyrics library, LrclibClient client, string? boundsFile = null)
     {
         InitializeComponent();
         this.library = library;
         this.client = client;
+        this.boundsFile = boundsFile;
         var work = SystemParameters.WorkArea;
         Width = Math.Min(Width, work.Width);
         Left = work.Left + (work.Width - Width) / 2;
         Top = Math.Max(work.Top, work.Bottom - Height - 24);
+        LoadBounds();
         timer.Tick += (_, _) => RenderLyrics();
+        boundsSaver.Tick += (_, _) => { boundsSaver.Stop(); SaveBounds(); };
+        SizeChanged += (_, _) => QueueSaveBounds();
+        LocationChanged += (_, _) => QueueSaveBounds();
+        Closing += (_, _) => { boundsSaver.Stop(); SaveBounds(); };
         Closed += (_, _) => { timer.Stop(); ReleaseSearch(); };
         Receive(PlaybackFrame.Idle);
     }
@@ -82,8 +92,81 @@ internal partial class LyricsWindow : Window
             current = loadError ?? (search?.Results.Length > 0 ? "Elegí una versión en Buscar letra" : "Buscá una letra o vinculá un .lrc");
             next = search?.Message ?? "";
         }
-        if (Current.Text != current) Current.Text = current;
-        if (NextLine.Text != next) NextLine.Text = next;
+        if (Current.Text == current && NextLine.Text == next) return;
+        Current.Text = current;
+        NextLine.Text = next;
+        FitLyrics();
+    }
+
+    private void LyricsAreaSizeChanged(object sender, SizeChangedEventArgs e) => FitLyrics();
+
+    // Las líneas largas se ajustan al ancho. Si aun así no entran en el alto disponible,
+    // se reduce la letra hasta MinScale; al agrandar la ventana vuelve al tamaño normal.
+    private void FitLyrics()
+    {
+        double width = LyricsArea.ActualWidth, height = LyricsArea.ActualHeight;
+        if (width <= 0 || height <= 0) return;
+        for (var scale = 1.0; ; scale -= 0.05)
+        {
+            scale = Math.Max(scale, MinScale);
+            Current.FontSize = CurrentSize * scale;
+            Current.LineHeight = CurrentLineHeight * scale;
+            NextLine.FontSize = NextSize * scale;
+            LyricsPanel.Measure(new Size(width, double.PositiveInfinity));
+            if (LyricsPanel.DesiredSize.Height <= height || scale <= MinScale) break;
+        }
+    }
+
+    private void LoadBounds()
+    {
+        if (boundsFile is null) return;
+        try
+        {
+            if (!File.Exists(boundsFile)) return;
+            var values = File.ReadAllText(boundsFile).Split(';')
+                .Select(v => double.Parse(v, NumberStyles.Float, CultureInfo.InvariantCulture)).ToArray();
+            if (values.Length != 4 || values.Any(v => !double.IsFinite(v))) return;
+            var (left, top, width, height) = (values[0], values[1], values[2], values[3]);
+            var work = SystemParameters.WorkArea;
+            Width = Math.Clamp(width, MinWidth, Math.Max(MinWidth, work.Width));
+            Height = Math.Clamp(height, MinHeight, Math.Max(MinHeight, work.Height));
+            // Solo se recupera la posición si la ventana queda visible en los monitores actuales.
+            var screen = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+                SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+            if (screen.Contains(new Point(left + 40, top + 15)) && screen.Contains(new Point(left + Width - 40, top + 15)))
+            {
+                Left = left;
+                Top = top;
+            }
+            else
+            {
+                Left = work.Left + (work.Width - Width) / 2;
+                Top = Math.Max(work.Top, work.Bottom - Height - 24);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException or OverflowException)
+        {
+            // Un archivo dañado no impide abrir la ventana con el tamaño por defecto.
+        }
+    }
+
+    private void QueueSaveBounds()
+    {
+        if (boundsFile is null || !IsLoaded) return;
+        boundsSaver.Stop();
+        boundsSaver.Start();
+    }
+
+    private void SaveBounds()
+    {
+        if (boundsFile is null || WindowState != WindowState.Normal) return;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(boundsFile)!);
+            File.WriteAllText(boundsFile, string.Join(";", new[] { Left, Top, Width, Height }
+                .Select(v => Math.Round(v).ToString(CultureInfo.InvariantCulture))));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     private LyricsSearch GetSearch()

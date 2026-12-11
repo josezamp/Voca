@@ -1,9 +1,14 @@
 <Window x:Class="Voca.LyricsWindow" x:ClassModifier="internal"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Voca" Width="528" Height="206" WindowStyle="None" ResizeMode="NoResize"
+    Title="Voca" Width="528" Height="206" MinWidth="380" MinHeight="180" WindowStyle="None" ResizeMode="CanResize"
     Topmost="True" ShowActivated="False" AllowsTransparency="True" Background="Transparent"
     FontFamily="Segoe UI" UseLayoutRounding="True">
+    <WindowChrome.WindowChrome>
+        <!-- Sin barra de título: los bordes de 8 px permiten cambiar el ancho y el alto. -->
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="8" GlassFrameThickness="0"
+                      CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
     <Window.Resources>
         <Style TargetType="Button">
             <Setter Property="Foreground" Value="#E4E3EF"/>
@@ -25,6 +30,8 @@
             </Setter>
         </Style>
     </Window.Resources>
+    <!-- Fondo casi invisible: sin él, los clics en las esquinas transparentes atraviesan la ventana y no se puede redimensionar. -->
+    <Grid Background="#01000000">
     <Border CornerRadius="16" BorderBrush="#625F74" BorderThickness="1" Background="#F2191923" Padding="18,12">
         <Grid>
             <Grid.RowDefinitions>
@@ -45,12 +52,14 @@
             </Grid>
             <TextBlock x:Name="Track" AutomationProperties.AutomationId="Track" Grid.Row="1" VerticalAlignment="Bottom"
                        FontSize="12" Foreground="#BCB6D3" TextTrimming="CharacterEllipsis"/>
-            <StackPanel Grid.Row="2" VerticalAlignment="Center">
-                <TextBlock x:Name="Current" AutomationProperties.AutomationId="Current" FontWeight="SemiBold"
-                           FontSize="23" LineHeight="26" MaxHeight="52" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Foreground="#FAF8FF"/>
-                <TextBlock x:Name="NextLine" AutomationProperties.AutomationId="NextLine" Margin="0,2,0,0"
-                           FontSize="15" Foreground="#C1BBCD" TextTrimming="CharacterEllipsis"/>
-            </StackPanel>
+            <Grid x:Name="LyricsArea" Grid.Row="2" ClipToBounds="True" SizeChanged="LyricsAreaSizeChanged">
+                <StackPanel x:Name="LyricsPanel" VerticalAlignment="Center">
+                    <TextBlock x:Name="Current" AutomationProperties.AutomationId="Current" FontWeight="SemiBold"
+                               FontSize="23" LineHeight="26" TextWrapping="Wrap" Foreground="#FAF8FF"/>
+                    <TextBlock x:Name="NextLine" AutomationProperties.AutomationId="NextLine" Margin="0,2,0,0"
+                               FontSize="15" TextWrapping="Wrap" Foreground="#C1BBCD"/>
+                </StackPanel>
+            </Grid>
             <TextBlock x:Name="Status" AutomationProperties.AutomationId="Status" Grid.Row="3" VerticalAlignment="Bottom"
                        FontSize="12" Foreground="#B4A4FF"/>
             <StackPanel Grid.Row="3" x:Name="DelayControls" HorizontalAlignment="Right" Orientation="Horizontal">
@@ -63,4 +72,8 @@
             </StackPanel>
         </Grid>
     </Border>
+    <Path Data="M10,0 L0,10 M10,4 L4,10 M10,8 L8,10" Stroke="#7A7690" StrokeThickness="1.2"
+          HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,5,5"
+          IsHitTestVisible="False"/>
+    </Grid>
 </Window>

@@ -1,6 +1,6 @@
 # Voca
 
-Voca muestra la letra de YouTube Music en una ventana flotante de Windows. Mové la ventana desde el encabezado. La primera línea sigue la posición de la canción y la segunda anticipa la que viene. El audio sigue saliendo del navegador.
+Voca muestra la letra de YouTube Music en una ventana flotante de Windows. Mové la ventana desde el encabezado y arrastrá cualquier borde o esquina para cambiar el ancho y el alto. Las líneas largas se reparten en varios renglones y, si no entran, la letra se achica. Voca recuerda el tamaño y la posición en `%LOCALAPPDATA%\Voca\window.txt`. La primera línea sigue la posición de la canción y la segunda anticipa la que viene. El audio sigue saliendo del navegador.
 
 ## Instalación
 
