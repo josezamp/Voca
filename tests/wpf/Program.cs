@@ -65,6 +65,15 @@ internal class Program
             fixture.FinishLate.TrySetResult(true);
             await Task.Delay(100);
             Check(window.Current.Text == "Dos" && library.Load(other.Id!).Count == 0, "respuesta tardía aislada por video");
+            Click(window.LyricsOnlyButton);
+            // Con el mouse encima, el modo solo letra muestra los controles: la prueba acepta ambos casos.
+            bool hidden = window.Header.Opacity == 0 && window.DelayControls.Opacity == 0 &&
+                window.Panel.Background == System.Windows.Media.Brushes.Transparent;
+            Check((hidden || window.IsMouseOver) && window.Current.Opacity == 1 && window.Current.Text == "Dos",
+                "solo letra oculta todo menos la letra");
+            Click(window.LyricsOnlyButton);
+            Check(window.Header.Opacity == 1 && window.DelayControls.Opacity == 1 &&
+                window.Panel.Background != System.Windows.Media.Brushes.Transparent, "volver a la ventana completa");
             window.Close();
 
             window = new LyricsWindow(new LocalLyrics(dir.FullName), client);
@@ -86,6 +95,25 @@ internal class Program
             int count = fixture.Requests.Count;
             Click(picker.SubmitSearch);
             Check(fixture.Requests.Count == count && library.Load(video.Id!).LrclibId == 2, "respeta Retry-After");
+            window.Close();
+
+            var bounds = Path.Combine(dir.FullName, "window.txt");
+            window = new LyricsWindow(library, client, bounds);
+            window.Show();
+            Click(window.LyricsOnlyButton);
+            window.Close();
+            window = new LyricsWindow(library, client, bounds);
+            window.Show();
+            Check(File.ReadAllText(bounds).EndsWith(";1") && window.LyricsPanel.Effect is not null &&
+                (window.Header.Opacity == 0 || window.IsMouseOver), "recordar el modo solo letra al reabrir");
+            Click(window.LyricsOnlyButton);
+            window.Close();
+            window = new LyricsWindow(library, client, bounds);
+            Check(File.ReadAllText(bounds).EndsWith(";0") && window.Header.Opacity == 1, "recordar la ventana completa al reabrir");
+            window.Close();
+            File.WriteAllText(bounds, "10;20;600;250");
+            window = new LyricsWindow(library, client, bounds);
+            Check(window.Width == 600 && window.Header.Opacity == 1, "leer window.txt sin el modo");
         }
         finally
         {

@@ -1,6 +1,6 @@
 # Voca
 
-Voca muestra la letra de YouTube Music en una ventana flotante de Windows. Mové la ventana desde el encabezado y arrastrá cualquier borde o esquina para cambiar el ancho y el alto. Las líneas largas se reparten en varios renglones y, si no entran, la letra se achica. Voca recuerda el tamaño y la posición en `%LOCALAPPDATA%\Voca\window.txt`. La primera línea sigue la posición de la canción y la segunda anticipa la que viene. El audio sigue saliendo del navegador.
+Voca muestra la letra de YouTube Music en una ventana flotante de Windows. Mové la ventana desde el encabezado y arrastrá cualquier borde o esquina para cambiar el ancho y el alto. Las líneas largas se reparten en varios renglones y, si no entran, la letra se achica. Voca recuerda el tamaño, la posición y el modo **solo letra** en `%LOCALAPPDATA%\Voca\window.txt`. La primera línea sigue la posición de la canción y la segunda anticipa la que viene. El audio sigue saliendo del navegador.
 
 ## Instalación
 
@@ -18,6 +18,7 @@ Para actualizar sobre una instalación en uso, cerrá la ventana de Voca antes d
 ## Uso y prueba rápida
 
 - Cuando falta una letra, el escritorio busca el título y el artista en LRCLIB. **Buscar letra** permite corregir esos datos y comparar grabaciones por álbum y duración. **Usar esta letra** guarda la versión elegida en tu PC. Una canción ya vinculada se abre directamente desde el disco. Podés elegir otra versión cuando quieras.
+- El botón del ojo, en el encabezado, activa el modo **solo letra**: desaparecen el fondo, el encabezado y los controles, y la letra queda con una sombra para leerse sobre cualquier fondo. Al pasar el mouse por la ventana reaparece todo; volvé a pulsar el ojo para salir del modo. Voca lo recuerda al reabrirse.
 - **−0,5 s** adelanta la letra y **+0,5 s** la atrasa. Los clics se acumulan, incluso en pausa. El valor central indica el ajuste total para ese video y se suma al efecto de las marcas del archivo. Cambiar la letra del mismo video conserva su ajuste.
 
 - Podés asociar `examples\prueba.lrc` a cualquier canción para probar los tiempos. Al pasar por 3 s aparece «Segunda línea». En pausa se mantiene fija. Si saltás a 12 s aparece «Cuarta línea» y al volver a 1 s reaparece «Primera línea».

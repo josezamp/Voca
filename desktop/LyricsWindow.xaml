@@ -3,7 +3,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="Voca" Width="528" Height="206" MinWidth="380" MinHeight="180" WindowStyle="None" ResizeMode="CanResize"
     Topmost="True" ShowActivated="False" AllowsTransparency="True" Background="Transparent"
-    FontFamily="Segoe UI" UseLayoutRounding="True">
+    FontFamily="Segoe UI" UseLayoutRounding="True"
+    MouseEnter="WindowHover" MouseLeave="WindowHover">
     <WindowChrome.WindowChrome>
         <!-- Sin barra de título: los bordes de 8 px permiten cambiar el ancho y el alto. -->
         <WindowChrome CaptionHeight="0" ResizeBorderThickness="8" GlassFrameThickness="0"
@@ -32,17 +33,21 @@
     </Window.Resources>
     <!-- Fondo casi invisible: sin él, los clics en las esquinas transparentes atraviesan la ventana y no se puede redimensionar. -->
     <Grid Background="#01000000">
-    <Border CornerRadius="16" BorderBrush="#625F74" BorderThickness="1" Background="#F2191923" Padding="18,12">
+    <Border x:Name="Panel" CornerRadius="16" BorderBrush="#625F74" BorderThickness="1" Background="#F2191923" Padding="18,12">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="30"/><RowDefinition Height="26"/><RowDefinition Height="*"/><RowDefinition Height="27"/>
             </Grid.RowDefinitions>
-            <Grid Background="Transparent" MouseLeftButtonDown="DragHeader">
+            <Grid x:Name="Header" Background="Transparent" MouseLeftButtonDown="DragHeader">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Path Data="M0,5 L4,13 L9,1 M10,9 L13,14 L18,4" Stroke="#B4A4FF" StrokeThickness="2.5"/>
                     <TextBlock Text="Voca" Margin="9,0,0,0" FontSize="16" FontWeight="SemiBold" Foreground="#F6F5FB"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="LyricsOnlyButton" Content="&#xE890;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                            FontSize="14" Margin="0,0,6,0" Padding="8,0" Background="Transparent"
+                            ToolTip="Solo letra: ocultar todo lo demás hasta pasar el mouse"
+                            AutomationProperties.Name="Mostrar solo la letra" Click="LyricsOnlyClick"/>
                     <Button x:Name="FindButton" Content="Buscar letra" ToolTip="Buscar una versión sincronizada en LRCLIB"
                             Click="FindClick" Margin="0,0,6,0" Background="#514875"/>
                     <Button x:Name="ImportButton" Content="Vincular .lrc" AutomationProperties.Name="Vincular archivo LRC" Click="ImportClick"/>
@@ -72,7 +77,7 @@
             </StackPanel>
         </Grid>
     </Border>
-    <Path Data="M10,0 L0,10 M10,4 L4,10 M10,8 L8,10" Stroke="#7A7690" StrokeThickness="1.2"
+    <Path x:Name="Grip" Data="M10,0 L0,10 M10,4 L4,10 M10,8 L8,10" Stroke="#7A7690" StrokeThickness="1.2"
           HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,5,5"
           IsHitTestVisible="False"/>
     </Grid>

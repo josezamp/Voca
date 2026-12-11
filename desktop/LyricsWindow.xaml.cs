@@ -2,6 +2,8 @@ using System.IO;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using Microsoft.Win32;
 
@@ -21,6 +23,10 @@ internal partial class LyricsWindow : Window
     private readonly string? boundsFile;
     // El navegador puede terminar el proceso sin cerrar la ventana: se guarda poco después de mover o redimensionar.
     private readonly DispatcherTimer boundsSaver = new() { Interval = TimeSpan.FromMilliseconds(600) };
+    // Modo solo letra: el panel y los controles desaparecen mientras el mouse no está sobre la ventana.
+    private bool lyricsOnly;
+    private readonly Brush panelBackground, panelBorder;
+    private static readonly DropShadowEffect LyricsShadow = CreateShadow();
     private const double CurrentSize = 23, CurrentLineHeight = 26, NextSize = 15, MinScale = 0.6;
 
     public LyricsWindow(LocalLyrics library, LrclibClient client, string? boundsFile = null)
@@ -29,11 +35,14 @@ internal partial class LyricsWindow : Window
         this.library = library;
         this.client = client;
         this.boundsFile = boundsFile;
+        panelBackground = Panel.Background;
+        panelBorder = Panel.BorderBrush;
         var work = SystemParameters.WorkArea;
         Width = Math.Min(Width, work.Width);
         Left = work.Left + (work.Width - Width) / 2;
         Top = Math.Max(work.Top, work.Bottom - Height - 24);
         LoadBounds();
+        ApplyChrome();
         timer.Tick += (_, _) => RenderLyrics();
         boundsSaver.Tick += (_, _) => { boundsSaver.Stop(); SaveBounds(); };
         SizeChanged += (_, _) => QueueSaveBounds();
@@ -125,7 +134,9 @@ internal partial class LyricsWindow : Window
             if (!File.Exists(boundsFile)) return;
             var values = File.ReadAllText(boundsFile).Split(';')
                 .Select(v => double.Parse(v, NumberStyles.Float, CultureInfo.InvariantCulture)).ToArray();
-            if (values.Length != 4 || values.Any(v => !double.IsFinite(v))) return;
+            // window.txt: izquierda;arriba;ancho;alto y, desde el modo solo letra, un quinto valor 0 o 1.
+            if (values.Length is not (4 or 5) || values.Any(v => !double.IsFinite(v))) return;
+            lyricsOnly = values.Length == 5 && values[4] == 1;
             var (left, top, width, height) = (values[0], values[1], values[2], values[3]);
             var work = SystemParameters.WorkArea;
             Width = Math.Clamp(width, MinWidth, Math.Max(MinWidth, work.Width));
@@ -163,7 +174,7 @@ internal partial class LyricsWindow : Window
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(boundsFile)!);
-            File.WriteAllText(boundsFile, string.Join(";", new[] { Left, Top, Width, Height }
+            File.WriteAllText(boundsFile, string.Join(";", new[] { Left, Top, Width, Height, lyricsOnly ? 1 : 0 }
                 .Select(v => Math.Round(v).ToString(CultureInfo.InvariantCulture))));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
@@ -255,6 +266,38 @@ internal partial class LyricsWindow : Window
     private void DragHeader(object sender, MouseButtonEventArgs e)
     {
         if (e.LeftButton == MouseButtonState.Pressed) DragMove();
+    }
+
+    private void LyricsOnlyClick(object sender, RoutedEventArgs e)
+    {
+        lyricsOnly = !lyricsOnly;
+        ApplyChrome();
+        QueueSaveBounds();
+    }
+
+    private void WindowHover(object sender, MouseEventArgs e) => ApplyChrome();
+
+    // Se usa Opacity y no Visibility para que la letra no cambie de lugar al mostrar u ocultar los controles.
+    private void ApplyChrome()
+    {
+        LyricsOnlyButton.Content = lyricsOnly ? "\uE8F4" : "\uE890";
+        LyricsOnlyButton.ToolTip = lyricsOnly ? "Mostrar la ventana completa" : "Solo letra: ocultar todo lo demás hasta pasar el mouse";
+        System.Windows.Automation.AutomationProperties.SetName(LyricsOnlyButton,
+            lyricsOnly ? "Mostrar la ventana completa" : "Mostrar solo la letra");
+        var hide = lyricsOnly && !IsMouseOver;
+        Panel.Background = hide ? Brushes.Transparent : panelBackground;
+        Panel.BorderBrush = hide ? Brushes.Transparent : panelBorder;
+        foreach (var element in new UIElement[] { Header, Track, Status, DelayControls, Grip })
+            element.Opacity = hide ? 0 : 1;
+        // Sin fondo, la sombra mantiene la letra legible sobre cualquier color.
+        LyricsPanel.Effect = lyricsOnly ? LyricsShadow : null;
+    }
+
+    private static DropShadowEffect CreateShadow()
+    {
+        var shadow = new DropShadowEffect { Color = Colors.Black, ShadowDepth = 0, BlurRadius = 8, Opacity = 0.95 };
+        shadow.Freeze();
+        return shadow;
     }
 
     private void CloseClick(object sender, RoutedEventArgs e) => Close();
