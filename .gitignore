@@ -1,0 +1,12 @@
+artifacts/
+bin/
+obj/
+node_modules/
+.vs/
+*.user
+*.log
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+.claude/settings.local.json

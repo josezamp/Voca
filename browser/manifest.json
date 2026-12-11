@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "Voca · YouTube Music",
+  "version": "0.2.0",
+  "description": "Muestra tus letras locales en una ventana flotante de Windows.",
+  "minimum_chrome_version": "111",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAukYBnTHM5FlroqxSrTk/Q0/7zBWrDll8GlFlvVC5QysurpD9KTO/+y3F6FpWI3ZQrPg1s8cwASslqyUtQq5yOXXzzsQ5nZP7iXhmb8phD3G0O9b33dfRRBneSB+78X7h9vDFFwTLEWcw6LltpRrl6dKcG3Jyn3v6+OSvsCg2UKEQQtwrUoXlLgfxeckwY+GOLGqM+tDE2iODHcRDLvVbiuXMxl0QTyfJZei/zJgMj5bjU9gkf3fiU4OSeaohtMWBqsjzl3+Dvsz210r+M5w9qhVFA8ljkZIqoBMrLSyDFdsIyQ5Hbyn5zMdpd5uFv9KWvtL917NQ01FEtVvCYeQC+QIDAQAB",
+  "permissions": [
+    "nativeMessaging"
+  ],
+  "action": {
+    "default_title": "Abrir Voca"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://music.youtube.com/*"
+      ],
+      "js": [
+        "relay.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://music.youtube.com/*"
+      ],
+      "js": [
+        "youtube-music.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+# Voca
+
+Voca muestra la letra de YouTube Music en una ventana flotante de Windows. Mové la ventana desde el encabezado. La primera línea sigue la posición de la canción y la segunda anticipa la que viene. El audio sigue saliendo del navegador.
+
+## Instalación
+
+Usá Windows x64 con .NET Desktop Runtime 10 y Chrome o Edge. Conservá la carpeta del proyecto o del paquete en su ubicación definitiva, porque el navegador guarda la ruta del ejecutable.
+
+1. Si partís del código fuente, instalá .NET SDK 10 y Node.js 24 o posterior y ejecutá `.\scripts\Preparar-Voca.ps1` en PowerShell desde esta carpeta. El paquete compilado ya incluye `artifacts`.
+2. Ejecutá `.\scripts\Registrar-Voca.ps1`. Registra el host en el usuario actual. Podés elegir un único navegador con `-Browser Edge` o `-Browser Chrome`.
+3. Abrí `chrome://extensions` o `edge://extensions`, activá **Modo desarrollador**, elegí **Cargar descomprimida** y seleccioná la carpeta **artifacts\extension**.
+4. Abrí o recargá YouTube Music y reproducí un tema. Elegí **Buscar letra** para ver las versiones disponibles en LRCLIB, o **Vincular .lrc** para abrir un archivo local.
+
+Si PowerShell usa `RemoteSigned` y marca el script descargado como «no firmado», revisá el archivo y ejecutá `Unblock-File -LiteralPath .\scripts\Registrar-Voca.ps1` antes del paso 2. Si movés la carpeta, repetí el registro y volvé a cargar la extensión desde la nueva ubicación.
+
+Para actualizar sobre una instalación en uso, cerrá la ventana de Voca antes de reemplazar los archivos y pulsá **Recargar** en la ficha de la extensión. Recargá también la pestaña de YouTube Music. Los vínculos existentes se leen desde la carpeta de letras del usuario.
+
+## Uso y prueba rápida
+
+- Cuando falta una letra, el escritorio busca el título y el artista en LRCLIB. **Buscar letra** permite corregir esos datos y comparar grabaciones por álbum y duración. **Usar esta letra** guarda la versión elegida en tu PC. Una canción ya vinculada se abre directamente desde el disco. Podés elegir otra versión cuando quieras.
+- **−0,5 s** adelanta la letra y **+0,5 s** la atrasa. Los clics se acumulan, incluso en pausa. El valor central indica el ajuste total para ese video y se suma al efecto de las marcas del archivo. Cambiar la letra del mismo video conserva su ajuste.
+
+- Podés asociar `examples\prueba.lrc` a cualquier canción para probar los tiempos. Al pasar por 3 s aparece «Segunda línea». En pausa se mantiene fija. Si saltás a 12 s aparece «Cuarta línea» y al volver a 1 s reaparece «Primera línea».
+- Cambiá a otra canción con la pestaña en segundo plano. Voca muestra su propia letra o permite vincular una. Al volver a la primera canción recupera la asociación. Vincular otro archivo reemplaza el anterior para ese tema.
+- Cada vínculo guarda una copia en `%LOCALAPPDATA%\Voca\Lyrics\youtube-music`. Voca 0.2 usa el ID codificado en hexadecimal para distinguir mayúsculas en Windows. Guarda la letra en `.lrc` y el ajuste en `.offset`. También reconoce los archivos `<videoId>.lrc` de 0.1. El archivo original puede moverse después de vincularlo. Se admiten LRC por línea, múltiples marcas por verso, etiquetas `[offset:...]`, UTF-8, UTF-16 con BOM y Windows-1252.
+- Durante la carga se congela el reloj. Si el reproductor indica un anuncio o termina la pista, se despeja la letra. Con varias pestañas de un perfil tiene prioridad la que empezó a reproducir más recientemente entre las que siguen sonando.
+- Si cerrás la ventana, hacé clic en el icono de Voca para reabrirla. Si el icono muestra **!**, verificá el registro, la carpeta de instalación y la instalación de .NET Desktop Runtime 10 x64. Hacé clic para reintentar.
+
+## Desarrollo
+
+Para usar una carpeta de letras portable o aislada, definí `VOCA_LYRICS_DIRECTORY` antes de iniciar el navegador. Los archivos de esa carpeta se identifican por su ID de video.
+
+El cliente identifica sus solicitudes a LRCLIB con `Voca/0.2.0`. Para incluir un contacto real en el User-Agent, configurá `VOCA_LRCLIB_CONTACT` con la URL de tu proyecto o un correo antes de iniciar el navegador.
+
+La extensión envía el identificador real de la pista, su posición, velocidad y estado mediante Native Messaging. El adaptador de YouTube Music vive en `browser/youtube-music.ts`. Lee el reproductor activo y observa eventos del elemento multimedia, incluidos cambios de posición, pausas y esperas de búfer. El worker elige la pestaña que se muestra. El escritorio WPF interpola el tiempo entre muestras con un reloj monotónico y lee las letras del disco. Los cambios en la estructura de YouTube Music pueden requerir actualizar el adaptador.
+
+Ejecutá `node --test tests/browser.test.mjs` y `dotnet run --project tests/CoreChecks.csproj` para verificar el adaptador, la selección de pestañas, la lectura de mensajes y los archivos LRC.
+
+Después de compilar, `.\tests\Check-Window.ps1` abre el ejecutable real con una carpeta temporal, le envía mensajes por la entrada nativa y comprueba por accesibilidad el texto que muestra la ventana.
+
+`dotnet run --project tests/wpf/SearchChecks.csproj` prueba en la ventana la selección de versiones, los ajustes y la recuperación sin conexión con un catálogo de prueba.

@@ -1,0 +1,41 @@
+<Window x:Class="Voca.SearchWindow" x:ClassModifier="internal"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Buscar letra · LRCLIB" Width="510" Height="400" MinWidth="400" MinHeight="325"
+    WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontFamily="Segoe UI"
+    Background="#20202B" Foreground="#F6F5FB">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="Target" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,0,12"/>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel Margin="0,0,8,0">
+                <Label Content="_Título" Target="{Binding ElementName=SongTitle}" Foreground="#C9C4DA" Padding="0,0,0,4"/>
+                <TextBox x:Name="SongTitle" AutomationProperties.Name="Título" MaxLength="300" Padding="5"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                <Label Content="_Artista" Target="{Binding ElementName=Artist}" Foreground="#C9C4DA" Padding="0,0,0,4"/>
+                <TextBox x:Name="Artist" AutomationProperties.Name="Artista" MaxLength="300" Padding="5"/>
+            </StackPanel>
+            <Button x:Name="SubmitSearch" Grid.Column="2" Content="Buscar" IsDefault="True" Click="SearchClick" Padding="12,5" VerticalAlignment="Bottom"/>
+        </Grid>
+        <TextBlock x:Name="SearchStatus" AutomationProperties.LiveSetting="Polite" Grid.Row="2" Margin="0,11,0,6" TextWrapping="Wrap" Foreground="#C9C4DA"/>
+        <ListBox x:Name="Versions" Grid.Row="3" AutomationProperties.Name="Versiones sincronizadas" BorderThickness="0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
+                 SelectionChanged="SelectionChanged" MouseDoubleClick="ChooseDoubleClick">
+            <ListBox.ItemTemplate><DataTemplate>
+                <StackPanel Margin="5,3">
+                    <TextBlock Text="{Binding TrackName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Detail}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </DataTemplate></ListBox.ItemTemplate>
+        </ListBox>
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Cerrar" IsCancel="True" Click="CloseClick" Padding="10,5" Margin="0,0,8,0"/>
+            <Button x:Name="UseButton" Content="Usar esta letra" IsEnabled="False" Click="ChooseClick" Padding="12,5"/>
+        </StackPanel>
+    </Grid>
+</Window>
