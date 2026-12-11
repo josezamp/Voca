@@ -14,6 +14,7 @@ Check(lines.At(1999) == ("", "Verso"), "antes de la primera línea");
 Check(lines.At(2000) == ("Verso", "Puente") && lines.At(6000).Current == "Verso", "offset y marcas repetidas");
 Check(lines.At(7000) == ("", "Final") && lines.At(9000) == ("Final", ""), "silencio y fin de letra");
 Check(lines.At(4000).Current == "Puente", "salto hacia atrás");
+Check(lines.IndexAt(1000) == -1 && lines.IndexAt(2500) == 0 && lines[lines.IndexAt(9500)].Text == "Final", "índice del verso actual");
 var clock = new PlaybackClock();
 clock.Update(new("paused", PositionMs: 6400));
 await Task.Delay(100);

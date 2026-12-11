@@ -57,6 +57,17 @@ internal sealed class Lyrics(Line[] lines, long? lrclibId = null)
 
     public (string Current, string Next) At(long positionMs)
     {
+        int low = IndexAfter(positionMs);
+        return (low == 0 ? "" : lines[low - 1].Text, low == lines.Length ? "" : lines[low].Text);
+    }
+
+    public Line this[int index] => lines[index];
+
+    // Índice de la línea que suena en positionMs; -1 antes de la primera.
+    public int IndexAt(long positionMs) => IndexAfter(positionMs) - 1;
+
+    private int IndexAfter(long positionMs)
+    {
         // Upper bound also handles backward seeks and the interval before the first line.
         int low = 0, high = lines.Length;
         while (low < high)
@@ -65,7 +76,7 @@ internal sealed class Lyrics(Line[] lines, long? lrclibId = null)
             if (lines[mid].TimeMs <= positionMs) low = mid + 1;
             else high = mid;
         }
-        return (low == 0 ? "" : lines[low - 1].Text, low == lines.Length ? "" : lines[low].Text);
+        return low;
     }
 }
 

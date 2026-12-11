@@ -95,11 +95,15 @@
             <TextBlock x:Name="Track" AutomationProperties.AutomationId="Track" Grid.Row="1" VerticalAlignment="Bottom"
                        FontSize="12" Foreground="#C4B8D7" TextTrimming="CharacterEllipsis"/>
             <Grid x:Name="LyricsArea" Grid.Row="2" ClipToBounds="True" SizeChanged="LyricsAreaSizeChanged">
+                <!-- Modo teleprompter: versos anteriores, el actual, el siguiente y los que vienen, en un rollo que sube. -->
                 <StackPanel x:Name="LyricsPanel" VerticalAlignment="Center">
+                    <StackPanel.RenderTransform><TranslateTransform x:Name="LyricsShift"/></StackPanel.RenderTransform>
+                    <StackPanel x:Name="PastLines"/>
                     <TextBlock x:Name="Current" AutomationProperties.AutomationId="Current" FontWeight="SemiBold"
                                FontSize="24" LineHeight="28" TextWrapping="Wrap" Foreground="#FAF8FF"/>
                     <TextBlock x:Name="NextLine" AutomationProperties.AutomationId="NextLine" Margin="0,3,0,0"
                                FontSize="15" TextWrapping="Wrap" Foreground="#BEB7CA"/>
+                    <StackPanel x:Name="LaterLines"/>
                 </StackPanel>
             </Grid>
             <Border x:Name="Footer" Grid.Row="3" BorderBrush="#373343" BorderThickness="0,1,0,0" Padding="0,6,0,0">

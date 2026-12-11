@@ -1,6 +1,7 @@
 using System.IO;
 using System.Globalization;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
@@ -17,7 +18,7 @@ internal partial class LyricsWindow : Window
     private LyricsSearch? search;
     private SearchWindow? picker;
     private int delayMs;
-    private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(60) };
+    private bool following;
     private Lyrics lyrics = Lyrics.Empty;
     private string? loadError;
     private readonly string? boundsFile;
@@ -26,6 +27,13 @@ internal partial class LyricsWindow : Window
     private bool lyricsOnly;
     private static readonly DropShadowEffect LyricsShadow = CreateShadow();
     private const double CurrentSize = 24, CurrentLineHeight = 28, NextSize = 15, MinScale = 0.6;
+    // Teleprompter: todas las líneas comparten tamaño para que el rollo no salte al cambiar de verso.
+    private const double RollSize = 21, RollLineHeight = 27, RollGap = 7, GlideMs = 650;
+    private const int PastCount = 2, LaterCount = 5;
+    private static readonly Brush DimText = Frozen(new SolidColorBrush(Color.FromRgb(0xBE, 0xB7, 0xCA)));
+    private static readonly Brush BrightText = Frozen(new SolidColorBrush(Color.FromRgb(0xFA, 0xF8, 0xFF)));
+    private Lyrics? rolled;
+    private int rolledIndex;
 
     public LyricsWindow(LocalLyrics library, LrclibClient client, string? boundsFile = null)
     {
@@ -39,12 +47,13 @@ internal partial class LyricsWindow : Window
         Top = Math.Max(work.Top, work.Bottom - Height - 24);
         LoadBounds();
         SetLyricsOnly(lyricsOnly);
-        timer.Tick += (_, _) => RenderLyrics();
+        for (int i = 0; i < PastCount; i++) PastLines.Children.Add(RollLine());
+        for (int i = 0; i < LaterCount; i++) LaterLines.Children.Add(RollLine());
         boundsSaver.Tick += (_, _) => { boundsSaver.Stop(); SaveBounds(); };
         SizeChanged += (_, _) => QueueSaveBounds();
         LocationChanged += (_, _) => QueueSaveBounds();
         Closing += (_, _) => { boundsSaver.Stop(); SaveBounds(); };
-        Closed += (_, _) => { timer.Stop(); ReleaseSearch(); };
+        Closed += (_, _) => { Follow(false); ReleaseSearch(); };
         Receive(PlaybackFrame.Idle);
     }
 
@@ -85,40 +94,175 @@ internal partial class LyricsWindow : Window
     {
         DelayControls.Visibility = lyrics.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         DelayLabel.Text = (delayMs / 1000d).ToString("+0.0;-0.0;0.0", CultureInfo.GetCultureInfo("es-AR")) + " s";
-        timer.IsEnabled = clock.Frame.State == "playing" && lyrics.Count > 0;
+        Follow(clock.Frame.State == "playing" && lyrics.Count > 0);
         RenderLyrics();
     }
 
+    // Mientras suena, el rollo se recalcula en cada cuadro de pantalla para moverse sin saltos.
+    private void Follow(bool enabled)
+    {
+        if (enabled == following) return;
+        following = enabled;
+        if (enabled) CompositionTarget.Rendering += OnFrame;
+        else CompositionTarget.Rendering -= OnFrame;
+    }
+
+    private void OnFrame(object? sender, EventArgs e) => RenderLyrics();
+
     private void RenderLyrics()
     {
-        var (current, next) = lyrics.At(clock.PositionMs - delayMs);
-        if (lyrics.Count == 0 && Header.Visibility != Visibility.Visible) (current, next) = ("", "");
+        long position = clock.PositionMs - delayMs;
+        if (lyrics.Count > 0)
+        {
+            int index = lyrics.IndexAt(position);
+            if (rolled != lyrics || rolledIndex != index) Roll(index);
+            Scroll(position, index);
+            return;
+        }
+        string current, next = "";
+        if (Header.Visibility != Visibility.Visible) current = "";
         else if (clock.Frame.Id is null) current = "Reproducí un tema en YouTube Music";
-        else if (lyrics.Count == 0)
+        else
         {
             current = loadError ?? (search?.Results.Length > 0 ? "Elegí una versión en Buscar letra" : "Buscá una letra o vinculá un .lrc");
             next = search?.Message ?? "";
         }
-        if (Current.Text == current && NextLine.Text == next) return;
+        if (rolled is null && Current.Text == current && NextLine.Text == next) return;
+        if (rolled is not null) ShowMessageLayout();
         Current.Text = current;
         NextLine.Text = next;
         FitLyrics();
     }
 
-    private void LyricsAreaSizeChanged(object sender, SizeChangedEventArgs e) => FitLyrics();
+    // Coloca el verso actual en la línea principal, el siguiente debajo y unos pocos más a cada lado.
+    private void Roll(int index)
+    {
+        bool entering = rolled is null;
+        rolled = lyrics;
+        if (entering)
+        {
+            LyricsPanel.VerticalAlignment = VerticalAlignment.Top;
+            // Sin este margen WPF recorta el rollo al alto del área antes de desplazarlo.
+            LyricsPanel.Margin = new Thickness(0, 0, 0, -10000);
+            FadeEdges();
+        }
+        rolledIndex = index;
+        Current.Text = TextAt(index);
+        NextLine.Text = TextAt(index + 1);
+        for (int i = 0; i < PastCount; i++)
+            SetRollLine((TextBlock)PastLines.Children[i], TextAt(index - PastCount + i), 0.38);
+        for (int i = 0; i < LaterCount; i++)
+            SetRollLine((TextBlock)LaterLines.Children[i], TextAt(index + 2 + i), Math.Max(0.25, 0.62 - i * 0.12));
+        NextLine.Opacity = 0.78;
+        FitLyrics();
+        LyricsArea.UpdateLayout();
+    }
 
-    // Las líneas largas se ajustan al ancho. Si aun así no entran en el alto disponible,
-    // se reduce la letra hasta MinScale; al agrandar la ventana vuelve al tamaño normal.
+    private string TextAt(int index) => index >= 0 && index < lyrics.Count ? lyrics[index].Text : "";
+
+    private static void SetRollLine(TextBlock line, string text, double opacity)
+    {
+        line.Text = text;
+        line.Opacity = opacity;
+    }
+
+    // El rollo deriva despacio durante el verso y se desliza al siguiente justo antes de que empiece:
+    // así el movimiento marca el ritmo de la letra. La velocidad del video ya está en clock.PositionMs.
+    private void Scroll(long position, int index)
+    {
+        double y = Current.TranslatePoint(new Point(), LyricsPanel).Y;
+        if (index >= 0 && index + 1 < lyrics.Count && SystemParameters.ClientAreaAnimation)
+        {
+            double start = lyrics[index].TimeMs, end = lyrics[index + 1].TimeMs, gap = Math.Max(1, end - start);
+            double progress = Math.Clamp((position - start) / gap, 0, 1);
+            double glide = Math.Min(GlideMs, gap / 2);
+            double t = Math.Clamp((position - (end - glide)) / glide, 0, 1);
+            double eased = 0.25 * progress + 0.75 * t * t * (3 - 2 * t);
+            y += (NextLine.TranslatePoint(new Point(), LyricsPanel).Y - y) * eased;
+        }
+        LyricsShift.Y = Math.Round(RollAnchor() - y, 1);
+    }
+
+    // Altura donde se lee el verso actual: más arriba en ventanas bajas para que se vea el siguiente.
+    private double RollAnchor()
+    {
+        double height = LyricsArea.ActualHeight;
+        return height * (height < 140 ? 0.22 : 0.36);
+    }
+
+    // Los versos se desvanecen hacia arriba y hacia abajo. El degradado va en coordenadas del área,
+    // porque el rollo excede sus límites y desplazaría un degradado relativo.
+    private void FadeEdges()
+    {
+        double height = LyricsArea.ActualHeight;
+        if (rolled is null || height <= 0) return;
+        double top = RollAnchor() * 0.6 / height, bottom = height < 140 ? 0.84 : 0.74;
+        var fade = new LinearGradientBrush(new GradientStopCollection
+        {
+            new(Colors.Transparent, 0), new(Colors.Black, top), new(Colors.Black, bottom), new(Colors.Transparent, 1)
+        }, new Point(0, 0), new Point(0, height)) { MappingMode = BrushMappingMode.Absolute };
+        fade.Freeze();
+        LyricsArea.OpacityMask = fade;
+    }
+
+    private void ShowMessageLayout()
+    {
+        rolled = null;
+        LyricsPanel.VerticalAlignment = VerticalAlignment.Center;
+        LyricsPanel.Margin = new Thickness(0);
+        LyricsArea.OpacityMask = null;
+        LyricsShift.Y = 0;
+        foreach (TextBlock line in PastLines.Children) line.Text = "";
+        foreach (TextBlock line in LaterLines.Children) line.Text = "";
+        Current.Margin = new Thickness(0);
+        NextLine.Margin = new Thickness(0, 3, 0, 0);
+        NextLine.Opacity = 1;
+    }
+
+    private TextBlock RollLine() => new()
+    {
+        TextWrapping = TextWrapping.Wrap, Foreground = DimText, Margin = new Thickness(0, 0, 0, RollGap)
+    };
+
+    private static T Frozen<T>(T brush) where T : Freezable
+    {
+        brush.Freeze();
+        return brush;
+    }
+
+    private void LyricsAreaSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        FitLyrics();
+        if (rolled is null) return;
+        FadeEdges();
+        RenderLyrics();
+    }
+
+    // Avisos: las líneas largas se ajustan al ancho y, si no entran en el alto, se reducen hasta MinScale.
+    // Teleprompter: el rollo puede exceder el área, así que el tamaño depende solo del alto disponible.
     private void FitLyrics()
     {
         double width = LyricsArea.ActualWidth, height = LyricsArea.ActualHeight;
         if (width <= 0 || height <= 0) return;
+        if (rolled is not null)
+        {
+            double scale = Math.Clamp(height / 100, 0.7, 1);
+            foreach (var line in PastLines.Children.Cast<TextBlock>().Concat(new[] { Current, NextLine })
+                         .Concat(LaterLines.Children.Cast<TextBlock>()))
+            {
+                line.FontSize = RollSize * scale;
+                line.LineHeight = RollLineHeight * scale;
+                line.Margin = new Thickness(0, 0, 0, RollGap * scale);
+            }
+            return;
+        }
         for (var scale = 1.0; ; scale -= 0.05)
         {
             scale = Math.Max(scale, MinScale);
             Current.FontSize = CurrentSize * scale;
             Current.LineHeight = CurrentLineHeight * scale;
             NextLine.FontSize = NextSize * scale;
+            NextLine.LineHeight = double.NaN;
             LyricsPanel.Measure(new Size(width, double.PositiveInfinity));
             if (LyricsPanel.DesiredSize.Height <= height || scale <= MinScale) break;
         }
