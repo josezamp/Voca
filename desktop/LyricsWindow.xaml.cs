@@ -1,5 +1,6 @@
 using System.IO;
 using System.Globalization;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -15,6 +16,7 @@ internal partial class LyricsWindow : Window
     private readonly PlaybackClock clock = new();
     private readonly LocalLyrics library;
     private readonly LrclibClient client;
+    private readonly VocaCloudClient? cloud;
     private LyricsSearch? search;
     private SearchWindow? picker;
     private int delayMs;
@@ -35,11 +37,12 @@ internal partial class LyricsWindow : Window
     private Lyrics? rolled;
     private int rolledIndex;
 
-    public LyricsWindow(LocalLyrics library, LrclibClient client, string? boundsFile = null)
+    public LyricsWindow(LocalLyrics library, LrclibClient client, string? boundsFile = null, VocaCloudClient? cloud = null)
     {
         InitializeComponent();
         this.library = library;
         this.client = client;
+        this.cloud = cloud;
         this.boundsFile = boundsFile;
         var work = SystemParameters.WorkArea;
         Width = Math.Min(Width, work.Width);
@@ -79,7 +82,7 @@ internal partial class LyricsWindow : Window
         clock.Update(frame);
         if (frame.Id is not null && lyrics.Count == 0 && loadError is null &&
             search is null && frame.Title.Length > 0 && frame.Title != frame.Id)
-            _ = GetSearch().RunAsync(frame.Title, frame.Artist, frame.DurationSeconds, debounce: true);
+            _ = GetSearch().RunAsync(frame.Title, frame.Artist, frame.DurationSeconds, debounce: true, track: frame);
         Track.Text = frame.Id is null ? "YouTube Music" : string.Join(" · ", new[] { frame.Title, frame.Artist }.Where(s => s.Length > 0));
         FindButton.IsEnabled = ImportButton.IsEnabled = frame.Id is not null;
         Footer.DataContext = frame;
@@ -326,7 +329,7 @@ internal partial class LyricsWindow : Window
     {
         if (search is null)
         {
-            search = new LyricsSearch(client);
+            search = new LyricsSearch(client, cloud);
             search.Changed += RenderLyrics;
         }
         return search;
@@ -349,22 +352,36 @@ internal partial class LyricsWindow : Window
         var session = GetSearch();
         picker = new SearchWindow(track, session, lyrics.LrclibId) { Owner = this };
         picker.Closed += (_, _) => picker = null;
-        picker.Chosen += result =>
+        picker.Chosen += async result =>
         {
             if (clock.Frame.Id != track.Id) return;
             try
             {
-                lyrics = library.SelectResult(track.Id, result.Id, result.SyncedLyrics!);
+                // Las candidatas de Voca Cloud son referencias: el texto se descarga de LRCLIB al elegirlas.
+                var synced = result.SyncedLyrics ?? (await client.GetAsync(result.Id, CancellationToken.None))?.SyncedLyrics;
+                if (clock.Frame.Id != track.Id) return;
+                if (string.IsNullOrWhiteSpace(synced))
+                {
+                    MessageBox.Show(this, "LRCLIB ya no ofrece esa letra sincronizada. Elegí otra versión.", "Guardar letra");
+                    return;
+                }
+                lyrics = library.SelectResult(track.Id, result.Id, synced);
                 loadError = null;
                 ReleaseSearch();
                 Refresh();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
             { MessageBox.Show(this, ex.Message, "Guardar letra"); }
+            catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException)
+            {
+                if (clock.Frame.Id == track.Id)
+                    MessageBox.Show(this, ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests }
+                        ? ex.Message : "No se pudo descargar la letra de LRCLIB. Revisá la conexión y reintentá.", "Guardar letra");
+            }
         };
         picker.Show();
         if (!session.Started && !string.IsNullOrWhiteSpace(track.Title) && track.Title != track.Id)
-            _ = session.RunAsync(track.Title, track.Artist, track.DurationSeconds);
+            _ = session.RunAsync(track.Title, track.Artist, track.DurationSeconds, track: track);
     }
 
     private void EarlierClick(object sender, RoutedEventArgs e) => AdjustDelay(-500);

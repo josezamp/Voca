@@ -33,10 +33,18 @@ Para usar una carpeta de letras portable o aislada, definí `VOCA_LYRICS_DIRECTO
 
 El cliente identifica sus solicitudes a LRCLIB con `Voca/0.2.0`. Para incluir un contacto real en el User-Agent, configurá `VOCA_LRCLIB_CONTACT` con la URL de tu proyecto o un correo antes de iniciar el navegador.
 
+### Voca Cloud (opcional)
+
+Voca Cloud es un catálogo compartido de referencias a letras. Está desactivado por defecto y Voca funciona igual sin él. Para probarlo, definí `VOCA_CLOUD_URL` antes de iniciar el navegador, por ejemplo `http://localhost:5187` con la API local o la dirección HTTPS del servicio. `VOCA_CLOUD=off` lo desactiva aunque haya una dirección. Con Voca Cloud activo, la búsqueda automática consulta primero el catálogo y, si no responde, sigue directo con LRCLIB. Al elegir una versión, el texto se descarga de LRCLIB y se guarda en tu PC como siempre. Los archivos `.lrc` importados y los desfases nunca se envían.
+
+La API vive en `server/` (`Voca.Api`, ASP.NET Core 10 con SQL Server). Para ejecutarla localmente con LocalDB: `dotnet ef database update --project server` y luego `dotnet run --project server`. Arquitectura, contratos, despliegue y privacidad: [PRODUCT.md](PRODUCT.md), [ROADMAP.md](ROADMAP.md), [docs/architecture/voca-cloud.md](docs/architecture/voca-cloud.md), [docs/api/catalog.md](docs/api/catalog.md), [docs/deployment/voca-api.md](docs/deployment/voca-api.md) y [docs/privacy.md](docs/privacy.md).
+
 La extensión envía el identificador real de la pista, su posición, velocidad y estado mediante Native Messaging. El adaptador de YouTube Music vive en `browser/youtube-music.ts`. Lee el reproductor activo y observa eventos del elemento multimedia, incluidos cambios de posición, pausas y esperas de búfer. El worker elige la pestaña que se muestra. El escritorio WPF interpola el tiempo entre muestras con un reloj monotónico y lee las letras del disco. Los cambios en la estructura de YouTube Music pueden requerir actualizar el adaptador.
 
 Ejecutá `node --test tests/browser.test.mjs` y `dotnet run --project tests/CoreChecks.csproj` para verificar el adaptador, la selección de pestañas, la lectura de mensajes y los archivos LRC.
 
 Después de compilar, `.\tests\Check-Window.ps1` abre el ejecutable real con una carpeta temporal, le envía mensajes por la entrada nativa y comprueba por accesibilidad el texto que muestra la ventana.
 
-`dotnet run --project tests/wpf/SearchChecks.csproj` prueba en la ventana la selección de versiones, los ajustes y la recuperación sin conexión con un catálogo de prueba.
+`dotnet run --project tests/wpf/SearchChecks.csproj` prueba en la ventana la selección de versiones, los ajustes, la recuperación sin conexión y la consulta a Voca Cloud con su respaldo en LRCLIB, usando catálogos de prueba.
+
+`dotnet run --project tests/api/Voca.Api.Tests.csproj` prueba la API con SQLite temporal y un LRCLIB simulado: registro, duplicados, concurrencia, versiones, fallas del proveedor, validación y límites. `dotnet build Voca.slnx` compila todos los proyectos.

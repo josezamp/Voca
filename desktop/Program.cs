@@ -24,7 +24,14 @@ internal static class Program
         if (Environment.GetEnvironmentVariable("VOCA_LRCLIB_CONTACT") is { Length: > 0 } contact &&
             System.Net.Http.Headers.ProductInfoHeaderValue.TryParse($"({contact})", out var info))
             http.DefaultRequestHeaders.UserAgent.Add(info);
-        var window = new LyricsWindow(new LocalLyrics(directory), new LrclibClient(http), bounds);
+        var settings = CloudSettings.FromEnvironment(Environment.GetEnvironmentVariable);
+        // Timeout corto: si Voca Cloud tarda, la búsqueda sigue enseguida con LRCLIB.
+        using var cloudHttp = settings.Enabled ? new HttpClient {
+            BaseAddress = settings.BaseAddress, Timeout = TimeSpan.FromSeconds(4), MaxResponseContentBufferSize = 1024 * 1024
+        } : null;
+        cloudHttp?.DefaultRequestHeaders.UserAgent.ParseAdd("Voca/0.2.0");
+        var window = new LyricsWindow(new LocalLyrics(directory), new LrclibClient(http), bounds,
+            cloudHttp is null ? null : new VocaCloudClient(cloudHttp));
         app.MainWindow = window;
         if (Console.IsInputRedirected)
         {

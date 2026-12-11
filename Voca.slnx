@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/desktop/">
+    <Project Path="desktop/Voca.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/server/">
+    <Project Path="server/Voca.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CoreChecks.csproj" />
+  </Folder>
+  <Folder Name="/tests/api/">
+    <Project Path="tests/api/Voca.Api.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/wpf/">
+    <Project Path="tests/wpf/SearchChecks.csproj" />
+  </Folder>
+</Solution>

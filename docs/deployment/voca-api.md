@@ -1,0 +1,99 @@
+# Despliegue de Voca.Api
+
+Este documento describe cómo preparar y publicar la API. No hay un despliegue configurado en el repositorio y ninguna credencial real forma parte del código.
+
+## Requisitos
+
+- .NET SDK 10 para compilar. En el servidor, ASP.NET Core Runtime 10 con el **Hosting Bundle** para IIS.
+- SQL Server 2019 o posterior (o Azure SQL).
+- Herramienta de EF Core para generar scripts: `dotnet tool install --global dotnet-ef`.
+
+## Ambientes y configuración
+
+| Clave | Development | Production |
+| --- | --- | --- |
+| `ASPNETCORE_ENVIRONMENT` | `Development` | `Production` |
+| `ConnectionStrings:Voca` | LocalDB en `appsettings.Development.json` | Variable de entorno o configuración del sitio |
+| HTTPS | Opcional (`http://localhost:5187`) | Redirección a HTTPS y HSTS |
+| Registros | Consola legible | JSON estructurado en consola |
+
+Toda la configuración se puede sobrescribir con variables de entorno, usando `__` como separador: `ConnectionStrings__Voca`, `Providers__LrcLib__Contact`, `ApiLimits__ResolvePerMinute`.
+
+| Sección | Clave | Predeterminado | Para qué |
+| --- | --- | --- | --- |
+| `Catalog` | `RefreshAfterDays` | 14 | Vigencia de las candidatas de una pista |
+| | `EmptyRetryAfterHours` | 24 | Reintento de una pista sin candidatas |
+| | `SearchCacheMinutes` | 30 | Caché de búsquedas por título y artista |
+| | `MaxCandidatesPerProvider` | 10 | Candidatas registradas por búsqueda |
+| `Providers:LrcLib` | `Enabled` | true | Desactiva LRCLIB sin cambiar código |
+| | `BaseUrl` | `https://lrclib.net/api/` | |
+| | `UserAgent` / `Contact` | `Voca.Api/0.1.0` / vacío | LRCLIB pide un contacto: configurá la URL del proyecto o un correo |
+| | `OutboundRequestsPerMinute` | 60 | Presupuesto global de llamadas a LRCLIB |
+| | `MaxConcurrentRequests` | 2 | |
+| | `AttemptTimeoutSeconds` / `TotalTimeoutSeconds` | 5 / 12 | |
+| | `MaxRetries` | 1 | Solo 5xx y fallas de red |
+| | `MaxResponseBytes` | 4 MB | |
+| | `DefaultBackoffSeconds` | 60 | Pausa tras un 429 sin `Retry-After` |
+| `ApiLimits` | `ResolvePerMinute` / `ReadPerMinute` | 30 / 120 | Límite por IP |
+| | `MaxRequestBodyBytes` | 8192 | |
+| | `RequestTimeoutSeconds` | 20 | |
+| | `CorsOrigins` | vacío | Sin CORS: la app de escritorio no lo necesita |
+
+Para desarrollo local, guardá la cadena de conexión fuera del repositorio:
+
+```powershell
+dotnet user-secrets set "ConnectionStrings:Voca" "Server=(localdb)\MSSQLLocalDB;Database=VocaDev;Trusted_Connection=True;TrustServerCertificate=True" --project server
+```
+
+## Base de datos: migraciones explícitas
+
+La API **no** aplica migraciones al iniciar. El esquema se actualiza con un paso deliberado y revisado.
+
+1. Generá el script idempotente:
+
+   ```powershell
+   dotnet ef migrations script --idempotent --project server -o artifacts\voca-api-migrate.sql
+   ```
+
+2. Revisá el script y hacé una copia de seguridad de la base.
+3. Ejecutalo con una cuenta que tenga permisos de DDL, por ejemplo con `sqlcmd -S <servidor> -d <base> -i artifacts\voca-api-migrate.sql`.
+4. La aplicación usa otra cuenta, con permisos de lectura y escritura sobre las tablas (`db_datareader` y `db_datawriter`), sin DDL.
+
+En desarrollo, contra LocalDB:
+
+```powershell
+dotnet ef database update --project server
+```
+
+Para agregar una migración: `dotnet ef migrations add <Nombre> --project server -o Infrastructure/Persistence/Migrations`.
+
+## Publicación en IIS
+
+1. Publicá:
+
+   ```powershell
+   dotnet publish server\Voca.Api.csproj -c Release -o artifacts\voca-api
+   ```
+
+   La publicación genera `web.config` con el módulo ASP.NET Core en modo in-process.
+2. Creá un sitio o aplicación en IIS apuntando a esa carpeta, con un grupo de aplicaciones **Sin código administrado**.
+3. Configurá un certificado y un binding HTTPS. Dejá el binding HTTP solo para redirigir.
+4. Definí las variables de entorno del grupo de aplicaciones o del sitio (Editor de configuración → `system.webServer/aspNetCore/environmentVariables`):
+   - `ASPNETCORE_ENVIRONMENT=Production`
+   - `ConnectionStrings__Voca=...`
+   - `Providers__LrcLib__Contact=https://...`
+5. El límite de cuerpo de IIS se fija desde la app (`IISServerOptions`). Si hay un proxy o balanceador delante, configurá Forwarded Headers antes de confiar en la IP para el rate limiting.
+6. Verificá `https://<host>/health` y `https://<host>/openapi/v1.json`.
+7. Para que el escritorio la use, cada instalación define `VOCA_CLOUD_URL=https://<host>/`.
+
+## Verificación antes de publicar
+
+```powershell
+dotnet build Voca.slnx
+dotnet run --project tests/api/Voca.Api.Tests.csproj
+dotnet run --project tests/wpf/SearchChecks.csproj
+dotnet run --project tests/CoreChecks.csproj
+node --test tests/browser.test.mjs
+```
+
+Las pruebas de la API usan SQLite temporal y un LRCLIB simulado: no necesitan SQL Server ni red. El script de migración de SQL Server se valida aparte, aplicándolo en una base de prueba.

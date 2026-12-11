@@ -41,13 +41,31 @@ internal sealed class LrclibClient(HttpClient http)
             .DistinctBy(row => row.Id).ToArray();
     }
 
+    // Descarga una letra elegida a partir de su identificador estable, por ejemplo una candidata de Voca Cloud.
+    public async Task<LrclibTrack?> GetAsync(long id, CancellationToken token)
+    {
+        if (DateTimeOffset.UtcNow < retryAfter) throw BackoffMessage();
+        using var response = await http.GetAsync("get/" + id.ToString(System.Globalization.CultureInfo.InvariantCulture), token);
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+        {
+            var retry = response.Headers.RetryAfter;
+            retryAfter = retry?.Date ?? DateTimeOffset.UtcNow.Add(retry?.Delta ?? TimeSpan.FromSeconds(60));
+            throw BackoffMessage();
+        }
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        var row = await response.Content.ReadFromJsonAsync<LrclibTrack>(token);
+        return row is not null && row.Id == id ? row : null;
+    }
+
     private HttpRequestException BackoffMessage() => new(
         $"LRCLIB pidió esperar. Reintentá en {Math.Max(1, Math.Ceiling((retryAfter - DateTimeOffset.UtcNow).TotalSeconds))} s.",
         null, HttpStatusCode.TooManyRequests);
 }
 
 // One session per video. A new query supersedes the preceding request even if the transport finishes late.
-internal sealed class LyricsSearch(LrclibClient client) : IDisposable
+// Con Voca Cloud activo, la búsqueda automática consulta primero el catálogo y recurre a LRCLIB si no hay respuesta útil.
+internal sealed class LyricsSearch(LrclibClient client, VocaCloudClient? cloud = null) : IDisposable
 {
     private CancellationTokenSource? pending;
     public event Action? Changed;
@@ -55,7 +73,7 @@ internal sealed class LyricsSearch(LrclibClient client) : IDisposable
     public string Message { get; private set; } = "";
     public bool Started { get; private set; }
 
-    public async Task RunAsync(string title, string artist, double? duration, bool debounce = false)
+    public async Task RunAsync(string title, string artist, double? duration, bool debounce = false, PlaybackFrame? track = null)
     {
         pending?.Cancel();
         using var request = new CancellationTokenSource();
@@ -67,13 +85,20 @@ internal sealed class LyricsSearch(LrclibClient client) : IDisposable
         try
         {
             if (debounce) await Task.Delay(700, request.Token);
-            var found = await client.FindAsync(title, artist, duration, request.Token);
+            LrclibTrack[]? found = null;
+            if (cloud is not null && track is not null)
+            {
+                found = await cloud.FindAsync(track, request.Token);
+                if (found is { Length: 0 }) found = null;
+            }
+            bool fromCloud = found is not null;
+            found ??= await client.FindAsync(title, artist, duration, request.Token);
             request.Token.ThrowIfCancellationRequested();
             Results = found;
             Message = found.Length switch {
                 0 => "Sin letras sincronizadas. Probá con otro título o artista.",
                 1 => "Una versión sincronizada", _ => $"{found.Length} versiones sincronizadas"
-            };
+            } + (fromCloud ? " · Voca Cloud" : "");
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException or OperationCanceledException)

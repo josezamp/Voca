@@ -2,6 +2,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -16,7 +17,7 @@ internal class Program
         int exit = 1;
         app.Startup += async (_, _) =>
         {
-            try { await Verify(); exit = 0; }
+            try { await Verify(); await VerifyCloud(); exit = 0; }
             catch (Exception ex) { Console.Error.WriteLine(ex); }
             finally { app.Shutdown(); }
         };
@@ -144,6 +145,125 @@ internal class Program
         }
     }
 
+    // Voca Cloud: catálogo primero, LRCLIB como respaldo, sin enviar datos locales y sin respuestas tardías.
+    private static async Task VerifyCloud()
+    {
+        Check(!CloudSettings.FromEnvironment(_ => null).Enabled &&
+            CloudSettings.FromEnvironment(k => k == "VOCA_CLOUD_URL" ? "https://cloud.voca.test" : null).BaseAddress?.ToString() == "https://cloud.voca.test/" &&
+            CloudSettings.FromEnvironment(k => k == "VOCA_CLOUD_URL" ? "http://localhost:5187" : null).Enabled &&
+            !CloudSettings.FromEnvironment(k => k == "VOCA_CLOUD_URL" ? "http://cloud.voca.test" : null).Enabled &&
+            !CloudSettings.FromEnvironment(k => k switch { "VOCA_CLOUD_URL" => "https://cloud.voca.test", "VOCA_CLOUD" => "off", _ => null }).Enabled,
+            "Voca Cloud desactivado por defecto, solo HTTPS remoto y con interruptor de apagado");
+
+        var dir = Directory.CreateTempSubdirectory("VocaCloud-");
+        var fixture = new Catalog();
+        var cloud = new CloudFixture();
+        using var http = new HttpClient(fixture) { BaseAddress = new Uri("https://lrclib.test/api/") };
+        using var cloudHttp = new HttpClient(cloud) { BaseAddress = new Uri("https://cloud.voca.test/") };
+        var client = new LrclibClient(http);
+        var library = new LocalLyrics(dir.FullName);
+        var cloudClient = new VocaCloudClient(cloudHttp);
+        var video = new PlaybackFrame("paused", "cloudvideo1", "Tema & sol", "Banda", 1500, 1, 185);
+        var window = new LyricsWindow(library, client, null, cloudClient);
+        try
+        {
+            window.Show();
+            window.Receive(video);
+            for (int i = 0; i < 5; i++) window.Receive(video with { PositionMs = 1500 + i * 100 });
+            await Until(() => window.NextLine.Text.Contains("Voca Cloud"));
+            Check(cloud.Bodies.Count == 1 && fixture.Requests.Count == 0, "una consulta a Voca Cloud por canción y ninguna búsqueda directa");
+            var sent = JsonNode.Parse(cloud.Bodies[0])!.AsObject();
+            Check(sent["provider"]!.GetValue<string>() == "youtube" && sent["externalId"]!.GetValue<string>() == "cloudvideo1" &&
+                sent["durationMs"]!.GetValue<long>() == 185_000 &&
+                sent.Select(p => p.Key).Order().SequenceEqual(new[] { "artist", "durationMs", "externalId", "provider", "title" }),
+                "solo se envían el video, el título, el artista y la duración");
+            Click(window.FindButton);
+            var picker = window.OwnedWindows.OfType<SearchWindow>().Single();
+            await Until(() => picker.Versions.Items.Count == 1);
+            Check(fixture.Requests.Count == 0 && ((LrclibTrack)picker.Versions.Items[0]).SyncedLyrics is null,
+                "las candidatas de Voca Cloud son referencias sin texto");
+            picker.Versions.SelectedIndex = 0;
+            Click(picker.UseButton);
+            await Until(() => window.Current.Text == "Dos");
+            Check(fixture.Requests.Single().AbsolutePath.EndsWith("/get/2") && library.Load(video.Id!).LrclibId == 2,
+                "elegir una candidata descarga la letra de LRCLIB y la guarda en la PC");
+            Click(window.Later);
+            window.Close();
+
+            window = new LyricsWindow(new LocalLyrics(dir.FullName), client, null, cloudClient);
+            window.Show();
+            // Sin desfase, 1,2 s mostraría «Dos»; con +0,5 s todavía corresponde «Uno».
+            window.Receive(video with { PositionMs = 1200 });
+            await Task.Delay(850);
+            Check(cloud.Bodies.Count == 1 && window.Current.Text == "Uno" && window.DelayLabel.Text == "+0,5 s",
+                "la preferencia local y el desfase se usan sin consultar a Voca Cloud");
+
+            var source = Path.Combine(dir.FullName, "propia.lrc");
+            File.WriteAllText(source, "[00:00.00]Letra privada del usuario");
+            var imported = video with { Id = "importado1x", Title = "Importado" };
+            library.Import(imported.Id!, source);
+            library.AdjustDelay(imported.Id!, 1500);
+            window.Receive(imported);
+            await Task.Delay(850);
+            Check(window.Current.Text.Contains("privada") &&
+                cloud.Bodies.All(b => !b.Contains("privada") && !b.Contains("offset") && !b.Contains("delay")) &&
+                !cloud.Bodies.Any(b => b.Contains("importado1x")), "los archivos locales y los desfases no se envían");
+
+            cloud.Hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            var slow = video with { Id = "lentocloud1", Title = "Lento" };
+            var next = video with { Id = "siguiente01", Title = "Siguiente" };
+            window.Receive(slow);
+            await Until(() => cloud.Bodies.Any(b => b.Contains("lentocloud1")));
+            window.Receive(next);
+            await Until(() => cloud.Bodies.Any(b => b.Contains("siguiente01")));
+            cloud.Hold.TrySetResult();
+            await Until(() => window.NextLine.Text.Contains("versi"));
+            Check(window.Track.Text.StartsWith("Siguiente") && library.Load(slow.Id!).Count == 0 && library.Load(next.Id!).Count == 0,
+                "cambiar de canción durante la consulta descarta la respuesta tardía");
+
+            cloud.Hold = null;
+            cloud.Fail = true;
+            int before = fixture.Requests.Count;
+            var offline = video with { Id = "sinservidor", Title = "Tema & sol" };
+            window.Receive(offline);
+            await Until(() => fixture.Requests.Count > before && window.NextLine.Text.Contains("versiones sincronizadas"));
+            Check(!window.NextLine.Text.Contains("Voca Cloud") && fixture.Requests.Last().Query.Contains("track_name"),
+                "Voca Cloud no disponible: se busca directamente en LRCLIB");
+            int cloudCalls = cloud.Bodies.Count;
+            window.Receive(video with { Id = "otrovideo11", Title = "Tema & sol" });
+            await Until(() => fixture.Requests.Count > before + 1);
+            Check(cloud.Bodies.Count == cloudCalls, "tras una falla se deja de consultar a Voca Cloud por un rato");
+        }
+        finally
+        {
+            window.Close();
+            foreach (var file in dir.GetFiles()) file.Delete();
+            dir.Delete();
+        }
+    }
+
+    private sealed class CloudFixture : HttpMessageHandler
+    {
+        public List<string> Bodies { get; } = [];
+        public TaskCompletionSource? Hold { get; set; }
+        public bool Fail { get; set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            var body = await request.Content!.ReadAsStringAsync(token);
+            Bodies.Add(body);
+            if (Fail) throw new HttpRequestException("Servidor apagado");
+            if (body.Contains("lentocloud1") && Hold is { } hold) await hold.Task.WaitAsync(token);
+            var json = """
+                {"track":{"id":"0193a6c4-0000-7000-8000-000000000001"},"lyricsLookup":"cached","candidates":[
+                 {"provider":"lrclib","externalId":"2","isSynchronized":true,"title":"Tema & sol","artist":"Banda","album":"Estudio","durationMs":185000},
+                 {"provider":"lrclib","externalId":"3","isSynchronized":false,"title":"Tema & sol"},
+                 {"provider":"otro","externalId":"9","isSynchronized":true}]}
+                """;
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
+        }
+    }
+
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     private static void Hover(Window window, RoutedEvent mouseEvent) =>
         window.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = mouseEvent });
@@ -167,6 +287,10 @@ internal class Program
         {
             var uri = request.RequestUri!;
             Requests.Add(uri);
+            if (uri.AbsolutePath.EndsWith("/get/2"))
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(
+                    new LrclibTrack(2, "Tema & sol", "Banda", "Estudio", 185, false, "[00:00]Uno\n[00:01]Dos")) };
+            if (uri.AbsolutePath.Contains("/get/")) return new HttpResponseMessage(HttpStatusCode.NotFound);
             string query = Uri.UnescapeDataString(uri.Query);
             if (query.Contains("Otro tema")) await FinishLate.Task;
             if (query.Contains("límite"))
