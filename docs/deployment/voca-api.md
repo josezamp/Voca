@@ -13,7 +13,7 @@ Este documento describe cómo preparar y publicar la API. No hay un despliegue c
 | Clave | Development | Production |
 | --- | --- | --- |
 | `ASPNETCORE_ENVIRONMENT` | `Development` | `Production` |
-| `ConnectionStrings:Voca` | LocalDB en `appsettings.Development.json` | Variable de entorno o configuración del sitio |
+| `ConnectionStrings:Voca` | LocalDB en `appsettings.Development.json` | `appsettings.Production.json` (Windows, base `Voca` local) |
 | HTTPS | Opcional (`http://localhost:5187`) | Redirección a HTTPS y HSTS |
 | Registros | Consola legible | JSON estructurado en consola |
 
@@ -78,10 +78,8 @@ Para agregar una migración: `dotnet ef migrations add <Nombre> --project server
    La publicación genera `web.config` con el módulo ASP.NET Core en modo in-process.
 2. Creá un sitio o aplicación en IIS apuntando a esa carpeta, con un grupo de aplicaciones **Sin código administrado**.
 3. Configurá un certificado y un binding HTTPS. Dejá el binding HTTP solo para redirigir.
-4. Definí las variables de entorno del grupo de aplicaciones o del sitio (Editor de configuración → `system.webServer/aspNetCore/environmentVariables`):
-   - `ASPNETCORE_ENVIRONMENT=Production`
-   - `ConnectionStrings__Voca=...`
-   - `Providers__LrcLib__Contact=https://...`
+4. La configuración de producción está en `appsettings.Production.json`: cadena de conexión con autenticación de Windows a la base `Voca` local, contacto para LRCLIB y `AllowedHosts`. No hace falta definir `ASPNETCORE_ENVIRONMENT`: sin esa variable ASP.NET Core usa `Production`. Si el servidor necesita valores distintos o una cadena con contraseña, definilos como variables de entorno del sitio (`ConnectionStrings__Voca`, `Providers__LrcLib__Contact`), que tienen prioridad, y no los guardes en el repositorio.
+   - Con autenticación de Windows, la identidad del grupo de aplicaciones necesita un login en SQL Server: `CREATE LOGIN [IIS APPPOOL\Voca.Api] FROM WINDOWS`, y en la base `Voca` un usuario con `db_datareader` y `db_datawriter`.
 5. El límite de cuerpo de IIS se fija desde la app (`IISServerOptions`). Si hay un proxy o balanceador delante, configurá Forwarded Headers antes de confiar en la IP para el rate limiting.
 6. Verificá `https://<host>/health` y `https://<host>/openapi/v1.json`.
 7. Para que el escritorio la use, cada instalación define `VOCA_CLOUD_URL=https://<host>/`.
