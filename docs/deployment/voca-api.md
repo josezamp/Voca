@@ -56,7 +56,7 @@ La API **no** aplica migraciones al iniciar. El esquema se actualiza con un paso
    ```
 
 2. Revisá el script y hacé una copia de seguridad de la base.
-3. Ejecutalo con una cuenta que tenga permisos de DDL, por ejemplo con `sqlcmd -S <servidor> -d <base> -i artifacts\voca-api-migrate.sql`.
+3. Ejecutalo con una cuenta que tenga permisos de DDL, por ejemplo con `sqlcmd -S <servidor> -d <base> -I -b -i artifacts\voca-api-migrate.sql`. `-I` activa `QUOTED_IDENTIFIER`, que SQL Server exige para los índices filtrados; sin esa opción la migración falla y se revierte.
 4. La aplicación usa otra cuenta, con permisos de lectura y escritura sobre las tablas (`db_datareader` y `db_datawriter`), sin DDL.
 
 En desarrollo, contra LocalDB:
