@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Voca;
 
 internal class Program
@@ -65,15 +66,31 @@ internal class Program
             fixture.FinishLate.TrySetResult(true);
             await Task.Delay(100);
             Check(window.Current.Text == "Dos" && library.Load(other.Id!).Count == 0, "respuesta tardía aislada por video");
+            window.UpdateLayout();
+            var linePosition = window.Current.TranslatePoint(new Point(), window);
             Click(window.LyricsOnlyButton);
-            // Con el mouse encima, el modo solo letra muestra los controles: la prueba acepta ambos casos.
-            bool hidden = window.Header.Opacity == 0 && window.DelayControls.Opacity == 0 &&
-                window.Panel.Background == System.Windows.Media.Brushes.Transparent;
-            Check((hidden || window.IsMouseOver) && window.Current.Opacity == 1 && window.Current.Text == "Dos",
-                "solo letra oculta todo menos la letra");
+            window.UpdateLayout();
+            Check(!window.Panel.IsVisible && !window.Header.IsVisible && !window.Track.IsVisible &&
+                !window.DelayControls.IsVisible && !window.Status.IsVisible && !window.Grip.IsVisible &&
+                window.Current.IsVisible && window.NextLine.IsVisible && window.Current.Text == "Dos" &&
+                window.Current.TranslatePoint(new Point(), window) == linePosition, "el ojo oculta el panel al hacer clic sin mover la letra");
+            window.Receive(video with { PositionMs = 500 });
+            Check(window.Current.Text == "Uno" && window.NextLine.Text == "Dos" && !window.DelayControls.IsVisible,
+                "las dos líneas siguen sincronizadas con el panel oculto");
+            window.Receive(PlaybackFrame.Idle);
+            Check(window.Current.Text == "" && window.NextLine.Text == "", "solo letra oculta también los avisos");
+            Hover(window, Mouse.MouseLeaveEvent);
+            Hover(window, Mouse.MouseEnterEvent);
+            Check(window.FindButton.IsVisible && window.Current.Text.Contains("YouTube Music") && !window.DelayControls.IsVisible,
+                "al regresar el puntero vuelven los controles y el aviso de espera");
+            Hover(window, Mouse.MouseLeaveEvent);
+            Check(!window.FindButton.IsVisible, "al salir el puntero vuelve a ocultarse el panel");
+            Hover(window, Mouse.MouseEnterEvent);
             Click(window.LyricsOnlyButton);
-            Check(window.Header.Opacity == 1 && window.DelayControls.Opacity == 1 &&
-                window.Panel.Background != System.Windows.Media.Brushes.Transparent, "volver a la ventana completa");
+            window.Receive(video);
+            Hover(window, Mouse.MouseLeaveEvent);
+            Check(window.Header.IsVisible && window.DelayControls.IsVisible && window.Panel.IsVisible,
+                "el ojo fija la ventana completa");
             window.Close();
 
             window = new LyricsWindow(new LocalLyrics(dir.FullName), client);
@@ -104,16 +121,20 @@ internal class Program
             window.Close();
             window = new LyricsWindow(library, client, bounds);
             window.Show();
+            Hover(window, Mouse.MouseLeaveEvent);
             Check(File.ReadAllText(bounds).EndsWith(";1") && window.LyricsPanel.Effect is not null &&
-                (window.Header.Opacity == 0 || window.IsMouseOver), "recordar el modo solo letra al reabrir");
-            Click(window.LyricsOnlyButton);
+                !window.Header.IsVisible, "recordar el modo solo letra al reabrir");
+            var escape = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window), 0, Key.Escape)
+                { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+            window.RaiseEvent(escape);
+            Check(escape.Handled && window.Header.IsVisible, "Esc recupera el panel");
             window.Close();
             window = new LyricsWindow(library, client, bounds);
-            Check(File.ReadAllText(bounds).EndsWith(";0") && window.Header.Opacity == 1, "recordar la ventana completa al reabrir");
+            Check(File.ReadAllText(bounds).EndsWith(";0") && window.Header.Visibility == Visibility.Visible, "recordar la ventana completa al reabrir");
             window.Close();
             File.WriteAllText(bounds, "10;20;600;250");
             window = new LyricsWindow(library, client, bounds);
-            Check(window.Width == 600 && window.Header.Opacity == 1, "leer window.txt sin el modo");
+            Check(window.Width == 600 && window.Header.Visibility == Visibility.Visible, "leer window.txt sin el modo");
         }
         finally
         {
@@ -124,6 +145,8 @@ internal class Program
     }
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    private static void Hover(Window window, RoutedEvent mouseEvent) =>
+        window.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = mouseEvent });
     private static void Check(bool ok, string description)
     {
         if (!ok) throw new InvalidOperationException(description);

@@ -80,5 +80,6 @@ finally {
         $process.Dispose()
     }
     if ([IO.File]::Exists($lyricsPath)) { [IO.File]::Delete($lyricsPath) }
+    [IO.File]::Delete((Join-Path $fixture 'window.txt'))
     [IO.Directory]::Delete($fixture)
 }

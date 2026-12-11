@@ -23,11 +23,9 @@ internal partial class LyricsWindow : Window
     private readonly string? boundsFile;
     // El navegador puede terminar el proceso sin cerrar la ventana: se guarda poco después de mover o redimensionar.
     private readonly DispatcherTimer boundsSaver = new() { Interval = TimeSpan.FromMilliseconds(600) };
-    // Modo solo letra: el panel y los controles desaparecen mientras el mouse no está sobre la ventana.
     private bool lyricsOnly;
-    private readonly Brush panelBackground, panelBorder;
     private static readonly DropShadowEffect LyricsShadow = CreateShadow();
-    private const double CurrentSize = 23, CurrentLineHeight = 26, NextSize = 15, MinScale = 0.6;
+    private const double CurrentSize = 24, CurrentLineHeight = 28, NextSize = 15, MinScale = 0.6;
 
     public LyricsWindow(LocalLyrics library, LrclibClient client, string? boundsFile = null)
     {
@@ -35,14 +33,12 @@ internal partial class LyricsWindow : Window
         this.library = library;
         this.client = client;
         this.boundsFile = boundsFile;
-        panelBackground = Panel.Background;
-        panelBorder = Panel.BorderBrush;
         var work = SystemParameters.WorkArea;
         Width = Math.Min(Width, work.Width);
         Left = work.Left + (work.Width - Width) / 2;
         Top = Math.Max(work.Top, work.Bottom - Height - 24);
         LoadBounds();
-        ApplyChrome();
+        SetLyricsOnly(lyricsOnly);
         timer.Tick += (_, _) => RenderLyrics();
         boundsSaver.Tick += (_, _) => { boundsSaver.Stop(); SaveBounds(); };
         SizeChanged += (_, _) => QueueSaveBounds();
@@ -77,6 +73,7 @@ internal partial class LyricsWindow : Window
             _ = GetSearch().RunAsync(frame.Title, frame.Artist, frame.DurationSeconds, debounce: true);
         Track.Text = frame.Id is null ? "YouTube Music" : string.Join(" · ", new[] { frame.Title, frame.Artist }.Where(s => s.Length > 0));
         FindButton.IsEnabled = ImportButton.IsEnabled = frame.Id is not null;
+        Footer.DataContext = frame;
         Status.Text = frame.State switch
         {
             "playing" => "En reproducción", "paused" => "En pausa", "waiting" => "Cargando audio", _ => "En espera"
@@ -95,7 +92,8 @@ internal partial class LyricsWindow : Window
     private void RenderLyrics()
     {
         var (current, next) = lyrics.At(clock.PositionMs - delayMs);
-        if (clock.Frame.Id is null) current = "Reproducí un tema en YouTube Music";
+        if (lyrics.Count == 0 && Header.Visibility != Visibility.Visible) (current, next) = ("", "");
+        else if (clock.Frame.Id is null) current = "Reproducí un tema en YouTube Music";
         else if (lyrics.Count == 0)
         {
             current = loadError ?? (search?.Results.Length > 0 ? "Elegí una versión en Buscar letra" : "Buscá una letra o vinculá un .lrc");
@@ -270,27 +268,45 @@ internal partial class LyricsWindow : Window
 
     private void LyricsOnlyClick(object sender, RoutedEventArgs e)
     {
-        lyricsOnly = !lyricsOnly;
-        ApplyChrome();
-        QueueSaveBounds();
+        SetLyricsOnly(!lyricsOnly);
+        SaveBounds();
     }
 
-    private void WindowHover(object sender, MouseEventArgs e) => ApplyChrome();
-
-    // Se usa Opacity y no Visibility para que la letra no cambie de lugar al mostrar u ocultar los controles.
-    private void ApplyChrome()
+    private void WindowKeyDown(object sender, KeyEventArgs e)
     {
-        LyricsOnlyButton.Content = lyricsOnly ? "\uE8F4" : "\uE890";
-        LyricsOnlyButton.ToolTip = lyricsOnly ? "Mostrar la ventana completa" : "Solo letra: ocultar todo lo demás hasta pasar el mouse";
-        System.Windows.Automation.AutomationProperties.SetName(LyricsOnlyButton,
-            lyricsOnly ? "Mostrar la ventana completa" : "Mostrar solo la letra");
-        var hide = lyricsOnly && !IsMouseOver;
-        Panel.Background = hide ? Brushes.Transparent : panelBackground;
-        Panel.BorderBrush = hide ? Brushes.Transparent : panelBorder;
-        foreach (var element in new UIElement[] { Header, Track, Status, DelayControls, Grip })
-            element.Opacity = hide ? 0 : 1;
-        // Sin fondo, la sombra mantiene la letra legible sobre cualquier color.
-        LyricsPanel.Effect = lyricsOnly ? LyricsShadow : null;
+        if (e.Key != Key.Escape || !lyricsOnly) return;
+        SetLyricsOnly(false);
+        LyricsOnlyButton.Focus();
+        SaveBounds();
+        e.Handled = true;
+    }
+
+    private void SetLyricsOnly(bool enabled)
+    {
+        lyricsOnly = enabled;
+        EyeSlash.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        LyricsOnlyButton.ToolTip = enabled ? "Mantener los controles visibles" : "Mostrar solo la letra (Esc para volver)";
+        System.Windows.Automation.AutomationProperties.SetName(LyricsOnlyButton, enabled ? "Mantener los controles visibles" : "Mostrar solo la letra");
+        SetChromeVisible(!enabled);
+    }
+
+    private void RevealChrome(object sender, MouseEventArgs e)
+    {
+        if (lyricsOnly) SetChromeVisible(true);
+    }
+
+    private void HideChrome(object sender, MouseEventArgs e)
+    {
+        if (lyricsOnly) SetChromeVisible(false);
+    }
+
+    private void SetChromeVisible(bool visible)
+    {
+        // Hidden conserva el lugar de los versos y saca los controles del recorrido de teclado y mouse.
+        Panel.Visibility = Header.Visibility = Track.Visibility = Footer.Visibility = Grip.Visibility =
+            visible ? Visibility.Visible : Visibility.Hidden;
+        LyricsPanel.Effect = visible ? null : LyricsShadow;
+        RenderLyrics();
     }
 
     private static DropShadowEffect CreateShadow()
