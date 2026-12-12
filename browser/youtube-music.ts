@@ -3,7 +3,21 @@
     type MusicPlayer = HTMLElement & {
         getVideoData?: () => { video_id?: string; title?: string; author?: string; isLive?: boolean };
         getVideoUrl?: () => string;
+        getCurrentTime?: () => number;
+        getDuration?: () => number;
     };
+
+    // With gapless playback (repeat, continuous queue) the media element keeps counting across tracks,
+    // while the player reports the time within the current track.
+    function trackSeconds(read: (() => number) | undefined, player: MusicPlayer, fallback: number) {
+        try {
+            const value = read?.call(player);
+            if (typeof value === "number" && Number.isFinite(value) && value >= 0) return value;
+        } catch {
+            // The player API is not ready yet.
+        }
+        return fallback;
+    }
 
     let observedMedia: HTMLMediaElement | null = null;
     let waiting = false;
@@ -41,11 +55,13 @@
                     const title = data?.title || metadata?.title || document.querySelector("ytmusic-player-bar .content-info-wrapper .title")?.textContent;
                     const artist = data?.author || metadata?.artist || document.querySelector("ytmusic-player-bar .byline a")?.textContent;
                     const state = media.paused ? "paused" : media.seeking || waiting || media.readyState < 3 ? "waiting" : "playing";
+                    const position = trackSeconds(player.getCurrentTime, player, media.currentTime);
+                    const duration = trackSeconds(player.getDuration, player, media.duration) || media.duration;
                     snapshot = {
                         state, id, title: (title || id).trim().slice(0, 300),
                         artist: (artist || "").trim().slice(0, 300),
-                        positionMs: Math.round(media.currentTime * 1000), rate: media.playbackRate,
-                        durationSeconds: Number.isFinite(media.duration) ? media.duration : null
+                        positionMs: Math.round(position * 1000), rate: media.playbackRate,
+                        durationSeconds: Number.isFinite(duration) && duration > 0 ? duration : null
                     };
                 }
             } catch {

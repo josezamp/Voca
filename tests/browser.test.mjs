@@ -52,6 +52,21 @@ test("YouTube Music sigue tiempo, pausa, búfer, navegación y cambio de reprodu
     activeMedia = Object.assign(new Media(), { ...media, currentTime: 0 });
     sample();
     assert.deepEqual([last().id, last().positionMs], [id, 0]);
+    // Reproducción continua: el elemento de audio acumula tiempo y el reproductor informa el del tema.
+    activeMedia.currentTime = 650;
+    activeMedia.duration = 900;
+    player.getCurrentTime = () => 12.5;
+    player.getDuration = () => 221;
+    sample();
+    assert.deepEqual([last().positionMs, last().durationSeconds], [12500, 221]);
+    player.getCurrentTime = () => NaN;
+    player.getDuration = () => 0;
+    sample();
+    assert.deepEqual([last().positionMs, last().durationSeconds], [650000, 900]);
+    delete player.getCurrentTime;
+    delete player.getDuration;
+    activeMedia.currentTime = 0;
+    activeMedia.duration = 200;
     ad = true;
     sample();
     assert.deepEqual(last(), { state: "idle" });

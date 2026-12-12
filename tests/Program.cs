@@ -25,6 +25,9 @@ Check(clock.PositionMs >= 1160, "avance a doble velocidad");
 clock.Update(new("waiting", PositionMs: 2600));
 await Task.Delay(70);
 Check(clock.PositionMs == 2600, "búfer congelado");
+clock.Update(new("playing", PositionMs: 9950, DurationSeconds: 10));
+await Task.Delay(100);
+Check(clock.PositionMs == 10000, "tope en la duración del tema");
 
 var folder = Directory.CreateTempSubdirectory("VocaTest-").FullName;
 try

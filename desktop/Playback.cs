@@ -42,6 +42,14 @@ internal sealed class PlaybackClock
         Frame = frame;
         anchor = Stopwatch.GetTimestamp();
     }
-    public long PositionMs => Frame.PositionMs + (Frame.State == "playing"
-        ? (long)(Stopwatch.GetElapsedTime(anchor).TotalMilliseconds * Frame.Rate) : 0);
+    public long PositionMs
+    {
+        get
+        {
+            long position = Frame.PositionMs + (Frame.State == "playing"
+                ? (long)(Stopwatch.GetElapsedTime(anchor).TotalMilliseconds * Frame.Rate) : 0);
+            // Sin cuadros nuevos (pestaña suspendida, fin del tema) el reloj no sigue más allá de la duración.
+            return Frame.DurationSeconds is { } seconds ? Math.Min(position, (long)(seconds * 1000)) : position;
+        }
+    }
 }
