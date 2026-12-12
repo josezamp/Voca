@@ -303,6 +303,22 @@ internal class Program
                 fixture.Requests.Last().AbsolutePath.EndsWith("/get/2") && window.OwnedWindows.Count == 0,
                 "una candidata confiable de Voca Cloud se descarga de LRCLIB y se muestra sola");
 
+            // El primer cuadro de un tema suele llegar sin duración: la consulta espera el que la trae.
+            var late = video with { Id = "duraciontar", Title = "Otra pista", DurationSeconds = null };
+            window.Receive(late);
+            await Task.Delay(1000);
+            bool waited = !cloud.Bodies.Any(b => b.Contains("duraciontar"));
+            window.Receive(late with { PositionMs = 2500, DurationSeconds = 201.4 });
+            await Until(() => cloud.Bodies.Any(b => b.Contains("duraciontar")));
+            var lateBody = JsonNode.Parse(cloud.Bodies.Single(b => b.Contains("duraciontar")))!;
+            Check(waited && lateBody["durationMs"]!.GetValue<long>() == 201_400,
+                "si la duración llega después del primer cuadro, la consulta la espera y la envía");
+            var never = video with { Id = "sinduracion", Title = "Pista sin duración", DurationSeconds = null };
+            window.Receive(never);
+            await Until(() => cloud.Bodies.Any(b => b.Contains("sinduracion")));
+            Check(JsonNode.Parse(cloud.Bodies.Single(b => b.Contains("sinduracion")))!["durationMs"] is null,
+                "si la duración no llega, se consulta igual sin ese dato");
+
             cloud.Hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
             var slow = video with { Id = "lentocloud1", Title = "Lento" };
             var next = video with { Id = "siguiente01", Title = "Siguiente" };

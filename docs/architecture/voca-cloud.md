@@ -20,7 +20,7 @@ YouTube Music ──► extensión (browser/) ──Native Messaging──► Vo
 
 1. Llega una pista nueva. `LyricsWindow.Receive` lee la letra y el desfase locales.
 2. Si hay letra local, se muestra de inmediato y no se consulta nada.
-3. Si no hay, se crea una sesión de búsqueda para ese video (`LyricsSearch`). Espera 700 ms por si la canción cambia enseguida.
+3. Si no hay, se crea una sesión de búsqueda para ese video (`LyricsSearch`). Espera 700 ms por si la canción cambia enseguida. El primer cuadro de un tema suele llegar sin duración, así que después espera hasta 2 s más el cuadro que la trae; si no llega, busca igual.
 4. Con Voca Cloud activo (`appsettings.json` junto a `Voca.exe`; las variables `VOCA_CLOUD_URL` y `VOCA_CLOUD` tienen prioridad), `VocaCloudClient` envía `provider`, `externalId`, `title`, `artist` y `durationMs` a `/api/v1/catalog/resolve`.
 5. Si el título o el artista que devuelve el catálogo no son los de la canción que suena, la respuesta se descarta y se sigue con el paso 7.
 6. Si responde con candidatas sincronizadas de LRCLIB, aparecen en **Buscar letra** con la marca «Voca Cloud». Al elegir una, el escritorio descarga el texto de `lrclib.net/api/get/{id}` y lo guarda en la PC como antes.

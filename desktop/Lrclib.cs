@@ -111,7 +111,14 @@ internal sealed class LyricsSearch(LrclibClient client, VocaCloudClient? cloud =
     public string Message { get; private set; } = "";
     public bool Started { get; private set; }
 
-    public async Task RunAsync(string title, string artist, double? duration, bool debounce = false, PlaybackFrame? track = null)
+    // Cuánto se espera, como máximo, el cuadro que trae la duración del tema.
+    private static readonly TimeSpan DurationWait = TimeSpan.FromSeconds(2);
+
+    // latest devuelve el cuadro más reciente del reproductor. El primer cuadro de un tema suele llegar sin
+    // duración: la búsqueda automática espera un momento el que la trae, para que Voca Cloud la reciba y las
+    // candidatas se ordenen por cercanía. Si no llega, se busca igual.
+    public async Task RunAsync(string title, string artist, double? duration, bool debounce = false, PlaybackFrame? track = null,
+        Func<PlaybackFrame>? latest = null)
     {
         pending?.Cancel();
         using var request = new CancellationTokenSource();
@@ -123,6 +130,15 @@ internal sealed class LyricsSearch(LrclibClient client, VocaCloudClient? cloud =
         try
         {
             if (debounce) await Task.Delay(700, request.Token);
+            if (latest is not null && track is not null)
+            {
+                bool SameTrack(PlaybackFrame now) => now.Id == track.Id && now.Title.Length > 0 && now.Title != now.Id;
+                var deadline = DateTime.UtcNow + DurationWait;
+                while (latest() is { DurationSeconds: null } waiting && SameTrack(waiting) && DateTime.UtcNow < deadline)
+                    await Task.Delay(100, request.Token);
+                if (latest() is { } now && SameTrack(now))
+                    (track, title, artist, duration) = (now, now.Title, now.Artist, now.DurationSeconds ?? duration);
+            }
             LrclibTrack[]? found = null;
             if (cloud is not null && track is not null)
             {
