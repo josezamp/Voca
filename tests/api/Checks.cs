@@ -34,6 +34,7 @@ internal static class Checks
         {
             Console.WriteLine(Api.SqlServer is null ? "Base de datos: SQLite temporal" : "Base de datos: SQL Server con migraciones");
             await Registration();
+            await SearchFallback();
             await MetadataConflicts();
             await TrustedProxies();
             await Concurrency();
@@ -51,6 +52,33 @@ internal static class Checks
             Console.Error.WriteLine(ex);
             return 1;
         }
+    }
+
+    // LRCLIB exige que el artista coincida con el suyo: si la consulta literal queda vacía se prueban variantes.
+    private static async Task SearchFallback()
+    {
+        await using var api = new Api();
+        api.Lrclib.Respond = call =>
+        {
+            var query = Uri.UnescapeDataString(call.Request.RequestUri!.Query);
+            return query.EndsWith("artist_name=Banda") && !query.Contains("(Video")
+                ? Ok(Rows(Row(2, "Tema", "Banda", "Estudio", 185, synced: Uno))) : Ok(Rows());
+        };
+        var http = api.CreateClient();
+
+        var guests = await Resolve(http, "invitados01", "Tema", "Banda, Invitada y Otros", 185_000);
+        Check(guests["candidates"]!.AsArray().Single()!["externalId"]!.GetValue<string>() == "2" && api.Lrclib.Requests.Count == 2 &&
+            Uri.UnescapeDataString(api.Lrclib.Requests[0].Query).EndsWith("artist_name=Banda, Invitada y Otros"),
+            "sin resultados con los invitados se reintenta con el artista principal");
+
+        var extras = await Resolve(http, "agregados01", "Tema (Video oficial)", "Banda & Invitada", 185_000);
+        Check(extras["candidates"]!.AsArray().Count == 1 && api.Lrclib.Requests.Count == 4 &&
+            Uri.UnescapeDataString(api.Lrclib.Requests[3].Query).EndsWith("track_name=Tema (Video oficial)&artist_name=Banda"),
+            "también se prueba el título sin agregados, que aquí responde la caché de la búsqueda anterior");
+
+        var none = await Resolve(http, "sinletras01", "Otro", "Nadie", 185_000);
+        Check(none["candidates"]!.AsArray().Count == 0 && none["lyricsLookup"]!.GetValue<string>() == "fresh" &&
+            api.Lrclib.Requests.Count == 5, "sin variantes distintas no se repite la consulta");
     }
 
     private static async Task Registration()

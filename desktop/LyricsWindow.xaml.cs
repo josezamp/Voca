@@ -127,7 +127,7 @@ internal partial class LyricsWindow : Window
         {
             var session = GetSearch();
             autoPick = true;
-            _ = session.RunAsync(frame.Title, frame.Artist, frame.DurationSeconds, debounce: true, track: frame);
+            _ = session.RunAsync(frame.Title, frame.Artist, frame.DurationSeconds, debounce: true, track: frame, latest: () => clock.Frame);
         }
         // La duración puede llegar después que los resultados: se reintenta con cada cuadro hasta decidir.
         AutoSelect();

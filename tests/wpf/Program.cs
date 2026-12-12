@@ -163,6 +163,15 @@ internal class Program
             AutoMatch.Pick(found, "Tema & sol", "Bandada", 185) is null &&
             AutoMatch.Pick(found, "Tema & sol", "", 185) is null && AutoMatch.Pick(found, "Tema & sol", "Banda", null) is null,
             "no elige con más de 2 s de diferencia, otro título, otro artista o datos faltantes");
+        LrclibTrack[] featured = [new(7, "HACE CALOR", "Maria Becerra, El Alfa, Xross", "QUIMERA", 146, false, null)];
+        Check(AutoMatch.Pick(featured, "HACE CALOR", "Maria Becerra, El Alfa y XROSS", 146.4)?.Id == 7 &&
+            AutoMatch.Pick(featured, "HACE CALOR", "El Alfa y Maria Becerra", 146) is null,
+            "los invitados escritos distinto no impiden elegir si el artista principal es el mismo");
+        Check(AutoMatch.SearchVariants(" HACE CALOR (Video Oficial) ", "Maria Becerra, El Alfa y XROSS").SequenceEqual(new[] {
+                ("HACE CALOR (Video Oficial)", "Maria Becerra, El Alfa y XROSS"), ("HACE CALOR (Video Oficial)", "Maria Becerra"),
+                ("HACE CALOR", "Maria Becerra") }) &&
+            AutoMatch.SearchVariants("Tema", "Banda").Length == 1,
+            "las consultas de respaldo usan el artista principal y el título sin agregados, sin repetirse");
 
         var dir = Directory.CreateTempSubdirectory("VocaAuto-");
         var fixture = new Catalog();
@@ -192,6 +201,24 @@ internal class Program
             Check(library.Load(late.Id!).Count == 0, "sin duración todavía no se elige");
             window.Receive(late with { DurationSeconds = 185 });
             Check(window.Current.Text == "Dos" && library.Load(late.Id!).LrclibId == 2, "al conocerse la duración se elige la coincidencia");
+
+            // LRCLIB no reconoce «Banda, Invitada y Otros»: se reintenta con «Banda» y la coincidencia se elige sola.
+            var guests = exact with { Id = "autoguests1", Title = "Tema & sol", Artist = "Banda, Invitada y Otros", DurationSeconds = 185 };
+            int before = fixture.Requests.Count;
+            window.Receive(guests);
+            await Until(() => window.Current.Text == "Dos");
+            Check(library.Load(guests.Id!).LrclibId == 2 && fixture.Requests.Count == before + 2 &&
+                Uri.UnescapeDataString(fixture.Requests.Last().Query).EndsWith("artist_name=Banda"),
+                "si LRCLIB no reconoce a los invitados se reintenta con el artista principal");
+
+            var extras = guests with { Id = "autoextras1", Title = "Tema & sol (Video oficial)" };
+            before = fixture.Requests.Count;
+            window.Receive(extras);
+            await Until(() => window.NextLine.Text.Contains("versiones sincronizadas"));
+            await Task.Delay(100);
+            Check(fixture.Requests.Count == before + 3 && library.Load(extras.Id!).Count == 0 &&
+                Uri.UnescapeDataString(fixture.Requests.Last().Query).Contains("track_name=Tema & sol&"),
+                "un título con agregados se busca sin ellos, pero no se elige solo");
 
             var manual = exact with { Id = "automanual1" };
             window.Receive(manual);
@@ -302,6 +329,22 @@ internal class Program
             Check(library.Load(exact.Id!).LrclibId == 2 && fixture.Requests.Count == gets + 1 &&
                 fixture.Requests.Last().AbsolutePath.EndsWith("/get/2") && window.OwnedWindows.Count == 0,
                 "una candidata confiable de Voca Cloud se descarga de LRCLIB y se muestra sola");
+
+            // El primer cuadro de un tema suele llegar sin duración: la consulta espera el que la trae.
+            var late = video with { Id = "duraciontar", Title = "Otra pista", DurationSeconds = null };
+            window.Receive(late);
+            await Task.Delay(1000);
+            bool waited = !cloud.Bodies.Any(b => b.Contains("duraciontar"));
+            window.Receive(late with { PositionMs = 2500, DurationSeconds = 201.4 });
+            await Until(() => cloud.Bodies.Any(b => b.Contains("duraciontar")));
+            var lateBody = JsonNode.Parse(cloud.Bodies.Single(b => b.Contains("duraciontar")))!;
+            Check(waited && lateBody["durationMs"]!.GetValue<long>() == 201_400,
+                "si la duración llega después del primer cuadro, la consulta la espera y la envía");
+            var never = video with { Id = "sinduracion", Title = "Pista sin duración", DurationSeconds = null };
+            window.Receive(never);
+            await Until(() => cloud.Bodies.Any(b => b.Contains("sinduracion")));
+            Check(JsonNode.Parse(cloud.Bodies.Single(b => b.Contains("sinduracion")))!["durationMs"] is null,
+                "si la duración no llega, se consulta igual sin ese dato");
 
             cloud.Hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
             var slow = video with { Id = "lentocloud1", Title = "Lento" };
@@ -932,7 +975,8 @@ internal class Program
                 limited.Headers.RetryAfter = new(TimeSpan.FromSeconds(30));
                 return limited;
             }
-            LrclibTrack[] tracks = query.Contains("vacío") ? [] : [
+            // Como LRCLIB: con un artista que no reconoce («… y Otros») o un título con agregados no devuelve nada.
+            LrclibTrack[] tracks = query.Contains("vacío") || query.Contains(" y Otros") || query.Contains("(Video") ? [] : [
                 new(1, "Tema & sol", "Banda", "En vivo", 301, false, "[00:00]Vivo"),
                 new(4, "Tema & sol", "Banda", "Instrumental", 185, true, null),
                 new(3, "Tema & sol", "Banda", "Texto", 185, false, null),

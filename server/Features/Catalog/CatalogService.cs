@@ -106,8 +106,16 @@ public sealed class CatalogService(VocaDbContext db, IEnumerable<ILyricsProvider
         var status = LookupStatus.Fresh;
         foreach (var provider in active)
         {
-            IReadOnlyList<LyricsCandidate> found;
-            try { found = await search.SearchAsync(provider, request, cancellationToken); }
+            IReadOnlyList<LyricsCandidate> found = [];
+            try
+            {
+                // Si la consulta literal no trae nada se reintenta con el artista principal y el título sin agregados.
+                foreach (var (title, artist) in SearchVariants.For(track.Title, track.Artist))
+                {
+                    found = await search.SearchAsync(provider, request with { Title = title, Artist = artist }, cancellationToken);
+                    if (found.Count > 0) break;
+                }
+            }
             catch (LyricsProviderException ex)
             {
                 status = ex.Failure is ProviderFailure.Throttled or ProviderFailure.RateLimited ? LookupStatus.Deferred : LookupStatus.Unavailable;

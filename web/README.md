@@ -1,0 +1,180 @@
+# Voca.Web
+
+Web oficial de Voca: la landing del producto y una demostración interactiva de la ventana de letras. Es un sitio estático. No usa la API, ni una base de datos, ni cuentas.
+
+El proyecto vive en `web/` y es independiente del escritorio (`desktop/`), la extensión (`browser/`) y la API (`server/`). No forma parte de `Voca.slnx`.
+
+## Ejecución local
+
+Hace falta Node.js 22.12 o posterior.
+
+```powershell
+cd web
+npm install
+npm run dev
+```
+
+El sitio queda en `http://localhost:5273`.
+
+| Comando             | Qué hace                                 |
+| ------------------- | ---------------------------------------- |
+| `npm run dev`       | Servidor de desarrollo con recarga.      |
+| `npm run typecheck` | Verifica los tipos sin generar archivos. |
+| `npm run lint`      | ESLint.                                  |
+| `npm run format`    | Prettier sobre todo el proyecto.         |
+| `npm run build`     | Verifica tipos y genera `dist/`.         |
+| `npm run preview`   | Sirve `dist/` para revisarlo.            |
+
+`BrowserRouter` necesita que el servidor devuelva `index.html` para cualquier ruta. Hay que configurarlo en el hosting cuando se publique.
+
+## Dependencias
+
+| Paquete                                                                                    | Uso                                                                                 |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| React 19, React DOM                                                                        | Interfaz.                                                                           |
+| Vite 8, `@vitejs/plugin-react`                                                             | Desarrollo y empaquetado.                                                           |
+| TypeScript 6.0                                                                             | Tipos. Se queda en 6.0 porque `typescript-eslint` 8 todavía no admite TypeScript 7. |
+| Tailwind CSS 4, `@tailwindcss/vite`                                                        | Estilos. La configuración está en `src/styles/index.css` (`@theme`).                |
+| React Router 8                                                                             | Rutas.                                                                              |
+| Motion 15                                                                                  | Animaciones de entrada y menú móvil. Se carga aparte con `LazyMotion`.              |
+| Lucide React                                                                               | Iconos.                                                                             |
+| `@fontsource-variable/inter`, `@fontsource-variable/bricolage-grotesque`                   | Tipografías servidas desde el propio sitio, sin pedidos a terceros.                 |
+| ESLint 10, `typescript-eslint`, `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh` | Análisis estático.                                                                  |
+| Prettier, `prettier-plugin-tailwindcss`                                                    | Formato.                                                                            |
+
+No se incluyó `eslint-plugin-jsx-a11y`: su última versión no admite ESLint 10.
+
+## Arquitectura
+
+```
+web/
+  index.html            Metadatos SEO y Open Graph
+  public/               favicon.svg, robots.txt
+  src/
+    main.tsx, App.tsx   Arranque, proveedores y rutas
+    config/             Datos del sitio, rutas y distribución
+    locales/            Diccionarios es y en
+    themes/             Temas de la demostración
+    styles/             Tailwind, tokens de la landing y estilos de Live Preview
+    hooks/              useOnScreen, usePrefersReducedMotion
+    components/         Piezas compartidas: Logo, ButtonLink, Reveal, SoonTag...
+    layouts/            Header, Footer, SiteLayout
+    pages/              LandingPage, NotFoundPage
+    features/
+      i18n/             Proveedor y hook de idioma
+      landing/          Secciones de la landing
+      live-preview/     Demostración interactiva
+        engine/         Motor de sincronización, sin React
+        songs/          Canción de demostración en .lrc
+```
+
+No hay carpeta `assets/`: las tipografías llegan por npm y el logo es un SVG en `components/Logo.tsx`.
+
+## Identidad visual
+
+La paleta parte de la que define el producto y de los colores reales de la ventana de escritorio (`desktop/LyricsWindow.xaml` y `desktop/VocaMenu.xaml`).
+
+| Token                 | Valor                 | Uso                                                            |
+| --------------------- | --------------------- | -------------------------------------------------------------- |
+| `ink`                 | `#0B0B10`             | Fondo.                                                         |
+| `surface`             | `#16161F`             | Superficies.                                                   |
+| `accent`              | `#A78BFA`             | Enlaces y acentos.                                             |
+| `accent-strong`       | `#7C3AED`             | Selección de texto.                                            |
+| `lilac` / `lilac-ink` | `#CDB8FA` / `#261D37` | Botón principal. Son los del botón **Buscar letra** de la app. |
+| `fg`                  | `#F5F5F7`             | Texto principal.                                               |
+| `muted`               | `#92929F`             | Texto secundario.                                              |
+| `focus`               | `#F5EEFF`             | Anillo de foco, igual que en la app.                           |
+
+- **Tipografía**: Inter para el texto y Bricolage Grotesque para títulos y versos. La app usa Segoe UI; el tema Classic de la demostración conserva una sans neutra para parecerse a ella.
+- **Logo**: mismo trazo y colores que el de `VocaMenu.xaml`. El favicon usa el mismo dibujo.
+- **Criterios** (según [impeccable.style](https://impeccable.style/docs/)): el color marca estados y acciones; no hay halos, texto con degradado ni vidrio esmerilado decorativo; las tarjetas del bento tienen tamaños y tratamientos distintos; el movimiento solo explica un cambio.
+
+## Live Preview
+
+`<LivePreview />` (`src/features/live-preview`) reproduce la ventana de Voca con un reproductor simulado. No usa audio ni servicios externos.
+
+```tsx
+<LivePreview showThemePicker />            // maneja su propio tema
+<LivePreview themeId={id} />               // tema controlado desde afuera
+```
+
+Cada instancia tiene su reloj, así que puede usarse varias veces en una página. Hoy aparece en el hero y en Personalización.
+
+El motor (`engine/`) no depende de React:
+
+- `lrc.ts` lee un `.lrc`: varias marcas por verso y etiquetas `[ti]`, `[ar]`, `[length]` y `[offset]`.
+- `timeline.ts` calcula el verso activo (`activeLineIndex`), su avance (`lineProgress`) y aplica el desfase (`lyricPosition`). Como en la app, **−0,5 s** adelanta la letra y **+0,5 s** la atrasa. El límite es ±5 s.
+- `clock.ts` (`SimClock`) calcula la posición con un reloj monotónico. No tiene temporizadores propios.
+
+`usePlayback` conecta el reloj con React. Pide cuadros de animación solo mientras la demostración reproduce, está en pantalla y la pestaña está visible. En pausa o fuera de la vista no hace trabajo. Con `prefers-reduced-motion` no arranca sola.
+
+La canción, el artista y la letra de `songs/` son ficticios y se escribieron para esta web. Para cambiarlos, editá `demo.es.lrc` y `demo.en.lrc`; las dos versiones deben declarar la misma duración en `[length]`.
+
+## Temas
+
+Los temas están en `src/themes/index.ts`. Cada uno es un conjunto de variables CSS `--pv-*` que se aplica solo al contenedor de la demostración, así que la landing no cambia.
+
+| Tema                                         | Tipo                                                               |
+| -------------------------------------------- | ------------------------------------------------------------------ |
+| Classic                                      | `app`: el aspecto que Voca tiene hoy.                              |
+| Midnight, Lavender, Ocean, Karaoke, Floating | `concept`: exploraciones de esta web. No existen en la aplicación. |
+
+Voca Desktop todavía no tiene temas. Por eso la interfaz marca los conceptos como tales y la tarjeta «Temas visuales» lleva la etiqueta **Próximamente**.
+
+Para agregar un tema:
+
+1. Sumá su id a `ThemeId` en `src/themes/types.ts`.
+2. Definilo en `src/themes/index.ts` con `kind`, `swatch`, `highlight` (`solid` o `wipe`) y sus variables.
+3. Agregá nombre y descripción en `themes.<id>` de los dos diccionarios.
+
+Cuando un tema pase a existir en la app, cambiá su `kind` a `app`.
+
+## Internacionalización
+
+Los textos están en `src/locales/es.ts` y `src/locales/en.ts`. `es.ts` define la forma del diccionario y `en.ts` debe cumplirla: si falta una clave, falla la verificación de tipos.
+
+- El idioma inicial es español.
+- La elección se guarda en `localStorage` con la clave `voca.locale`.
+- `useI18n()` devuelve `t`, `locale` y `setLocale`.
+- Al cambiar de idioma se actualizan `lang`, el título y la descripción del documento.
+
+Para agregar un idioma, creá su diccionario y registralo en `src/locales/index.ts`.
+
+## Descargas
+
+`src/config/distribution.ts` es la única fuente de la sección de descargas: versión, plataforma, requisitos, comandos de instalación y enlaces. Los valores salen de `desktop/Voca.Desktop.csproj`, `browser/manifest.json` y `README.md`.
+
+Hoy no hay instalador ni publicación en las tiendas, así que `desktop.url` y los canales de la extensión valen `null` y la sección muestra un estado informativo. Al cargar una URL en `desktop.url` aparece el botón de descarga. Al publicar una versión nueva, actualizá `version`.
+
+Los enlaces generales (repositorio, roadmap) están en `src/config/site.ts`.
+
+## Rutas
+
+Hoy existe `/` y una página para rutas desconocidas. Las siguientes están previstas y todavía no se crearon:
+
+| Ruta                  | Propósito              |
+| --------------------- | ---------------------- |
+| `/download`           | Descargas              |
+| `/changelog`          | Historial de versiones |
+| `/docs`               | Documentación          |
+| `/community`          | Comunidad              |
+| `/lyrics`             | Buscador de letras     |
+| `/studio`             | Editor de letras       |
+| `/profile`            | Perfil                 |
+| `/login`, `/register` | Cuenta                 |
+
+Para sumar una: agregá la ruta en `src/config/routes.ts`, creá la página en `src/pages/` y registrala en `src/App.tsx` dentro de `SiteLayout`.
+
+## Roadmap de la web
+
+1. **Publicación**: elegir hosting para `https://voca.lacasadelplan.com.ar` y agregar una imagen Open Graph en PNG. La URL canónica y `og:url` ya están en `index.html`; si cambia el dominio, se actualizan ahí.
+2. **Descargas reales**: cargar los enlaces en `distribution.ts` cuando haya instalador o extensión publicada, y abrir `/download` y `/changelog`.
+3. **Documentación** en `/docs`.
+4. **Cuentas y comunidad** (`/login`, `/register`, `/profile`, `/community`), junto con las etapas Voca Accounts y Voca Ratings del [roadmap general](../ROADMAP.md).
+5. **Letras** (`/lyrics`) y **Voca Studio** (`/studio`).
+
+## Pendientes conocidos
+
+- No hay imagen Open Graph.
+- No hay pruebas automáticas. El motor de `engine/` es puro y es el primer candidato.
+- El sitio se renderiza en el navegador. Si el SEO lo pide, conviene prerenderizar la landing.
