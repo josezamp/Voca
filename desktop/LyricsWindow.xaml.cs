@@ -1,6 +1,7 @@
 using System.IO;
 using System.Globalization;
 using System.Net.Http;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -36,6 +37,11 @@ internal partial class LyricsWindow : Window
     private static readonly Brush BrightText = Frozen(new SolidColorBrush(Color.FromRgb(0xFA, 0xF8, 0xFF)));
     private Lyrics? rolled;
     private int rolledIndex;
+    private readonly VocaMenuItem lyricsOnlyItem;
+
+    internal static string AppVersion { get; } =
+        (typeof(LyricsWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? typeof(LyricsWindow).Assembly.GetName().Version?.ToString(3) ?? "").Split('+')[0];
 
     public LyricsWindow(LocalLyrics library, LrclibClient client, string? boundsFile = null, VocaCloudClient? cloud = null)
     {
@@ -49,6 +55,21 @@ internal partial class LyricsWindow : Window
         Left = work.Left + (work.Width - Width) / 2;
         Top = Math.Max(work.Top, work.Bottom - Height - 24);
         LoadBounds();
+        lyricsOnlyItem = new(VocaMenuGroup.Apariencia, "Solo letra",
+            "M1,9 Q9,-3 17,9 Q9,21 1,9 Z M11.5,9 A2.5,2.5 0 1 1 6.5,9 A2.5,2.5 0 1 1 11.5,9 Z", new RelayCommand(ToggleLyricsOnly));
+        bool hasTrack() => clock.Frame.Id is not null;
+        MainMenu.Items =
+        [
+            lyricsOnlyItem,
+            new(VocaMenuGroup.Letras, "Buscar letra", "M10,5.5 A4.5,4.5 0 1 1 1,5.5 A4.5,4.5 0 1 1 10,5.5 M9,9 L13,13",
+                new RelayCommand(FindLyrics, hasTrack)),
+            new(VocaMenuGroup.Letras, "Vincular .lrc", "M3,1 H9 L13,5 V15 H3 Z M9,1 V5 H13 M6,9 H10 M6,12 H10",
+                new RelayCommand(ImportLyrics, hasTrack)),
+            new(VocaMenuGroup.Aplicacion, "Acerca de Voca", "M8,1 A7,7 0 1 1 7.99,1 Z M8,7.2 V11.5 M8,4.5 V4.6",
+                new RelayCommand(ShowAbout)) { Hint = AppVersion },
+            // Cerrar la ventana principal termina el proceso (ShutdownMode.OnMainWindowClose): Salir hace lo mismo.
+            new(VocaMenuGroup.Salir, "Salir", "M6,2 H2 V14 H6 M6,8 H14 M11,5 L14,8 L11,11", new RelayCommand(Close))
+        ];
         SetLyricsOnly(lyricsOnly);
         for (int i = 0; i < PastCount; i++) PastLines.Children.Add(RollLine());
         for (int i = 0; i < LaterCount; i++) LaterLines.Children.Add(RollLine());
@@ -78,6 +99,7 @@ internal partial class LyricsWindow : Window
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
             { loadError = "No se pudo leer el .lrc vinculado."; }
+            CommandManager.InvalidateRequerySuggested();
         }
         clock.Update(frame);
         if (frame.Id is not null && lyrics.Count == 0 && loadError is null &&
@@ -344,7 +366,9 @@ internal partial class LyricsWindow : Window
         search = null;
     }
 
-    private void FindClick(object sender, RoutedEventArgs e)
+    private void FindClick(object sender, RoutedEventArgs e) => FindLyrics();
+
+    private void FindLyrics()
     {
         var track = clock.Frame;
         if (track.Id is null) return;
@@ -399,7 +423,9 @@ internal partial class LyricsWindow : Window
         { MessageBox.Show(this, ex.Message, "Guardar desfase"); }
     }
 
-    private void ImportClick(object sender, RoutedEventArgs e)
+    private void ImportClick(object sender, RoutedEventArgs e) => ImportLyrics();
+
+    private void ImportLyrics()
     {
         var track = clock.Frame;
         if (track.Id is null) return;
@@ -427,7 +453,9 @@ internal partial class LyricsWindow : Window
         if (e.LeftButton == MouseButtonState.Pressed) DragMove();
     }
 
-    private void LyricsOnlyClick(object sender, RoutedEventArgs e)
+    private void LyricsOnlyClick(object sender, RoutedEventArgs e) => ToggleLyricsOnly();
+
+    private void ToggleLyricsOnly()
     {
         SetLyricsOnly(!lyricsOnly);
         SaveBounds();
@@ -435,7 +463,8 @@ internal partial class LyricsWindow : Window
 
     private void WindowKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape || !lyricsOnly) return;
+        // Con el menú abierto, Esc lo cierra (lo resuelve VocaMenu) y no cambia de modo.
+        if (e.Key != Key.Escape || !lyricsOnly || MainMenu.IsOpen) return;
         SetLyricsOnly(false);
         LyricsOnlyButton.Focus();
         SaveBounds();
@@ -445,6 +474,8 @@ internal partial class LyricsWindow : Window
     private void SetLyricsOnly(bool enabled)
     {
         lyricsOnly = enabled;
+        lyricsOnlyItem.IsChecked = enabled;
+        if (enabled) MainMenu.IsOpen = false;
         EyeSlash.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         LyricsOnlyButton.ToolTip = enabled ? "Mantener los controles visibles" : "Mostrar solo la letra (Esc para volver)";
         System.Windows.Automation.AutomationProperties.SetName(LyricsOnlyButton, enabled ? "Mantener los controles visibles" : "Mostrar solo la letra");
@@ -458,8 +489,18 @@ internal partial class LyricsWindow : Window
 
     private void HideChrome(object sender, MouseEventArgs e)
     {
-        if (lyricsOnly) SetChromeVisible(false);
+        // El menú es otra ventana: pasar el puntero a él no debe esconder el botón que lo sostiene.
+        if (lyricsOnly && !MainMenu.IsOpen) SetChromeVisible(false);
     }
+
+    private void MenuClosed(object? sender, EventArgs e)
+    {
+        if (lyricsOnly && !new Rect(RenderSize).Contains(Mouse.GetPosition(this))) SetChromeVisible(false);
+    }
+
+    private void ShowAbout() => MessageBox.Show(this,
+        $"Voca {AppVersion}\n\nLetras sincronizadas para YouTube Music en una ventana siempre visible.",
+        "Acerca de Voca", MessageBoxButton.OK, MessageBoxImage.Information);
 
     private void SetChromeVisible(bool visible)
     {

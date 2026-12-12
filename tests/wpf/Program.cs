@@ -17,7 +17,7 @@ internal class Program
         int exit = 1;
         app.Startup += async (_, _) =>
         {
-            try { await Verify(); await VerifyCloud(); exit = 0; }
+            try { await Verify(); await VerifyCloud(); VerifyMenu(); exit = 0; }
             catch (Exception ex) { Console.Error.WriteLine(ex); }
             finally { app.Shutdown(); }
         };
@@ -261,6 +261,98 @@ internal class Program
             foreach (var file in dir.GetFiles()) file.Delete();
             dir.Delete();
         }
+    }
+
+    // Menú del logo: opciones con función real, comandos compartidos con los botones, teclado y modo solo letra.
+    private static void VerifyMenu()
+    {
+        var dir = Directory.CreateTempSubdirectory("VocaMenu-");
+        using var http = new HttpClient(new Catalog()) { BaseAddress = new Uri("https://lrclib.test/api/") };
+        var library = new LocalLyrics(dir.FullName);
+        File.WriteAllText(Path.Combine(dir.FullName, "origen.lrc"), "[00:00]Uno\n[00:01]Dos");
+        var video = new PlaybackFrame("paused", "menuvideo01", "Tema & sol", "Banda", 1500, 1, 185);
+        library.Import(video.Id!, Path.Combine(dir.FullName, "origen.lrc"));
+        var window = new LyricsWindow(library, new LrclibClient(http));
+        try
+        {
+            window.Show();
+            var menu = window.MainMenu;
+            var size = new Size(window.Width, window.Height);
+            Check(menu.Items.Select(i => i.Title).SequenceEqual(new[] { "Solo letra", "Buscar letra", "Vincular .lrc", "Acerca de Voca", "Salir" }) &&
+                menu.Rows.Items.OfType<VocaMenuSeparator>().Count() == 3,
+                "el menú muestra solo las opciones con función real, separadas por grupo");
+            Check(menu.Items[3].Hint == "0.2.0" && LyricsWindow.AppVersion == typeof(LyricsWindow).Assembly.GetName().Version!.ToString(3),
+                "Acerca de Voca informa la versión del ensamblado");
+            Button Row(string title) => menu.RowButtons().Single(b => ((VocaMenuItem)b.DataContext).Title == title);
+
+            Click(menu.MenuButton);
+            window.UpdateLayout();
+            Check(menu.IsOpen && menu.MenuPopup.IsOpen && menu.RowButtons().Count() == 5 &&
+                !Row("Buscar letra").IsEnabled && !Row("Vincular .lrc").IsEnabled && Row("Solo letra").IsEnabled,
+                "el logo abre el menú y sin tema no se puede buscar ni vincular");
+            Click(menu.MenuButton);
+            Check(!menu.IsOpen && !menu.MenuPopup.IsOpen, "el logo cierra el menú");
+
+            window.Receive(video);
+            Click(menu.MenuButton);
+            Check(menu.Items[1].Command.CanExecute(null) && menu.Surface.ActualWidth == 240 &&
+                Row("Salir").ActualHeight == 36 && new Size(window.Width, window.Height) == size,
+                "con un tema se habilitan las letras; 240 px de ancho, 36 px por opción, sin cambiar la ventana");
+            Press(Row("Solo letra"), Key.Down);
+            Check(Row("Buscar letra").IsKeyboardFocused || !window.IsActive, "la flecha abajo recorre las opciones");
+            var escape = Press(Row("Solo letra"), Key.Escape);
+            Check(escape.Handled && !menu.IsOpen, "Esc cierra el menú");
+
+            Click(menu.MenuButton);
+            Use(Row("Buscar letra"));
+            Check(!menu.IsOpen && window.OwnedWindows.OfType<SearchWindow>().Count() == 1, "Buscar letra cierra el menú y abre el selector");
+            window.OwnedWindows.OfType<SearchWindow>().Single().Close();
+
+            Click(menu.MenuButton);
+            Use(Row("Solo letra"));
+            Check(!menu.IsOpen && !window.Header.IsVisible && menu.Items[0].IsChecked && window.Current.Text == "Dos",
+                "Solo letra desde el menú lo cierra, oculta el panel y conserva la letra sincronizada");
+            Hover(window, Mouse.MouseEnterEvent);
+            Click(menu.MenuButton);
+            Hover(window, Mouse.MouseLeaveEvent);
+            Check(menu.IsOpen && window.Header.IsVisible, "con el menú abierto el panel no se esconde al pasar el puntero al menú");
+            escape = Press(Row("Solo letra"), Key.Escape);
+            Check(escape.Handled && !menu.IsOpen && menu.Items[0].IsChecked, "Esc cierra el menú sin salir del modo solo letra");
+            Hover(window, Mouse.MouseEnterEvent);
+            Click(window.LyricsOnlyButton);
+            Check(!menu.Items[0].IsChecked && window.Header.IsVisible, "el ojo y el menú comparten el estado del modo solo letra");
+
+            Click(window.Later);
+            Click(window.Later);
+            Click(window.Later);
+            Click(window.Earlier);
+            Check(library.ReadDelay(video.Id!) == 1000 && window.Current.Text == "Uno","el desfase de ±0,5 s sigue funcionando");
+            bool closed = false;
+            window.Closed += (_, _) => closed = true;
+            Click(menu.MenuButton);
+            Use(Row("Salir"));
+            Check(closed, "Salir cierra la ventana principal, que termina la aplicación");
+        }
+        finally
+        {
+            window.Close();
+            dir.Delete(true);
+        }
+    }
+
+    // Igual que un clic real: primero el evento Click (cierra el menú) y después el comando.
+    private static void Use(Button row)
+    {
+        Click(row);
+        row.Command.Execute(null);
+    }
+
+    private static KeyEventArgs Press(UIElement target, Key key)
+    {
+        var args = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(target), 0, key)
+            { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        target.RaiseEvent(args);
+        return args;
     }
 
     private sealed class CloudFixture : HttpMessageHandler
