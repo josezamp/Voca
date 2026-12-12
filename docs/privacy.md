@@ -18,7 +18,7 @@ Voca Cloud viene activado con la dirección de `appsettings.json`, junto a `Voca
 
 No envía archivos locales, desfases, posición de reproducción, historial, identificadores de instalación ni datos de la cuenta del navegador. El User-Agent es `Voca/0.2.0`.
 
-A LRCLIB, el escritorio le envía como hasta ahora el título y el artista al buscar, y el ID del registro elegido al descargar una letra de Voca Cloud.
+A LRCLIB, el escritorio le envía como hasta ahora el título y el artista al buscar, y el ID del registro elegido (por la persona o por la elección automática) al descargar una letra de Voca Cloud.
 
 ## Lo que guarda el servidor
 
