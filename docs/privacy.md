@@ -25,6 +25,7 @@ A LRCLIB, el escritorio le envía como hasta ahora el título y el artista al bu
 - Por grabación: título, artista, álbum, duración y el ID externo del video. Son datos del catálogo, no de quien escucha.
 - Por letra externa: proveedor, ID externo, metadatos públicos del proveedor y un hash del contenido.
 - Fechas de creación y de última consulta al proveedor.
+- Por grabación, un contador de resoluciones que llegaron con un título o artista distinto al registrado. Es solo un número: no guarda quién consultó ni qué datos envió.
 
 No guarda:
 

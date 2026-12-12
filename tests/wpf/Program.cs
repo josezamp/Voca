@@ -315,8 +315,18 @@ internal class Program
                 "cambiar de canción durante la consulta descarta la respuesta tardía");
 
             cloud.Hold = null;
+            // Otro cliente registró ese video con un título distinto: sus candidatas no se usan.
+            cloud.StoredTitle = "Canción de otra persona";
+            int before = fixture.Requests.Count, sentBefore = cloud.Bodies.Count;
+            window.Receive(video with { Id = "ajenovideo1", Title = "Tema & sol" });
+            await Until(() => fixture.Requests.Count > before && window.NextLine.Text.Contains("versiones sincronizadas"));
+            Check(cloud.Bodies.Count == sentBefore + 1 && !window.NextLine.Text.Contains("Voca Cloud") &&
+                fixture.Requests.Last().Query.Contains("track_name"),
+                "si el catálogo registró ese video con otro título, se ignora y se busca en LRCLIB");
+            cloud.StoredTitle = null;
+
             cloud.Fail = true;
-            int before = fixture.Requests.Count;
+            before = fixture.Requests.Count;
             var offline = video with { Id = "sinservidor", Title = "Tema & sol" };
             window.Receive(offline);
             await Until(() => fixture.Requests.Count > before && window.NextLine.Text.Contains("versiones sincronizadas"));
@@ -432,6 +442,7 @@ internal class Program
         public List<string> Bodies { get; } = [];
         public TaskCompletionSource? Hold { get; set; }
         public bool Fail { get; set; }
+        public string? StoredTitle { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
@@ -439,8 +450,12 @@ internal class Program
             Bodies.Add(body);
             if (Fail) throw new HttpRequestException("Servidor apagado");
             if (body.Contains("lentocloud1") && Hold is { } hold) await hold.Task.WaitAsync(token);
-            var json = """
-                {"track":{"id":"0193a6c4-0000-7000-8000-000000000001"},"lyricsLookup":"cached","candidates":[
+            var sent = JsonNode.Parse(body)!;
+            // El catálogo responde con los metadatos que tiene registrados; normalmente, los mismos que se enviaron.
+            var known = new JsonObject { ["id"] = "0193a6c4-0000-7000-8000-000000000001",
+                ["title"] = StoredTitle ?? sent["title"]!.GetValue<string>().ToUpperInvariant(), ["artist"] = sent["artist"]?.GetValue<string>() };
+            var json = "{\"track\":" + known.ToJsonString() + """
+                ,"lyricsLookup":"cached","candidates":[
                  {"provider":"lrclib","externalId":"2","isSynchronized":true,"title":"Tema & sol","artist":"Banda","album":"Estudio","durationMs":185000},
                  {"provider":"lrclib","externalId":"3","isSynchronized":false,"title":"Tema & sol"},
                  {"provider":"otro","externalId":"9","isSynchronized":true}]}

@@ -15,6 +15,9 @@ public sealed class Track
     public DateTime UpdatedAtUtc { get; set; }
     // Última consulta completa a los proveedores de letras. Evita repetir búsquedas externas.
     public DateTime? LyricsCheckedAtUtc { get; set; }
+    // Resoluciones que llegaron con un título o artista distinto al registrado. Es una señal para revisar
+    // la pista más adelante: no guarda quién consultó ni qué metadatos envió.
+    public int MetadataConflictCount { get; set; }
     public List<TrackSource> Sources { get; set; } = [];
     public List<TrackLyrics> Lyrics { get; set; } = [];
 }

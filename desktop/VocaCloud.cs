@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 
 namespace Voca;
@@ -77,14 +79,17 @@ internal sealed class VocaCloudClient(HttpClient http)
                 return null;
             }
             var result = await response.Content.ReadFromJsonAsync<ResolveResult>(Json, token);
-            var found = (result?.Candidates ?? [])
+            // El catálogo guarda el título y el artista que envió el primer cliente. Si no son los de esta
+            // canción, sus candidatas pueden ser de otra: se descartan y se busca directamente en LRCLIB.
+            if (result?.Track is not { } known || !SameSong(known, track)) return null;
+            var found = (result.Candidates ?? [])
                 .Where(c => c is not null && c.Provider == "lrclib" && c.IsSynchronized &&
-                    long.TryParse(c.ExternalId, System.Globalization.NumberStyles.None, null, out long id) && id > 0)
+                    long.TryParse(c.ExternalId, NumberStyles.None, null, out long id) && id > 0)
                 .Select(c => new LrclibTrack(long.Parse(c!.ExternalId!), c.Title, c.Artist, c.Album,
                     c.DurationMs is > 0 ? c.DurationMs / 1000d : null, false, SyncedLyrics: null))
                 .DistinctBy(c => c.Id).ToArray();
             // Si el servidor no pudo consultar a LRCLIB, una lista vacía no significa que no haya letras.
-            if (found.Length == 0 && result?.LyricsLookup is "unavailable" or "deferred" or "disabled") return null;
+            if (found.Length == 0 && result.LyricsLookup is "unavailable" or "deferred" or "disabled" or "metadataMismatch") return null;
             return found;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
@@ -95,8 +100,35 @@ internal sealed class VocaCloudClient(HttpClient http)
         }
     }
 
+    private static bool SameSong(TrackResult known, PlaybackFrame track)
+    {
+        string artist = Normalize(track.Artist), knownArtist = Normalize(known.Artist ?? "");
+        return Normalize(known.Title ?? "") == Normalize(track.Title) &&
+            (artist.Length == 0 || knownArtist.Length == 0 || artist == knownArtist);
+    }
+
+    // Misma comparación que usa el servidor: minúsculas, sin diacríticos ni signos, espacios simples.
+    internal static string Normalize(string value)
+    {
+        var builder = new StringBuilder(value.Length);
+        bool space = false;
+        foreach (var c in value.Normalize(NormalizationForm.FormD))
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;
+            if (char.IsLetterOrDigit(c))
+            {
+                if (space && builder.Length > 0) builder.Append(' ');
+                builder.Append(char.ToLowerInvariant(c));
+                space = false;
+            }
+            else space = true;
+        }
+        return builder.ToString().Normalize(NormalizationForm.FormC);
+    }
+
     private sealed record ResolveBody(string Provider, string ExternalId, string Title, string Artist, long? DurationMs);
-    private sealed record ResolveResult(string? LyricsLookup, CandidateResult?[]? Candidates);
+    private sealed record ResolveResult(TrackResult? Track, string? LyricsLookup, CandidateResult?[]? Candidates);
+    private sealed record TrackResult(string? Title, string? Artist);
     private sealed record CandidateResult(string? Provider, string? ExternalId, bool IsSynchronized, string? Title,
         string? Artist, string? Album, long? DurationMs);
 }

@@ -44,7 +44,8 @@ namespace Voca.Api.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("ExternalId")
                         .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
+                        .HasColumnType("nvarchar(64)")
+                        .UseCollation("Latin1_General_100_BIN2");
 
                     b.Property<string>("Provider")
                         .HasMaxLength(32)
@@ -150,6 +151,9 @@ namespace Voca.Api.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("LyricsCheckedAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("MetadataConflictCount")
+                        .HasColumnType("int");
+
                     b.Property<string>("NormalizedArtist")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -233,7 +237,8 @@ namespace Voca.Api.Infrastructure.Persistence.Migrations
                     b.Property<string>("ExternalId")
                         .IsRequired()
                         .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
+                        .HasColumnType("nvarchar(64)")
+                        .UseCollation("Latin1_General_100_BIN2");
 
                     b.Property<string>("Provider")
                         .IsRequired()

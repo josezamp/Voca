@@ -38,6 +38,7 @@ Toda la configuración se puede sobrescribir con variables de entorno, usando `_
 | | `MaxRequestBodyBytes` | 8192 | |
 | | `RequestTimeoutSeconds` | 20 | |
 | | `CorsOrigins` | vacío | Sin CORS: la app de escritorio no lo necesita |
+| | `TrustedProxies` | vacío | IPs o redes CIDR de los proxies delante de la API |
 
 Para desarrollo local, guardá la cadena de conexión fuera del repositorio:
 
@@ -80,7 +81,9 @@ Para agregar una migración: `dotnet ef migrations add <Nombre> --project server
 3. Configurá un certificado y un binding HTTPS. Dejá el binding HTTP solo para redirigir.
 4. La configuración de producción está en `appsettings.Production.json`: cadena de conexión con autenticación de Windows a la base `Voca` local, contacto para LRCLIB y `AllowedHosts`. No hace falta definir `ASPNETCORE_ENVIRONMENT`: sin esa variable ASP.NET Core usa `Production`. Si el servidor necesita valores distintos o una cadena con contraseña, definilos como variables de entorno del sitio (`ConnectionStrings__Voca`, `Providers__LrcLib__Contact`), que tienen prioridad, y no los guardes en el repositorio.
    - Con autenticación de Windows, la identidad del grupo de aplicaciones necesita un login en SQL Server: `CREATE LOGIN [IIS APPPOOL\Voca.Api] FROM WINDOWS`, y en la base `Voca` un usuario con `db_datareader` y `db_datawriter`.
-5. El límite de cuerpo de IIS se fija desde la app (`IISServerOptions`). Si hay un proxy o balanceador delante, configurá Forwarded Headers antes de confiar en la IP para el rate limiting.
+5. El límite de cuerpo de IIS se fija desde la app (`IISServerOptions`).
+   - **Proxy o CDN delante de IIS:** sin configuración, todas las solicitudes parecen venir de la IP del proxy y comparten un único límite. Cargá sus direcciones en `ApiLimits:TrustedProxies` (por ejemplo `ApiLimits__TrustedProxies__0=10.0.0.1` o una red como `173.245.48.0/20`). Solo de esas direcciones se acepta `X-Forwarded-For` y `X-Forwarded-Proto`. Si IIS recibe el tráfico directamente, dejalo vacío: la cabecera se ignora y nadie puede falsificar su IP.
+   - **Un solo proceso:** dejá el grupo de aplicaciones con **Máximo de procesos de trabajo = 1** (el valor por defecto) y no publiques la API en varias instancias. El presupuesto de llamadas a LRCLIB y la caché de búsquedas viven en la memoria del proceso; con N procesos, LRCLIB recibiría hasta N veces el presupuesto. Si hace falta escalar, dividí `Providers:LrcLib:OutboundRequestsPerMinute` por la cantidad de instancias. Un reciclado del grupo reinicia el presupuesto; la pausa tras un 429 sigue protegiendo a LRCLIB.
 6. Verificá `https://<host>/health` y `https://<host>/openapi/v1.json`.
 7. El escritorio toma la dirección de `desktop\appsettings.json` (`VocaCloud:Url`), que se publica junto a `Voca.exe`. Si la API cambia de host, actualizá ese archivo antes de generar el paquete; una instalación puntual puede usar `VOCA_CLOUD_URL`.
 
@@ -94,4 +97,12 @@ dotnet run --project tests/CoreChecks.csproj
 node --test tests/browser.test.mjs
 ```
 
-Las pruebas de la API usan SQLite temporal y un LRCLIB simulado: no necesitan SQL Server ni red. El script de migración de SQL Server se valida aparte, aplicándolo en una base de prueba.
+Las pruebas de la API usan SQLite temporal y un LRCLIB simulado: no necesitan SQL Server ni red.
+
+Antes de publicar un cambio de esquema, corré las mismas pruebas sobre SQL Server. Cada caso crea una base temporal `voca-api-…`, le aplica las migraciones reales y la borra al terminar. La cadena no lleva nombre de base y la cuenta necesita permiso para crear bases; usá LocalDB o un servidor de pruebas, nunca el de producción:
+
+```powershell
+$env:VOCA_TEST_SQLSERVER = 'Server=(localdb)\MSSQLLocalDB;Trusted_Connection=True;TrustServerCertificate=True'; dotnet run --project tests/api/Voca.Api.Tests.csproj; Remove-Item Env:VOCA_TEST_SQLSERVER
+```
+
+Esta corrida detecta diferencias que SQLite no muestra, como la intercalación sin distinción de mayúsculas o los índices filtrados.

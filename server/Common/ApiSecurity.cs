@@ -2,6 +2,7 @@ using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Voca.Api.Configuration;
@@ -30,6 +31,21 @@ public static class ApiSecurity
         });
         return services;
     }
+
+    // Solo los proxies configurados pueden informar la IP del cliente. Aceptar X-Forwarded-For de cualquiera
+    // permitiría evadir el límite falsificando la cabecera.
+    public static IServiceCollection AddTrustedProxies(this IServiceCollection services, string[] proxies) =>
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.KnownProxies.Clear();
+            options.KnownIPNetworks.Clear();
+            foreach (var proxy in proxies)
+            {
+                if (proxy.Contains('/')) options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(proxy.Trim()));
+                else options.KnownProxies.Add(IPAddress.Parse(proxy.Trim()));
+            }
+        });
 
     private static RateLimitPartition<string> PerClient(HttpContext http, int permits) =>
         RateLimitPartition.GetFixedWindowLimiter(ClientKey(http.Connection.RemoteIpAddress), _ => new FixedWindowRateLimiterOptions

@@ -34,6 +34,8 @@ public static class CatalogEndpoints
         var (track, lookup) = await catalog.ResolveAsync(command, cancellationToken);
         var response = await queries.GetTrackAsync(track.Id, cancellationToken)
             ?? throw new InvalidOperationException("La pista resuelta no existe.");
-        return TypedResults.Ok(new ResolveResponse(response, lookup, await queries.GetCandidatesAsync(track.Id, cancellationToken)));
+        IReadOnlyList<LyricsCandidateResponse> candidates = lookup == LookupStatus.MetadataMismatch ? []
+            : await queries.GetCandidatesAsync(track.Id, cancellationToken);
+        return TypedResults.Ok(new ResolveResponse(response, lookup, candidates));
     }
 }
