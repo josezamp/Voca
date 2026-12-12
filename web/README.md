@@ -25,7 +25,11 @@ El sitio queda en `http://localhost:5273`.
 | `npm run build`     | Verifica tipos y genera `dist/`.         |
 | `npm run preview`   | Sirve `dist/` para revisarlo.            |
 
-`BrowserRouter` necesita que el servidor devuelva `index.html` para cualquier ruta. Hay que configurarlo en el hosting cuando se publique.
+`BrowserRouter` necesita que el servidor devuelva `index.html` para cualquier ruta. En IIS lo resuelve `public/web.config`, que también redirige a HTTPS.
+
+## Despliegue
+
+El sitio está publicado en `https://voca.lacasadelplan.com.ar`, en IIS detrás de Cloudflare. Los pasos están en [docs/deployment/voca-web.md](../docs/deployment/voca-web.md).
 
 ## Dependencias
 
@@ -49,7 +53,8 @@ No se incluyó `eslint-plugin-jsx-a11y`: su última versión no admite ESLint 10
 ```
 web/
   index.html            Metadatos SEO y Open Graph
-  public/               favicon.svg, robots.txt
+  og/                   Fuente de la imagen de Open Graph
+  public/               favicon.svg, og-image.png, robots.txt, web.config
   src/
     main.tsx, App.tsx   Arranque, proveedores y rutas
     config/             Datos del sitio, rutas y distribución
@@ -129,6 +134,16 @@ Para agregar un tema:
 
 Cuando un tema pase a existir en la app, cambiá su `kind` a `app`.
 
+## Imagen de Open Graph
+
+`public/og-image.png` (1200 × 630) es la vista previa que muestran las redes y los mensajeros al compartir el enlace. Su fuente es `og/og-image.html`, que no forma parte del sitio. Para regenerarla después de editar la fuente, con Edge:
+
+```powershell
+& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless=new --user-data-dir="$env:TEMP\voca-og" --hide-scrollbars --force-device-scale-factor=1 --window-size=1200,630 --screenshot="$PWD\public\og-image.png" "file:///$($PWD.Path.Replace('\','/'))/og/og-image.html"
+```
+
+Las etiquetas `og:image` y `twitter:image` de `index.html` llevan la URL absoluta del sitio. Las redes guardan la imagen en caché: un cambio puede tardar en verse.
+
 ## Internacionalización
 
 Los textos están en `src/locales/es.ts` y `src/locales/en.ts`. `es.ts` define la forma del diccionario y `en.ts` debe cumplirla: si falta una clave, falla la verificación de tipos.
@@ -167,14 +182,12 @@ Para sumar una: agregá la ruta en `src/config/routes.ts`, creá la página en `
 
 ## Roadmap de la web
 
-1. **Publicación**: elegir hosting para `https://voca.lacasadelplan.com.ar` y agregar una imagen Open Graph en PNG. La URL canónica y `og:url` ya están en `index.html`; si cambia el dominio, se actualizan ahí.
-2. **Descargas reales**: cargar los enlaces en `distribution.ts` cuando haya instalador o extensión publicada, y abrir `/download` y `/changelog`.
-3. **Documentación** en `/docs`.
-4. **Cuentas y comunidad** (`/login`, `/register`, `/profile`, `/community`), junto con las etapas Voca Accounts y Voca Ratings del [roadmap general](../ROADMAP.md).
-5. **Letras** (`/lyrics`) y **Voca Studio** (`/studio`).
+1. **Descargas reales**: cargar los enlaces en `distribution.ts` cuando haya instalador o extensión publicada, y abrir `/download` y `/changelog`.
+2. **Documentación** en `/docs`.
+3. **Cuentas y comunidad** (`/login`, `/register`, `/profile`, `/community`), junto con las etapas Voca Accounts y Voca Ratings del [roadmap general](../ROADMAP.md).
+4. **Letras** (`/lyrics`) y **Voca Studio** (`/studio`).
 
 ## Pendientes conocidos
 
-- No hay imagen Open Graph.
 - No hay pruebas automáticas. El motor de `engine/` es puro y es el primer candidato.
 - El sitio se renderiza en el navegador. Si el SEO lo pide, conviene prerenderizar la landing.
