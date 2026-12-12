@@ -45,6 +45,19 @@ internal static class DesktopChecks
         using var second = new LoopbackBrowser(_ => { }, done);
         Check(closed && second.RedirectUri != redirect, "el listener deja de existir al terminar y cada inicio usa otro puerto");
 
+        // El puerto elegido puede ocuparse antes de empezar a escuchar: se reintenta con otro.
+        int taken = new Uri(second.RedirectUri).Port, picks = 0;
+        int Free()
+        {
+            var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+            probe.Start();
+            int port = ((IPEndPoint)probe.LocalEndpoint).Port;
+            probe.Stop();
+            return port;
+        }
+        using (var retried = new LoopbackBrowser(_ => { }, done, () => picks++ == 0 ? taken : Free()))
+            Check(picks == 2 && new Uri(retried.RedirectUri).Port != taken, "si el puerto elegido ya está ocupado se prueba con otro");
+
         using var cancel = new CancellationTokenSource();
         var pending = second.InvokeAsync(new BrowserOptions("https://voca.test/", second.RedirectUri), cancel.Token);
         cancel.Cancel();

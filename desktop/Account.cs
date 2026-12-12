@@ -440,33 +440,43 @@ internal sealed class VocaAccountBackend(Uri authority, HttpClient http, Action<
 // código de un solo uso no queda en la barra de direcciones.
 internal sealed class LoopbackBrowser : IBrowser, IDisposable
 {
-    private readonly HttpListener listener = new();
+    private readonly HttpListener listener;
     private readonly Action<string> open;
     private readonly Uri done;
 
-    public LoopbackBrowser(Action<string> open, Uri done)
+    // `pickPort` existe para las pruebas; normalmente el sistema elige un puerto libre.
+    public LoopbackBrowser(Action<string> open, Uri done, Func<int>? pickPort = null)
     {
         (this.open, this.done) = (open, done);
+        pickPort ??= FreePort;
         for (int attempt = 0; ; attempt++)
         {
-            var probe = new TcpListener(IPAddress.Loopback, 0);
-            probe.Start();
-            int port = ((IPEndPoint)probe.LocalEndpoint).Port;
-            probe.Stop();
-            listener.Prefixes.Clear();
-            listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+            int port = pickPort();
+            // Un HttpListener que no pudo iniciar queda cerrado: cada intento usa uno nuevo.
+            var candidate = new HttpListener();
+            candidate.Prefixes.Add($"http://127.0.0.1:{port}/");
             try
             {
-                listener.Start();
+                candidate.Start();
+                listener = candidate;
                 RedirectUri = $"http://127.0.0.1:{port}/callback";
                 return;
             }
             // Otro proceso tomó el puerto entre la consulta y el inicio: se prueba con otro.
-            catch (HttpListenerException) when (attempt < 3) { }
+            catch (HttpListenerException) when (attempt < 3) { candidate.Close(); }
         }
     }
 
     public string RedirectUri { get; }
+
+    private static int FreePort()
+    {
+        var probe = new TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        int port = ((IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
+        return port;
+    }
 
     public async Task<BrowserResult> InvokeAsync(BrowserOptions options, CancellationToken cancellationToken = default)
     {
