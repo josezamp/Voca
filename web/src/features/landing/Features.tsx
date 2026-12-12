@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { LogoMark } from '../../components/Logo';
 import { Reveal } from '../../components/Reveal';
 import { SectionHeading } from '../../components/SectionHeading';
-import { SoonTag } from '../../components/SoonTag';
 import { sections } from '../../config/site';
 import { themes } from '../../themes';
 import { useI18n } from '../i18n/context';
@@ -158,13 +157,7 @@ export function Features() {
 
           <Card title={f.player.title} body={f.player.body} className="lg:col-span-2" />
 
-          <Card
-            title={f.themes.title}
-            body={f.themes.body}
-            className="lg:col-span-2"
-            bare
-            tag={<SoonTag />}
-          >
+          <Card title={f.themes.title} body={f.themes.body} className="lg:col-span-2" bare>
             <div className="flex gap-2">
               {themes.map((theme) => (
                 <span

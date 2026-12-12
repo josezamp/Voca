@@ -55,9 +55,9 @@ export const es = {
     fictional: 'Canción y artista ficticios, creados para esta demostración.',
   },
   themes: {
-    appTag: 'Aspecto actual',
-    conceptTag: 'Concepto',
-    classic: { name: 'Classic', description: 'El aspecto que Voca tiene hoy en tu escritorio.' },
+    appTag: 'Aspecto real',
+    conceptTag: 'Ilustrativo',
+    classic: { name: 'Classic', description: 'El aspecto predeterminado de Voca.' },
     midnight: { name: 'Midnight', description: 'Azul profundo y contraste bajo para la noche.' },
     lavender: {
       name: 'Lavender',
@@ -69,8 +69,7 @@ export const es = {
   },
   features: {
     title: 'Hecha para acompañar la música',
-    intro:
-      'Todo lo que ves acá ya funciona en Voca. Lo que todavía no existe está marcado como tal.',
+    intro: 'Todo lo que ves acá ya funciona en Voca.',
     synced: {
       title: 'Letras sincronizadas',
       body: 'El verso que suena queda en primer plano, el siguiente se anticipa y el resto sube como en un teleprompter. Si pausás, la letra espera con vos.',
@@ -115,8 +114,8 @@ export const es = {
     },
     themes: {
       title: 'Temas visuales',
-      body: 'Hoy Voca tiene un único aspecto. Estamos explorando temas para que la ventana se parezca a vos.',
-      link: 'Probar los conceptos',
+      body: 'Voca trae seis temas y deja ajustar la fuente, el tamaño, los colores y la transparencia del fondo.',
+      link: 'Ver los temas',
     },
   },
   how: {
@@ -140,7 +139,7 @@ export const es = {
   customization: {
     title: 'Una ventana con tu estilo',
     body: 'Elegí un tema y mirá cómo cambian los colores, el fondo, las transparencias y la forma de resaltar cada verso.',
-    note: 'Classic es el aspecto real de Voca. Los demás son conceptos visuales de esta web: todavía no están disponibles en la aplicación.',
+    note: 'Los seis temas están en Voca, en el menú Apariencia. Acá Classic se ve igual que en la aplicación; los otros cinco son una ilustración, y sus colores y su forma de resaltar el verso difieren de los reales.',
     pickerLabel: 'Temas disponibles en la demostración',
   },
   community: {

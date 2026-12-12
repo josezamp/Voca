@@ -4,7 +4,8 @@
  *
  * Para agregar un tema: sumar su id a ThemeId, definirlo acá y agregar su nombre y
  * descripción en locales (themes.<id>). 'classic' replica los colores de
- * desktop/LyricsWindow.xaml; el resto son conceptos de la web.
+ * desktop/LyricsWindow.xaml. Los demás llevan el nombre de un tema real de la app
+ * (desktop/Appearance.cs), pero su paleta y su resaltado son una ilustración de la web.
  */
 import type { PreviewTheme, ThemeId } from './types';
 

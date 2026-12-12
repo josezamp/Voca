@@ -56,9 +56,9 @@ export const en: Dictionary = {
     fictional: 'Fictional song and artist, written for this demo.',
   },
   themes: {
-    appTag: 'Current look',
-    conceptTag: 'Concept',
-    classic: { name: 'Classic', description: 'How Voca looks on your desktop today.' },
+    appTag: 'Real look',
+    conceptTag: 'Illustrative',
+    classic: { name: 'Classic', description: 'The default look of Voca.' },
     midnight: { name: 'Midnight', description: 'Deep blue and soft contrast for late hours.' },
     lavender: { name: 'Lavender', description: 'A light window, inked in Voca violet.' },
     ocean: { name: 'Ocean', description: 'Sea greens over a deep-water backdrop.' },
@@ -67,7 +67,7 @@ export const en: Dictionary = {
   },
   features: {
     title: 'Made to keep the music company',
-    intro: 'Everything here already works in Voca. Anything that does not exist yet is labeled.',
+    intro: 'Everything here already works in Voca.',
     synced: {
       title: 'Synced lyrics',
       body: 'The line being sung stays up front, the next one is ready, and the rest scrolls like a teleprompter. Pause the song and the lyrics wait with you.',
@@ -112,8 +112,8 @@ export const en: Dictionary = {
     },
     themes: {
       title: 'Visual themes',
-      body: 'Voca has a single look today. We are exploring themes so the window can feel like yours.',
-      link: 'Try the concepts',
+      body: 'Voca ships with six themes and lets you adjust the font, size, colors and background transparency.',
+      link: 'See the themes',
     },
   },
   how: {
@@ -137,7 +137,7 @@ export const en: Dictionary = {
   customization: {
     title: 'A window in your style',
     body: 'Pick a theme and watch the colors, the backdrop, the transparency and the way each line is highlighted change.',
-    note: 'Classic is the real look of Voca. The others are visual concepts for this website: they are not available in the app yet.',
+    note: 'All six themes are in Voca, under the Appearance menu. Here Classic looks the same as in the app; the other five are an illustration, and their colors and the way they highlight the line differ from the real ones.',
     pickerLabel: 'Themes available in the demo',
   },
   community: {
