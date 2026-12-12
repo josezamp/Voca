@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Globalization;
 using System.Net.Http;
@@ -41,15 +42,21 @@ internal partial class LyricsWindow : Window
     private readonly VocaMenuItem lyricsOnlyItem;
     private readonly AppearanceService appearance;
     private AppearanceWindow? appearancePanel;
+    private readonly AccountSession? account;
+    private readonly Action<Uri> openPage;
+    private readonly VocaMenuItem[] fixedItems;
+    private AccountWindow? accountPanel;
 
     internal static string AppVersion { get; } =
         (typeof(LyricsWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
             ?? typeof(LyricsWindow).Assembly.GetName().Version?.ToString(3) ?? "").Split('+')[0];
 
     public LyricsWindow(LocalLyrics library, LrclibClient client, string? boundsFile = null, VocaCloudClient? cloud = null,
-        AppearanceService? appearance = null)
+        AppearanceService? appearance = null, AccountSession? account = null, Action<Uri>? openPage = null)
     {
         InitializeComponent();
+        this.account = account;
+        this.openPage = openPage ?? (uri => Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose());
         this.appearance = appearance ?? new AppearanceService();
         AppearanceResources.Apply(Resources, this.appearance.Current);
         this.appearance.Changed += ApplyAppearance;
@@ -65,7 +72,7 @@ internal partial class LyricsWindow : Window
         lyricsOnlyItem = new(VocaMenuGroup.Apariencia, "Solo letra",
             "M1,9 Q9,-3 17,9 Q9,21 1,9 Z M11.5,9 A2.5,2.5 0 1 1 6.5,9 A2.5,2.5 0 1 1 11.5,9 Z", new RelayCommand(ToggleLyricsOnly));
         bool hasTrack() => clock.Frame.Id is not null;
-        MainMenu.Items =
+        fixedItems =
         [
             new(VocaMenuGroup.Apariencia, "Apariencia",
                 "M8,1.5 C8,1.5 3,7 3,10.2 A5,5 0 0 0 13,10.2 C13,7 8,1.5 8,1.5 Z", new RelayCommand(ShowAppearance)),
@@ -79,6 +86,8 @@ internal partial class LyricsWindow : Window
             // Cerrar la ventana principal termina el proceso (ShutdownMode.OnMainWindowClose): Salir hace lo mismo.
             new(VocaMenuGroup.Salir, "Salir", "M6,2 H2 V14 H6 M6,8 H14 M11,5 L14,8 L11,11", new RelayCommand(Close))
         ];
+        BuildMenu();
+        if (account is not null) account.Changed += BuildMenu;
         SetLyricsOnly(lyricsOnly);
         for (int i = 0; i < PastCount; i++) PastLines.Children.Add(RollLine());
         for (int i = 0; i < LaterCount; i++) LaterLines.Children.Add(RollLine());
@@ -86,7 +95,9 @@ internal partial class LyricsWindow : Window
         SizeChanged += (_, _) => QueueSaveBounds();
         LocationChanged += (_, _) => QueueSaveBounds();
         Closing += (_, _) => { boundsSaver.Stop(); SaveBounds(); };
-        Closed += (_, _) => { Follow(false); ReleaseSearch(); this.appearance.Changed -= ApplyAppearance; };
+        Closed += (_, _) => { Follow(false); ReleaseSearch(); this.appearance.Changed -= ApplyAppearance;
+            if (this.account is not null) this.account.Changed -= BuildMenu;
+        };
         Receive(PlaybackFrame.Idle);
     }
 
@@ -285,6 +296,50 @@ internal partial class LyricsWindow : Window
         appearancePanel = new AppearanceWindow(new AppearanceViewModel(appearance, AppearanceFonts.Names)) { Owner = this };
         appearancePanel.Closed += (_, _) => appearancePanel = null;
         appearancePanel.Show();
+    }
+
+    // La cuenta es opcional: sin servicio de cuentas el menú queda como siempre, y con él suma un grupo propio
+    // que cambia según el estado de la sesión. Nada de esto toca las letras ni la reproducción.
+    private void BuildMenu()
+    {
+        const string person = "M8,8 A3.5,3.5 0 1 1 8.01,8 Z M1.5,15 C1.5,11 4.5,10 8,10 C11.5,10 14.5,11 14.5,15";
+        if (account is null) { MainMenu.Items = fixedItems; return; }
+        VocaMenuItem[] items = account.State switch
+        {
+            AccountState.Authenticating =>
+            [
+                new(VocaMenuGroup.Cuenta, "Cancelar inicio de sesión", "M3,3 L13,13 M13,3 L3,13", new RelayCommand(account.CancelSignIn))
+                    { Hint = "En el navegador" }
+            ],
+            AccountState.Authenticated or AccountState.Offline =>
+            [
+                new(VocaMenuGroup.Cuenta, "Mi cuenta", person, new RelayCommand(ShowAccount))
+                {
+                    Hint = account.State == AccountState.Offline ? "Sin conexión"
+                        : account.Profile is { } profile ? "@" + profile.Username : null
+                },
+                new(VocaMenuGroup.Cuenta, "Cerrar sesión", "M10,2 H14 V14 H10 M10,8 H2 M5,5 L2,8 L5,11",
+                    new RelayCommand(() => _ = account.SignOutAsync()))
+            ],
+            _ =>
+            [
+                new(VocaMenuGroup.Cuenta, "Iniciar sesión", person, new RelayCommand(() => _ = account.SignInAsync()))
+                {
+                    Hint = account.State == AccountState.SessionExpired ? "Sesión vencida"
+                        : account.Notice is null ? null : "No se completó"
+                }
+            ]
+        };
+        MainMenu.Items = [.. fixedItems, .. items];
+    }
+
+    private void ShowAccount()
+    {
+        if (account?.State is not (AccountState.Authenticated or AccountState.Offline)) return;
+        if (accountPanel is not null) { accountPanel.Activate(); return; }
+        accountPanel = new AccountWindow(account, openPage) { Owner = this };
+        accountPanel.Closed += (_, _) => accountPanel = null;
+        accountPanel.Show();
     }
 
     private void LyricsAreaSizeChanged(object sender, SizeChangedEventArgs e)

@@ -36,6 +36,10 @@ public sealed class ApiLimitsOptions
     public const string Section = "ApiLimits";
     public int ResolvePerMinute { get; set; } = 30;
     public int ReadPerMinute { get; set; } = 120;
+    // Registro, reenvío de confirmación y recuperación de contraseña: cada uno puede enviar un correo.
+    public int AccountsPerMinute { get; set; } = 6;
+    // Intentos de acceso, canje y renovación de tokens.
+    public int SignInPerMinute { get; set; } = 20;
     public int MaxRequestBodyBytes { get; set; } = 8 * 1024;
     public double RequestTimeoutSeconds { get; set; } = 20;
     // Vacío: ningún origen de navegador puede llamar a la API. La app de escritorio no usa CORS.
@@ -43,4 +47,56 @@ public sealed class ApiLimitsOptions
     // Direcciones o redes (CIDR) de los proxies que están delante de la API. Solo de ellos se acepta
     // X-Forwarded-For. Vacío: se usa la IP de la conexión y la cabecera se ignora.
     public string[] TrustedProxies { get; set; } = [];
+}
+
+public sealed class AccountOptions
+{
+    public const string Section = "Accounts";
+    // URL pública de la API, sin barra final. Es el emisor de los tokens y la base de los enlaces de los correos.
+    // Vacío: se usa la dirección de cada solicitud (AllowedHosts la restringe en producción).
+    public string? PublicUrl { get; set; }
+    // Términos y política de privacidad vigentes. Sin ambos, el registro no pide ni guarda una aceptación,
+    // y en producción permanece cerrado.
+    public string? TermsUrl { get; set; }
+    public string? PrivacyUrl { get; set; }
+    public string? TermsVersion { get; set; }
+    public int AccessTokenMinutes { get; set; } = 15;
+    // Inactividad máxima: cada renovación entrega un refresh token nuevo con este plazo.
+    public int RefreshTokenDays { get; set; } = 30;
+    // Duración máxima de una sesión desde el inicio, aunque se renueve a diario.
+    public int MaxSessionDays { get; set; } = 90;
+    public int AuthorizationCodeMinutes { get; set; } = 5;
+    public int EmailConfirmationHours { get; set; } = 24;
+    public int PasswordResetMinutes { get; set; } = 30;
+    // Margen para repetir una renovación cuya respuesta se perdió. Pasado ese plazo, reutilizar un refresh
+    // token ya canjeado revoca la sesión completa.
+    public int RefreshReuseLeewaySeconds { get; set; } = 30;
+    public int LockoutAttempts { get; set; } = 5;
+    public int LockoutMinutes { get; set; } = 15;
+    // Espera mínima entre dos correos del mismo tipo a la misma cuenta.
+    public int EmailCooldownSeconds { get; set; } = 60;
+    // Minutos que dura la sesión del navegador entre la pantalla de acceso y la emisión del código.
+    public int SignInCookieMinutes { get; set; } = 10;
+    // Certificados de firma y cifrado de tokens (huella digital, almacén Personal). Obligatorios en producción.
+    public string? SigningCertificateThumbprint { get; set; }
+    public string? EncryptionCertificateThumbprint { get; set; }
+    // Carpeta para las claves de Data Protection. Vacío: ubicación predeterminada de ASP.NET Core.
+    public string? KeysPath { get; set; }
+    // Días que se conservan los tokens y sesiones vencidos o revocados antes de borrarlos.
+    public int PruneAfterDays { get; set; } = 14;
+
+    public bool HasTerms => !string.IsNullOrWhiteSpace(TermsUrl) && !string.IsNullOrWhiteSpace(PrivacyUrl);
+}
+
+public sealed class EmailOptions
+{
+    public const string Section = "Email";
+    // None: no se envía correo y el registro queda cerrado. Pickup: escribe cada mensaje en una carpeta local,
+    // solo en Development. El proveedor real (Conecta) se agrega cuando exista su contrato.
+    public string Provider { get; set; } = "None";
+    public string? ServiceUrl { get; set; }
+    public string? ApiKey { get; set; }
+    public string? FromAddress { get; set; }
+    public string FromName { get; set; } = "Voca";
+    public string? PickupDirectory { get; set; }
 }

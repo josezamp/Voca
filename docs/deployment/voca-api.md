@@ -35,16 +35,62 @@ Toda la configuración se puede sobrescribir con variables de entorno, usando `_
 | | `MaxResponseBytes` | 4 MB | |
 | | `DefaultBackoffSeconds` | 60 | Pausa tras un 429 sin `Retry-After` |
 | `ApiLimits` | `ResolvePerMinute` / `ReadPerMinute` | 30 / 120 | Límite por IP |
+| | `AccountsPerMinute` / `SignInPerMinute` | 6 / 20 | Límite por IP de registro, correos y recuperación / de envíos de acceso y contraseña |
 | | `MaxRequestBodyBytes` | 8192 | |
 | | `RequestTimeoutSeconds` | 20 | |
 | | `CorsOrigins` | vacío | Sin CORS: la app de escritorio no lo necesita |
 | | `TrustedProxies` | vacío | IPs o redes CIDR de los proxies delante de la API |
+
+| `Accounts` | `PublicUrl` | vacío | URL pública de la API, sin barra final. Emisor de los tokens y base de los enlaces de los correos. Configurala en producción |
+| | `TermsUrl` / `PrivacyUrl` / `TermsVersion` | vacío | Términos y política vigentes. Sin ambos, en Production el registro queda cerrado |
+| | `AccessTokenMinutes` | 15 | |
+| | `RefreshTokenDays` | 30 | Inactividad máxima de una sesión |
+| | `MaxSessionDays` | 90 | Duración máxima de una sesión aunque se renueve |
+| | `AuthorizationCodeMinutes` | 5 | |
+| | `EmailConfirmationHours` / `PasswordResetMinutes` | 24 / 30 | Vigencia de los enlaces de los correos |
+| | `RefreshReuseLeewaySeconds` | 30 | Margen para repetir una renovación cuya respuesta se perdió |
+| | `LockoutAttempts` / `LockoutMinutes` | 5 / 15 | Bloqueo por contraseñas incorrectas |
+| | `EmailCooldownSeconds` | 60 | Espera entre correos del mismo tipo a una cuenta |
+| | `SigningCertificateThumbprint` / `EncryptionCertificateThumbprint` | vacío | Certificados de los tokens. **Obligatorios en Production** |
+| | `KeysPath` | vacío | Carpeta de las claves de Data Protection |
+| | `PruneAfterDays` | 14 | Días que se conservan tokens vencidos o revocados |
+| `Email` | `Provider` | `None` | `None`: no se envía correo y el registro queda cerrado. `Pickup`: solo en Development, escribe cada correo en una carpeta |
+| | `ServiceUrl` / `ApiKey` | vacío | Reservados para el proveedor real. Hoy no se usan |
+| | `FromAddress` / `FromName` | vacío / `Voca` | Remitente |
+| | `PickupDirectory` | `%TEMP%\voca-mail` | Carpeta de `Pickup` |
 
 Para desarrollo local, guardá la cadena de conexión fuera del repositorio:
 
 ```powershell
 dotnet user-secrets set "ConnectionStrings:Voca" "Server=(localdb)\MSSQLLocalDB;Database=VocaDev;Trusted_Connection=True;TrustServerCertificate=True" --project server
 ```
+
+## Voca Accounts
+
+Arquitectura en [docs/architecture/voca-accounts.md](../architecture/voca-accounts.md). Para publicar una versión con cuentas:
+
+1. **Migración `Accounts`.** Solo crea tablas nuevas (Identity y OpenIddict); no modifica ni borra las del catálogo. Se aplica con el script idempotente de la sección siguiente.
+2. **Certificados de los tokens.** En Production la API no inicia sin `Accounts:SigningCertificateThumbprint` y `Accounts:EncryptionCertificateThumbprint`. Creá dos certificados en el almacén del equipo y dale a la identidad del grupo de aplicaciones permiso de lectura sobre sus claves privadas:
+
+   ```powershell
+   New-SelfSignedCertificate -Subject "CN=Voca Token Signing" -CertStoreLocation Cert:\LocalMachine\My -KeyUsage DigitalSignature -KeyAlgorithm RSA -KeyLength 2048 -NotAfter (Get-Date).AddYears(2)
+   ```
+
+   ```powershell
+   New-SelfSignedCertificate -Subject "CN=Voca Token Encryption" -CertStoreLocation Cert:\LocalMachine\My -KeyUsage KeyEncipherment -KeyAlgorithm RSA -KeyLength 2048 -NotAfter (Get-Date).AddYears(2)
+   ```
+
+   Anotá cada huella (`Thumbprint`) y cargala como variable de entorno del sitio (`Accounts__SigningCertificateThumbprint`, `Accounts__EncryptionCertificateThumbprint`). Al renovarlos, las sesiones abiertas dejan de validar y cada persona vuelve a iniciar sesión.
+3. **Claves de Data Protection.** Protegen la cookie de acceso y los enlaces de verificación y recuperación. Definí `Accounts:KeysPath` con una carpeta fuera de la publicación, con escritura solo para la identidad del grupo de aplicaciones. Sin una ubicación persistente, cada reciclado invalida los enlaces enviados.
+4. **`Accounts:PublicUrl`** con la dirección HTTPS pública. En Production OpenIddict rechaza las solicitudes sin HTTPS.
+5. **Correo.** No hay todavía un proveedor de producción: el contrato de Conecta no está definido. Con `Email:Provider=None` el registro responde 503 y no se envían correos de recuperación. `Pickup` no se admite fuera de Development: la API se niega a iniciar. No existe ningún mecanismo para obtener enlaces de confirmación o recuperación en producción sin el correo.
+6. **Términos.** Con `TermsUrl` y `PrivacyUrl` vacíos, el registro permanece cerrado en Production.
+7. **Roles y cliente.** Al iniciar, la API crea si faltan los roles `User`, `Moderator` y `Administrator` y el cliente público `voca-desktop` (sin secreto). No crea usuarios ni administradores. Si la base no está disponible o falta la migración, reintenta cada minuto; hasta lograrlo el registro responde 503 y el catálogo funciona normalmente.
+8. **Limpieza.** Una tarea del mismo proceso borra a diario los tokens y sesiones vencidos o revocados hace más de `PruneAfterDays`.
+
+Las cookies y los límites por IP de las pantallas de cuenta dependen de que `ApiLimits:TrustedProxies` esté bien configurado si hay un proxy delante.
+
+En Development, `appsettings.Development.json` usa `Email:Provider=Pickup`: cada correo queda como archivo HTML en `%TEMP%\voca-mail` y el registro funciona completo en `http://localhost:5187/account/register`.
 
 ## Base de datos: migraciones explícitas
 
@@ -60,10 +106,10 @@ La API **no** aplica migraciones al iniciar. El esquema se actualiza con un paso
 3. Ejecutalo con una cuenta que tenga permisos de DDL, por ejemplo con `sqlcmd -S <servidor> -d <base> -I -b -i artifacts\voca-api-migrate.sql`. `-I` activa `QUOTED_IDENTIFIER`, que SQL Server exige para los índices filtrados; sin esa opción la migración falla y se revierte.
 4. La aplicación usa otra cuenta, con permisos de lectura y escritura sobre las tablas (`db_datareader` y `db_datawriter`), sin DDL.
 
-En desarrollo, contra LocalDB:
+En desarrollo, contra LocalDB. `--connection` es necesario: sin él, la herramienta usa la base auxiliar `VocaDesignTime` y no la de `appsettings.Development.json`:
 
 ```powershell
-dotnet ef database update --project server
+dotnet ef database update --project server --connection "Server=(localdb)\MSSQLLocalDB;Database=VocaDev;Trusted_Connection=True;TrustServerCertificate=True"
 ```
 
 Para agregar una migración: `dotnet ef migrations add <Nombre> --project server -o Infrastructure/Persistence/Migrations`.
@@ -84,7 +130,7 @@ Para agregar una migración: `dotnet ef migrations add <Nombre> --project server
 5. El límite de cuerpo de IIS se fija desde la app (`IISServerOptions`).
    - **Proxy o CDN delante de IIS:** sin configuración, todas las solicitudes parecen venir de la IP del proxy y comparten un único límite. Cargá sus direcciones en `ApiLimits:TrustedProxies` (por ejemplo `ApiLimits__TrustedProxies__0=10.0.0.1` o una red como `173.245.48.0/20`). Solo de esas direcciones se acepta `X-Forwarded-For` y `X-Forwarded-Proto`. Si IIS recibe el tráfico directamente, dejalo vacío: la cabecera se ignora y nadie puede falsificar su IP.
    - **Un solo proceso:** dejá el grupo de aplicaciones con **Máximo de procesos de trabajo = 1** (el valor por defecto) y no publiques la API en varias instancias. El presupuesto de llamadas a LRCLIB y la caché de búsquedas viven en la memoria del proceso; con N procesos, LRCLIB recibiría hasta N veces el presupuesto. Si hace falta escalar, dividí `Providers:LrcLib:OutboundRequestsPerMinute` por la cantidad de instancias. Un reciclado del grupo reinicia el presupuesto; la pausa tras un 429 sigue protegiendo a LRCLIB.
-6. Verificá `https://<host>/health` y `https://<host>/openapi/v1.json`.
+6. Verificá `https://<host>/health`, `https://<host>/openapi/v1.json` y `https://<host>/.well-known/openid-configuration`.
 7. El escritorio toma la dirección de `desktop\appsettings.json` (`VocaCloud:Url`), que se publica junto a `Voca.exe`. Si la API cambia de host, actualizá ese archivo antes de generar el paquete; una instalación puntual puede usar `VOCA_CLOUD_URL`.
 
 ## Verificación antes de publicar

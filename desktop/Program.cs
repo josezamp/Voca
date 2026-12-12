@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Text.Json;
@@ -33,9 +34,22 @@ internal static class Program
         // Las preferencias de apariencia son globales y viven junto a window.txt, aparte de las letras y sus desfases.
         var appearance = new AppearanceService(
             new AppearanceStore(Path.Combine(custom ?? appData, "appearance.json"), AppearanceFonts.Exists), AppearanceFonts.Exists);
+        // La cuenta es opcional y solo existe con Voca Cloud. Usa su propio cliente HTTP, que apunta únicamente a Voca.Api:
+        // los tokens no pasan por el cliente de LRCLIB. El refresh token se guarda cifrado con DPAPI junto a window.txt.
+        using var accountHttp = settings.Enabled ? new HttpClient {
+            BaseAddress = settings.BaseAddress, Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 1024 * 1024
+        } : null;
+        accountHttp?.DefaultRequestHeaders.UserAgent.ParseAdd("Voca/0.2.0");
+        static void Open(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
+        using var account = accountHttp is null ? null : new AccountSession(
+            new VocaAccountBackend(settings.BaseAddress!, accountHttp, Open),
+            new ProtectedAccountStore(Path.Combine(custom ?? appData, "account.bin")),
+            action => app.Dispatcher.BeginInvoke(action));
         var window = new LyricsWindow(new LocalLyrics(directory), new LrclibClient(http), bounds,
-            cloudHttp is null ? null : new VocaCloudClient(cloudHttp), appearance);
+            cloudHttp is null ? null : new VocaCloudClient(cloudHttp), appearance, account);
         app.MainWindow = window;
+        // Restaurar la sesión no demora el arranque: corre aparte y, si falla, Voca sigue como invitado.
+        if (account is not null) app.Startup += (_, _) => _ = Task.Run(account.RestoreAsync);
         if (Console.IsInputRedirected)
         {
             app.Startup += (_, _) => _ = Task.Run(async () =>

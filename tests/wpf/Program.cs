@@ -18,7 +18,7 @@ internal class Program
         int exit = 1;
         app.Startup += async (_, _) =>
         {
-            try { await Verify(); await VerifyAutoSelect(); await VerifyCloud(); VerifyMenu(); VerifyAppearance(); exit = 0; }
+            try { await Verify(); await VerifyAutoSelect(); await VerifyCloud(); VerifyMenu(); VerifyAppearance(); await VerifyAccount(); VerifyAccountStore(); exit = 0; }
             catch (Exception ex) { Console.Error.WriteLine(ex); }
             finally { app.Shutdown(); }
         };
@@ -681,6 +681,220 @@ internal class Program
                 """;
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
         }
+    }
+
+    // La cuenta en la interfaz: el grupo del menú según el estado de la sesión y la ventana «Mi cuenta».
+    private static async Task VerifyAccount()
+    {
+        var dir = Directory.CreateTempSubdirectory("VocaAccount-");
+        using var http = new HttpClient(new Catalog()) { BaseAddress = new Uri("https://lrclib.test/api/") };
+        var library = new LocalLyrics(dir.FullName);
+        File.WriteAllText(Path.Combine(dir.FullName, "origen.lrc"), "[00:00]Uno\n[00:01]Dos");
+        var video = new PlaybackFrame("paused", "cuentavid01", "Tema", "Banda", 1500, 1, 185);
+        library.Import(video.Id!, Path.Combine(dir.FullName, "origen.lrc"));
+        var backend = new FakeAccounts();
+        var store = new MemoryStore();
+        var opened = new List<Uri>();
+        // Sin red, el reintento queda esperando: la prueba decide cuándo se vuelve a consultar.
+        using var session = new AccountSession(backend, store) { Delay = (_, token) => Task.Delay(Timeout.Infinite, token) };
+        var window = new LyricsWindow(library, new LrclibClient(http), account: session, openPage: opened.Add);
+        try
+        {
+            window.Show();
+            var menu = window.MainMenu;
+            string[] Shown() => menu.Rows.Items.OfType<VocaMenuItem>().Select(i => i.Title).ToArray();
+            VocaMenuItem Item(string title) => menu.Items.Single(i => i.Title == title);
+            Check(Shown().SequenceEqual(new[] { "Apariencia", "Solo letra", "Buscar letra", "Vincular .lrc", "Iniciar sesión", "Acerca de Voca", "Salir" }) &&
+                menu.Rows.Items.OfType<VocaMenuSeparator>().Count() == 4 && Item("Iniciar sesión").Hint is null,
+                "como invitado el menú suma un grupo con «Iniciar sesión»");
+
+            Item("Iniciar sesión").Command.Execute(null);
+            Check(session.State == AccountState.Authenticating && Shown().Contains("Cancelar inicio de sesión") &&
+                !Shown().Contains("Iniciar sesión"), "mientras se espera al navegador el menú ofrece cancelar");
+            window.Receive(video);
+            Check(window.Current.Text == "Dos", "las letras siguen funcionando durante el inicio de sesión");
+            Item("Cancelar inicio de sesión").Command.Execute(null);
+            await Until(() => session.State == AccountState.Guest);
+            Check(Shown().Contains("Iniciar sesión") && Item("Iniciar sesión").Hint is null && window.OwnedWindows.Count == 0,
+                "cancelar vuelve a invitado sin avisos ni diálogos");
+
+            backend.SignIn = new();
+            Item("Iniciar sesión").Command.Execute(null);
+            backend.SignIn.SetResult(AuthOutcome.Unavailable);
+            await Until(() => session.State == AccountState.Guest);
+            Check(Item("Iniciar sesión").Hint == "No se completó" && window.OwnedWindows.Count == 0 && store.Read() is null,
+                "un inicio fallido se indica en el menú, sin diálogo");
+
+            backend.SignIn = new();
+            Item("Iniciar sesión").Command.Execute(null);
+            backend.SignIn.SetResult(AuthOutcome.Ok);
+            await Until(() => session.State == AccountState.Authenticated);
+            Check(Shown().SequenceEqual(new[] { "Apariencia", "Solo letra", "Buscar letra", "Vincular .lrc", "Mi cuenta", "Cerrar sesión", "Acerca de Voca", "Salir" }) &&
+                Item("Mi cuenta").Hint == "@lucia_m" && store.Read() is { RefreshToken.Length: > 0, Username: "lucia_m" },
+                "con sesión el menú muestra «Mi cuenta» con el usuario y «Cerrar sesión»");
+
+            Item("Mi cuenta").Command.Execute(null);
+            var panel = window.OwnedWindows.OfType<AccountWindow>().Single();
+            panel.UpdateLayout();
+            Check(panel.UsernameText.Text == "@lucia_m" && panel.DisplayNameBox.Text == "Lucía" && panel.EmailText.Text == "lucia@example.com" &&
+                panel.VerifiedText.Text == "Correo verificado" && panel.SinceText.Text.EndsWith("de marzo de 2026") && !panel.SaveButton.IsEnabled,
+                "«Mi cuenta» muestra usuario, nombre visible, correo, verificación y fecha de registro");
+            Item("Mi cuenta").Command.Execute(null);
+            Check(window.OwnedWindows.OfType<AccountWindow>().Count() == 1, "«Mi cuenta» no se abre dos veces");
+
+            panel.DisplayNameBox.Text = "  Lu  ";
+            Check(panel.SaveButton.IsEnabled, "editar el nombre visible habilita Guardar");
+            Click(panel.SaveButton);
+            await Until(() => panel.StatusText.Text == "Nombre visible guardado.");
+            Check(backend.Profile.DisplayName == "Lu" && session.Profile!.DisplayName == "Lu" && store.Read()!.DisplayName == "Lu" &&
+                !panel.SaveButton.IsEnabled, "el nombre visible se guarda en el servidor");
+            backend.Error = "El nombre visible no es válido.";
+            panel.DisplayNameBox.Text = "Otro";
+            Click(panel.SaveButton);
+            await Until(() => panel.StatusText.Text == "El nombre visible no es válido.");
+            Check(session.Profile!.DisplayName == "Lu" && panel.StatusText.IsVisible, "un rechazo del servidor se muestra en la ventana");
+            backend.Error = null;
+
+            Click(panel.ChangePasswordButton);
+            Click(panel.DeleteButton);
+            Check(opened.Select(u => u.AbsoluteUri).SequenceEqual(new[] { "https://voca.test/account/change-password", "https://voca.test/account/delete" }) &&
+                Descendants<PasswordBox>(panel).Count == 0 && panel.StatusText.Text == "Continuá en tu navegador.",
+                "cambiar la contraseña y eliminar la cuenta se hacen en el navegador: la app no pide contraseñas");
+
+            Click(panel.SignOutButton);
+            await Until(() => session.State == AccountState.Guest && backend.Revoked == 1);
+            Check(store.Read() is null && window.OwnedWindows.Count == 0 && Shown().Contains("Iniciar sesión") && !Shown().Contains("Mi cuenta"),
+                "cerrar sesión borra las credenciales locales, avisa al servidor y cierra la ventana");
+
+            store.Write(new StoredAccount("guardado", "lucia_m", "Lu"));
+            backend.Online = false;
+            await session.RestoreAsync();
+            Check(session.State == AccountState.Offline && Item("Mi cuenta").Hint == "Sin conexión" && store.Read() is not null,
+                "sin conexión la sesión guardada se conserva y el menú lo indica");
+            Item("Mi cuenta").Command.Execute(null);
+            panel = window.OwnedWindows.OfType<AccountWindow>().Single();
+            Check(panel.UsernameText.Text == "@lucia_m" && panel.OfflineText.IsVisible && !panel.DisplayNameBox.IsEnabled &&
+                !panel.SignOutAllButton.IsEnabled && panel.SignOutButton.IsEnabled, "sin conexión «Mi cuenta» muestra lo conocido y no deja editar");
+
+            backend.Online = true;
+            backend.Rejected = true;
+            await session.RefreshProfileAsync();
+            Check(session.State == AccountState.SessionExpired && store.Read() is null && window.OwnedWindows.Count == 0 &&
+                Item("Iniciar sesión").Hint == "Sesión vencida", "una sesión vencida deja a Voca como invitado, sin diálogos");
+            window.Receive(video with { PositionMs = 500 });
+            Check(window.Current.Text == "Uno", "las letras siguen funcionando con la sesión vencida");
+
+            backend.Rejected = false;
+            backend.SignIn = new();
+            Item("Iniciar sesión").Command.Execute(null);
+            backend.SignIn.SetResult(AuthOutcome.Ok);
+            await Until(() => session.State == AccountState.Authenticated);
+            Item("Mi cuenta").Command.Execute(null);
+            panel = window.OwnedWindows.OfType<AccountWindow>().Single();
+            Click(panel.SignOutAllButton);
+            await Until(() => session.State == AccountState.Guest);
+            Check(backend.RevokedAll == 1 && store.Read() is null && window.OwnedWindows.Count == 0,
+                "cerrar todas las sesiones también cierra la de este equipo");
+        }
+        finally
+        {
+            window.Close();
+            dir.Delete(true);
+        }
+    }
+
+    private static void VerifyAccountStore()
+    {
+        var dir = Directory.CreateTempSubdirectory("VocaStore-");
+        try
+        {
+            string file = Path.Combine(dir.FullName, "cuenta", "account.bin");
+            var store = new ProtectedAccountStore(file);
+            Check(store.Read() is null, "sin archivo no hay sesión guardada");
+            store.Write(new StoredAccount("refresh-token-secreto", "lucia_m", "Lucía"));
+            var bytes = File.ReadAllBytes(file);
+            bool Leaks(string text) => bytes.AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes(text)) >= 0 ||
+                bytes.AsSpan().IndexOf(System.Text.Encoding.Unicode.GetBytes(text)) >= 0;
+            Check(!Leaks("refresh-token-secreto") && !Leaks("lucia_m") && !Leaks("RefreshToken"),
+                "el archivo de la cuenta no contiene el token ni el usuario en texto plano");
+            Check(new ProtectedAccountStore(file).Read() == new StoredAccount("refresh-token-secreto", "lucia_m", "Lucía") &&
+                Directory.GetFiles(Path.GetDirectoryName(file)!).Length == 1, "el mismo usuario de Windows recupera la sesión guardada");
+            bytes[^1] ^= 0xFF;
+            File.WriteAllBytes(file, bytes);
+            Check(store.Read() is null, "un archivo dañado equivale a no tener sesión");
+            store.Clear();
+            Check(!File.Exists(file) && store.Read() is null, "cerrar sesión elimina el archivo");
+        }
+        finally { dir.Delete(true); }
+    }
+
+    private static List<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+    {
+        var found = new List<T>();
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match) found.Add(match);
+            found.AddRange(Descendants<T>(child));
+        }
+        return found;
+    }
+
+    private sealed class MemoryStore : IAccountStore
+    {
+        private StoredAccount? saved;
+        public StoredAccount? Read() => saved;
+        public void Write(StoredAccount account) => saved = account;
+        public void Clear() => saved = null;
+    }
+
+    private sealed class FakeAccounts : IAccountBackend
+    {
+        private int issued;
+        public TaskCompletionSource<AuthOutcome> SignIn { get; set; } = new();
+        public AccountProfile Profile { get; private set; } =
+            new("0193a6c4-0000-7000-8000-0000000000aa", "lucia_m", "Lucía", "lucia@example.com", true, new DateTime(2026, 3, 5, 15, 0, 0));
+        public bool Online { get; set; } = true;
+        public bool Rejected { get; set; }
+        public string? Error { get; set; }
+        public int Revoked { get; private set; }
+        public int RevokedAll { get; private set; }
+
+        private AccountTokens Tokens() => new("access-" + ++issued, DateTimeOffset.UtcNow.AddMinutes(15), "refresh-" + issued);
+        private AuthOutcome Reach() => !Online ? AuthOutcome.Unavailable : Rejected ? AuthOutcome.Rejected : AuthOutcome.Ok;
+
+        public async Task<(AuthOutcome, AccountTokens?)> SignInAsync(CancellationToken token)
+        {
+            var outcome = await SignIn.Task.WaitAsync(token);
+            return (outcome, outcome == AuthOutcome.Ok ? Tokens() : null);
+        }
+
+        public Task<(AuthOutcome, AccountTokens?)> RefreshAsync(string refreshToken, CancellationToken token) =>
+            Task.FromResult((Reach(), Reach() == AuthOutcome.Ok ? Tokens() : null));
+
+        public Task RevokeAsync(string refreshToken, CancellationToken token)
+        {
+            Revoked++;
+            return Task.CompletedTask;
+        }
+
+        public Task<(AuthOutcome, AccountProfile?)> GetProfileAsync(string accessToken, CancellationToken token) =>
+            Task.FromResult((Reach(), Reach() == AuthOutcome.Ok ? Profile : null));
+
+        public Task<(AuthOutcome, AccountProfile?, string?)> UpdateDisplayNameAsync(string accessToken, string? displayName, CancellationToken token)
+        {
+            if (Error is not null) return Task.FromResult<(AuthOutcome, AccountProfile?, string?)>((AuthOutcome.Rejected, null, Error));
+            Profile = Profile with { DisplayName = displayName };
+            return Task.FromResult<(AuthOutcome, AccountProfile?, string?)>((AuthOutcome.Ok, Profile, null));
+        }
+
+        public Task<AuthOutcome> RevokeAllAsync(string accessToken, CancellationToken token)
+        {
+            RevokedAll++;
+            return Task.FromResult(AuthOutcome.Ok);
+        }
+
+        public Uri PageUri(string path) => new(new Uri("https://voca.test/"), path);
     }
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

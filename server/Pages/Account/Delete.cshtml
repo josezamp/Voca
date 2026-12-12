@@ -1,0 +1,24 @@
+@page "/account/delete"
+@model DeleteAccountModel
+@{ ViewData["Title"] = "Eliminar cuenta"; }
+<h1>Eliminar cuenta</h1>
+@if (Model.Done is not null)
+{
+    <p class="done">@Model.Done</p>
+}
+else
+{
+    <p>Se eliminan tu cuenta, tu perfil y todas tus sesiones. No se puede deshacer. Las letras y preferencias guardadas en tu PC no cambian.</p>
+    <form method="post">
+        <div asp-validation-summary="All" class="errors" role="alert"></div>
+        <label asp-for="Identifier">Usuario o correo</label>
+        <input type="text" asp-for="Identifier" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required autofocus>
+        <label asp-for="Password">Contraseña</label>
+        <input type="password" asp-for="Password" autocomplete="current-password" maxlength="128" required>
+        <label class="check">
+            <input type="checkbox" asp-for="Confirm">
+            <span>Quiero eliminar mi cuenta de Voca.</span>
+        </label>
+        <button type="submit" class="danger">Eliminar cuenta</button>
+    </form>
+}

@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -5,7 +7,10 @@ using Voca.Api.Domain;
 
 namespace Voca.Api.Infrastructure.Persistence;
 
-public sealed class VocaDbContext(DbContextOptions<VocaDbContext> options) : DbContext(options)
+// Además del catálogo, contiene las tablas de ASP.NET Core Identity (usuarios, roles, claims) y las de
+// OpenIddict (clientes, autorizaciones y tokens), que son las sesiones revocables.
+public sealed class VocaDbContext(DbContextOptions<VocaDbContext> options)
+    : IdentityDbContext<VocaUser, IdentityRole<Guid>, Guid>(options)
 {
     private const string ExactCollation = "Latin1_General_100_BIN2";
 
@@ -17,6 +22,24 @@ public sealed class VocaDbContext(DbContextOptions<VocaDbContext> options) : DbC
 
     protected override void OnModelCreating(ModelBuilder model)
     {
+        base.OnModelCreating(model);
+        model.Entity<VocaUser>(user =>
+        {
+            user.ToTable("Users");
+            user.Property(u => u.DisplayName).HasMaxLength(FieldLimits.DisplayName);
+            user.Property(u => u.Status).HasConversion<string>().HasMaxLength(FieldLimits.Enum);
+            user.Property(u => u.TermsVersion).HasMaxLength(FieldLimits.Enum);
+            // Identity ya exige nombres únicos; el correo también lo es en la base, no solo en la validación.
+            user.HasIndex(u => u.NormalizedEmail).HasDatabaseName("EmailIndex").IsUnique();
+        });
+        model.Entity<IdentityRole<Guid>>().ToTable("Roles");
+        model.Entity<IdentityUserRole<Guid>>().ToTable("UserRoles");
+        model.Entity<IdentityUserClaim<Guid>>().ToTable("UserClaims");
+        model.Entity<IdentityUserLogin<Guid>>().ToTable("UserLogins");
+        model.Entity<IdentityUserToken<Guid>>().ToTable("UserTokens");
+        model.Entity<IdentityRoleClaim<Guid>>().ToTable("RoleClaims");
+        model.UseOpenIddict();
+
         model.Entity<Track>(track =>
         {
             track.ToTable("Tracks");
@@ -104,6 +127,7 @@ public static class FieldLimits
     public const int Provider = 32;
     public const int ExternalId = 64;
     public const int Enum = 32;
+    public const int DisplayName = 50;
 }
 
 // Solo para `dotnet ef migrations add` y `migrations script`: ninguno de los dos abre la conexión.

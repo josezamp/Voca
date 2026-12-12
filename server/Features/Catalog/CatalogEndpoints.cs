@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Voca.Api.Common;
+using Voca.Api.Features.Accounts;
 using Voca.Api.Features.LyricsMetadata;
 using Voca.Api.Features.Tracks;
 
@@ -23,6 +24,7 @@ public static class CatalogEndpoints
             .RequireRateLimiting(ApiSecurity.ResolvePolicy);
         v1.MapTracks();
         v1.MapLyrics();
+        v1.MapAccounts();
         return app;
     }
 

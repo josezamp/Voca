@@ -9,11 +9,19 @@
     <UserSecretsId>voca-api-development</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Http.Resilience" Version="10.11.1" />
+    <!-- Solo servidor y validación local: el metapaquete OpenIddict.AspNetCore suma el cliente y Polly 7. -->
+    <PackageReference Include="OpenIddict.Server.AspNetCore" Version="7.10.1" />
+    <PackageReference Include="OpenIddict.Validation.AspNetCore" Version="7.10.1" />
+    <PackageReference Include="OpenIddict.Validation.ServerIntegration" Version="7.10.1" />
+    <!-- Transitiva de Microsoft.IdentityModel: la 10.0.2 tiene una vulnerabilidad conocida (GHSA-jhxf-6qff-p2jg). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageReference Include="OpenIddict.EntityFrameworkCore" Version="7.10.1" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Voca.Api.Tests" />

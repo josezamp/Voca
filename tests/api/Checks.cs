@@ -42,6 +42,7 @@ internal static class Checks
             await ProviderFailures();
             await Validation();
             await Throttling();
+            await AccountChecks.Run();
             Console.WriteLine("Todas las pruebas de Voca.Api pasaron.");
             return 0;
         }
@@ -381,7 +382,7 @@ internal static class Checks
     private static Task<HttpResponseMessage> Ok(string json) =>
         Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") });
 
-    private static void Check(bool ok, string description)
+    internal static void Check(bool ok, string description)
     {
         if (!ok) throw new InvalidOperationException("FALLÓ: " + description);
         Console.WriteLine("OK " + description);
@@ -414,11 +415,24 @@ internal sealed class FakeLrcLib : HttpMessageHandler
     protected override void Dispose(bool disposing) { /* Compartido entre rotaciones de HttpClientFactory. */ }
 }
 
-internal sealed class ManualTime : TimeProvider
+internal sealed class ManualTime(DateTimeOffset? start = null) : TimeProvider
 {
-    private DateTimeOffset now = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+    private DateTimeOffset now = start ?? new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
     public override DateTimeOffset GetUtcNow() => now;
     public void Advance(TimeSpan by) => now += by;
+}
+
+internal sealed class CreateDatabase(IServiceProvider services) : IHostedService
+{
+    public async Task StartAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<VocaDbContext>().Database;
+        if (Api.SqlServer is null) await db.EnsureCreatedAsync(cancellationToken);
+        else await db.MigrateAsync(cancellationToken);
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
 // El servidor de pruebas no tiene conexiones reales: la dirección remota se toma de una cabecera de prueba.
@@ -438,15 +452,28 @@ internal sealed class RemoteAddressFilter : IStartupFilter
     };
 }
 
-internal sealed class Api(Action<IServiceCollection>? extra = null, Dictionary<string, string?>? settings = null)
-    : WebApplicationFactory<Program>
+// `now` fija el reloj inicial: las pruebas con el cliente de escritorio validan tokens contra la hora real.
+internal sealed class Api : WebApplicationFactory<Program>
 {
+    private readonly Action<IServiceCollection>? extra;
+    private readonly Dictionary<string, string?>? settings;
+
+    public Api(Action<IServiceCollection>? extra = null, Dictionary<string, string?>? settings = null, DateTimeOffset? now = null)
+    {
+        this.extra = extra;
+        this.settings = settings;
+        Time = new(now);
+        // Las cuentas solo funcionan sobre HTTPS, como en producción.
+        ClientOptions.BaseAddress = new Uri("https://localhost");
+    }
+
     public static string? SqlServer { get; } =
         Environment.GetEnvironmentVariable("VOCA_TEST_SQLSERVER") is { Length: > 0 } value ? value : null;
     private readonly string name = $"voca-api-{Guid.NewGuid():N}";
     private string database => Path.Combine(Path.GetTempPath(), name + ".db");
     public FakeLrcLib Lrclib { get; } = new();
-    public ManualTime Time { get; } = new();
+    public ManualTime Time { get; }
+    public FakeMail Mail { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -456,6 +483,11 @@ internal sealed class Api(Action<IServiceCollection>? extra = null, Dictionary<s
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "Voca.slnx"))) root = root.Parent;
         builder.UseContentRoot(Path.Combine(root?.FullName ?? throw new DirectoryNotFoundException("Voca.slnx"), "server"));
         builder.UseSetting("ConnectionStrings:Voca", "Server=no-se-usa-en-pruebas");
+        // Las pruebas de cuentas hacen muchos accesos seguidos desde la misma dirección: cada caso que prueba
+        // un límite o la espera entre correos los fija en sus propios ajustes.
+        builder.UseSetting("Accounts:EmailCooldownSeconds", "0");
+        builder.UseSetting("ApiLimits:AccountsPerMinute", "100000");
+        builder.UseSetting("ApiLimits:SignInPerMinute", "100000");
         foreach (var (key, value) in settings ?? []) builder.UseSetting(key, value);
         builder.ConfigureTestServices(services =>
         {
@@ -467,24 +499,18 @@ internal sealed class Api(Action<IServiceCollection>? extra = null, Dictionary<s
                 services.AddDbContext<VocaDbContext>(o => o.UseSqlServer(
                     new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(SqlServer) { InitialCatalog = name, Pooling = false }.ConnectionString));
             services.AddTransient<IStartupFilter, RemoteAddressFilter>();
+            // Primer servicio de inicio: la base existe antes de que la API registre los roles y el cliente de escritorio.
+            services.Insert(0, ServiceDescriptor.Singleton<IHostedService, CreateDatabase>());
             services.AddHttpClient(LrcLibLyricsProvider.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Lrclib);
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Time);
+            services.RemoveAll<Voca.Api.Infrastructure.Email.IAccountEmailSender>();
+            services.AddSingleton<Voca.Api.Infrastructure.Email.IAccountEmailSender>(Mail);
             extra?.Invoke(services);
         });
     }
 
     protected override void ConfigureClient(HttpClient client) => client.BaseAddress = new Uri("https://localhost");
-
-    protected override IHost CreateHost(IHostBuilder builder)
-    {
-        var host = base.CreateHost(builder);
-        using var scope = host.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<VocaDbContext>().Database;
-        if (SqlServer is null) db.EnsureCreated();
-        else db.Migrate();
-        return host;
-    }
 
     public async Task<int> Count<T>() where T : class
     {

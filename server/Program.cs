@@ -8,8 +8,11 @@ using Microsoft.Extensions.Options;
 using Polly;
 using Voca.Api.Common;
 using Voca.Api.Configuration;
+using Voca.Api.Features.Accounts;
 using Voca.Api.Features.Catalog;
+using Voca.Api.Features.Identity;
 using Voca.Api.Features.Providers;
+using Voca.Api.Infrastructure.Authentication;
 using Voca.Api.Infrastructure.ExternalProviders.LrcLib;
 using Voca.Api.Infrastructure.Persistence;
 
@@ -33,11 +36,25 @@ builder.Services.AddDbContext<VocaDbContext>(options => options.UseSqlServer(
     throw new InvalidOperationException("Falta la cadena de conexión ConnectionStrings:Voca."),
     sql => sql.EnableRetryOnFailure(3)));
 
-builder.Services.AddMemoryCache(o => o.SizeLimit = 10_000);
+// La caché compartida queda para las bibliotecas (OpenIddict guarda entradas sin tamaño declarado);
+// las cachés propias, que crecen con datos de clientes, usan una acotada.
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<BoundedCache>();
 builder.Services.AddSingleton<ProviderSearch>();
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<CatalogQueries>();
 builder.Services.AddSingleton<LrcLibGate>();
+
+// Voca Accounts: cuentas opcionales. El catálogo sigue siendo público y no usa nada de esto.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddVocaAccounts(builder.Configuration, builder.Environment);
+builder.Services.AddScoped<AccountService>();
+builder.Services.AddRazorPages();
+// Las pantallas están en español: las letras acentuadas se escriben tal cual, no como entidades.
+builder.Services.Configure<Microsoft.Extensions.WebEncoders.WebEncoderOptions>(o => o.TextEncoderSettings =
+    new System.Text.Encodings.Web.TextEncoderSettings(System.Text.Unicode.UnicodeRanges.BasicLatin,
+        System.Text.Unicode.UnicodeRanges.Latin1Supplement, System.Text.Unicode.UnicodeRanges.LatinExtendedA,
+        System.Text.Unicode.UnicodeRanges.GeneralPunctuation));
 
 var lrclib = builder.Configuration.GetSection(LrcLibOptions.Section).Get<LrcLibOptions>() ?? new();
 if (lrclib.Enabled)
@@ -104,8 +121,10 @@ builder.Services.AddTrustedProxies(limits.TrustedProxies);
 builder.Services.AddHealthChecks().AddDbContextCheck<VocaDbContext>("database");
 builder.Services.AddOpenApi(o => o.AddDocumentTransformer((document, _, _) =>
 {
-    document.Info.Title = "Voca Cloud API";
-    document.Info.Description = "Catálogo de referencias a letras sincronizadas para Voca. No requiere cuenta.";
+    document.Info.Title = "Voca API";
+    document.Info.Description = "Catálogo de referencias a letras sincronizadas (sin cuenta) y cuentas opcionales de Voca. " +
+        "Los endpoints de /accounts/me requieren un access token obtenido con OpenID Connect " +
+        "(Authorization Code con PKCE); el descubrimiento está en /.well-known/openid-configuration.";
     return Task.CompletedTask;
 }));
 
@@ -122,13 +141,18 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseRequestBodyLimit(limits.MaxRequestBodyBytes);
 if (limits.CorsOrigins.Length > 0) app.UseCors(ApiSecurity.CorsPolicy);
+app.UseAccountPageHeaders();
 app.UseRateLimiter();
 app.UseRequestTimeouts();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapOpenApi();
 // Solo el estado agregado: ni nombres de servidores ni mensajes de error.
 app.MapHealthChecks("/health").DisableRateLimiting();
 app.MapVocaApi();
+app.MapConnect();
+app.MapRazorPages();
 
 app.Run();
 

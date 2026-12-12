@@ -9,7 +9,7 @@ namespace Voca;
 
 // Categorías del menú, en el orden en que se muestran. Las que no tienen opciones no se dibujan,
 // así que una etapa futura solo agrega VocaMenuItem con su grupo.
-internal enum VocaMenuGroup { Apariencia, Letras, Comportamiento, Configuracion, Aplicacion, Salir }
+internal enum VocaMenuGroup { Apariencia, Letras, Comportamiento, Configuracion, Cuenta, Aplicacion, Salir }
 
 internal sealed class VocaMenuItem(VocaMenuGroup group, string title, string icon, ICommand command) : INotifyPropertyChanged
 {

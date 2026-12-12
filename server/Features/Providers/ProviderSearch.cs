@@ -8,7 +8,7 @@ namespace Voca.Api.Features.Providers;
 
 // Une búsquedas iguales en curso y guarda un rato el resultado: varios videos de la misma canción,
 // o muchos usuarios escuchándola a la vez, generan una sola consulta externa.
-public sealed class ProviderSearch(IMemoryCache cache, IOptions<CatalogOptions> options, TimeProvider time)
+public sealed class ProviderSearch(BoundedCache cache, IOptions<CatalogOptions> options, TimeProvider time)
 {
     private readonly ConcurrentDictionary<string, Lazy<Task<IReadOnlyList<LyricsCandidate>>>> inFlight = new();
 

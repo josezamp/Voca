@@ -1,0 +1,43 @@
+@page "/account/register"
+@model RegisterModel
+@{ ViewData["Title"] = "Crear cuenta"; }
+<h1>Crear cuenta</h1>
+@if (Model.Done is not null)
+{
+    <p class="done">@Model.Done</p>
+}
+else if (!Model.Open)
+{
+    <p class="done">El registro todavía no está habilitado. Voca funciona igual sin cuenta.</p>
+}
+else
+{
+    <p>La cuenta es opcional: Voca funciona igual sin ella.</p>
+    <form method="post">
+        <div asp-validation-summary="All" class="errors" role="alert"></div>
+        <input type="hidden" asp-for="ReturnUrl">
+        <label asp-for="Username">Nombre de usuario</label>
+        <input type="text" asp-for="Username" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" required autofocus>
+        <p class="hint">Público y definitivo. Entre 3 y 24 letras, números o guion bajo.</p>
+        <label asp-for="Email">Correo</label>
+        <input type="email" asp-for="Email" autocomplete="email" maxlength="254" required>
+        <p class="hint">No se muestra en tu perfil.</p>
+        <label asp-for="Password">Contraseña</label>
+        <input type="password" asp-for="Password" autocomplete="new-password" minlength="15" maxlength="128" required>
+        <p class="hint">Al menos 15 caracteres. Una frase larga sirve.</p>
+        <label asp-for="ConfirmPassword">Repetir contraseña</label>
+        <input type="password" asp-for="ConfirmPassword" autocomplete="new-password" maxlength="128" required>
+        @if (Model.RequiresTerms)
+        {
+            <label class="check">
+                <input type="checkbox" asp-for="AcceptTerms">
+                <span>Acepto los <a href="@Model.TermsUrl" target="_blank" rel="noopener">términos</a> y la <a href="@Model.PrivacyUrl" target="_blank" rel="noopener">política de privacidad</a>.</span>
+            </label>
+        }
+        <button type="submit">Crear cuenta</button>
+    </form>
+    @if (!string.IsNullOrEmpty(Model.ReturnUrl))
+    {
+        <p class="links"><a asp-page="Login" asp-route-returnUrl="@Model.ReturnUrl">Ya tengo cuenta</a></p>
+    }
+}

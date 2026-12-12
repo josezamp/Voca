@@ -36,6 +36,10 @@ public static class TextNormalizer
     }
 }
 
+// Caché en memoria con tope de entradas: cada una declara su tamaño.
+public sealed class BoundedCache() : Microsoft.Extensions.Caching.Memory.MemoryCache(
+    new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions { SizeLimit = 10_000 });
+
 public static class ContentHash
 {
     // Hash del contenido tal como lo entregó el proveedor, con finales de línea unificados.

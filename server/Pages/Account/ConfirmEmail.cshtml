@@ -1,0 +1,19 @@
+@page "/account/confirm-email"
+@model ConfirmEmailModel
+@{ ViewData["Title"] = "Confirmar correo"; }
+<h1>Confirmar correo</h1>
+@if (Model.Done is not null)
+{
+    <p class="done">@Model.Done</p>
+}
+else
+{
+    <p>Confirmá que este correo es tuyo para habilitar tu cuenta de Voca.</p>
+    <form method="post">
+        <div asp-validation-summary="All" class="errors" role="alert"></div>
+        <input type="hidden" asp-for="UserId">
+        <input type="hidden" asp-for="Token">
+        <button type="submit">Confirmar correo</button>
+    </form>
+    <p class="links"><a asp-page="ResendConfirmation">Reenviar confirmación</a></p>
+}

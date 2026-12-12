@@ -1,0 +1,17 @@
+@page "/account/resend-confirmation"
+@model ResendConfirmationModel
+@{ ViewData["Title"] = "Reenviar confirmación"; }
+<h1>Reenviar confirmación</h1>
+@if (Model.Done is not null)
+{
+    <p class="done">@Model.Done</p>
+}
+else
+{
+    <p>Ingresá el correo con el que creaste la cuenta.</p>
+    <form method="post">
+        <label asp-for="Email">Correo</label>
+        <input type="email" asp-for="Email" autocomplete="email" maxlength="254" required autofocus>
+        <button type="submit">Enviar</button>
+    </form>
+}

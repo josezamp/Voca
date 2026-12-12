@@ -33,9 +33,11 @@ Verificado en el código y en las pruebas automáticas (`tests/`):
 | Modo solo letra e interfaz minimalista | `desktop/LyricsWindow.xaml` |
 | Temas y personalización visual de las letras, persistentes | `desktop/Appearance.cs`, `desktop/AppearanceWindow.xaml`, [docs/appearance.md](docs/appearance.md) |
 | Consulta opcional a Voca Cloud con respaldo directo en LRCLIB | `desktop/VocaCloud.cs`, `server/` |
+| Cuenta opcional: inicio de sesión en el navegador, sesión renovable y perfil | `desktop/Account.cs`, `desktop/AccountWindow.xaml`, `server/Features/Accounts`, `server/Features/Identity`, [docs/architecture/voca-accounts.md](docs/architecture/voca-accounts.md) |
 
 ## Componentes
 
 - **Voca Desktop**: ventana de letras, búsqueda, preferencias locales.
 - **Extensión del navegador**: lee el reproductor y envía el estado al escritorio.
 - **Voca.Api (Voca Cloud)**: catálogo de grabaciones y referencias a letras. Ver [docs/architecture/voca-cloud.md](docs/architecture/voca-cloud.md).
+- **Voca Accounts**: identidad opcional dentro de Voca.Api. Ver [docs/architecture/voca-accounts.md](docs/architecture/voca-accounts.md).

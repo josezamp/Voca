@@ -2,7 +2,7 @@
 
 El contrato completo está en OpenAPI: `GET /openapi/v1.json`. Todas las respuestas son JSON con propiedades en camelCase y enumeraciones como texto. Los errores usan Problem Details (`application/problem+json`) con `traceId` y sin detalles internos.
 
-No hay autenticación en esta etapa. Ningún endpoint devuelve el texto de letras externas.
+Los endpoints del catálogo son anónimos: no requieren cuenta. Los de cuentas están en [accounts.md](accounts.md). Ningún endpoint devuelve el texto de letras externas.
 
 ## POST /api/v1/catalog/resolve
 

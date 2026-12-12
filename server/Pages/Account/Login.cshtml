@@ -1,0 +1,29 @@
+@page "/account/login"
+@model LoginModel
+@{ ViewData["Title"] = "Iniciar sesión"; }
+<h1>Iniciar sesión</h1>
+@if (!Model.CanContinue)
+{
+    <p class="done">Para iniciar sesión, abrí Voca y elegí «Iniciar sesión» en el menú del logo.</p>
+}
+else
+{
+    <p>Voca Desktop pide acceso a tu cuenta.</p>
+    <form method="post">
+        <div asp-validation-summary="All" class="errors" role="alert"></div>
+        <input type="hidden" asp-for="ReturnUrl">
+        <label asp-for="Identifier">Usuario o correo</label>
+        <input type="text" asp-for="Identifier" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required autofocus>
+        <label asp-for="Password">Contraseña</label>
+        <input type="password" asp-for="Password" autocomplete="current-password" maxlength="128" required>
+        <button type="submit">Entrar</button>
+    </form>
+    <p class="links">
+        <a asp-page="Register" asp-route-returnUrl="@Model.ReturnUrl">Crear cuenta</a>
+        <a asp-page="ForgotPassword">Olvidé mi contraseña</a>
+        @if (Model.Unconfirmed)
+        {
+            <a asp-page="ResendConfirmation">Reenviar confirmación</a>
+        }
+    </p>
+}

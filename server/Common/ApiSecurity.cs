@@ -11,7 +11,8 @@ namespace Voca.Api.Common;
 
 public static class ApiSecurity
 {
-    public const string ResolvePolicy = "resolve", ReadPolicy = "read", CorsPolicy = "voca";
+    public const string ResolvePolicy = "resolve", ReadPolicy = "read", CorsPolicy = "voca",
+        AccountsPolicy = "accounts", SignInPolicy = "sign-in";
 
     // Límite por dirección IP, solo en memoria: no se guarda ni se registra.
     public static IServiceCollection AddVocaRateLimiting(this IServiceCollection services, ApiLimitsOptions limits)
@@ -21,6 +22,8 @@ public static class ApiSecurity
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.AddPolicy(ResolvePolicy, http => PerClient(http, limits.ResolvePerMinute));
             options.AddPolicy(ReadPolicy, http => PerClient(http, limits.ReadPerMinute));
+            options.AddPolicy(AccountsPolicy, http => PerClientWrites(http, limits.AccountsPerMinute));
+            options.AddPolicy(SignInPolicy, http => PerClientWrites(http, limits.SignInPerMinute));
             options.OnRejected = async (context, cancellationToken) =>
             {
                 if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retry))
@@ -52,6 +55,26 @@ public static class ApiSecurity
         {
             PermitLimit = Math.Max(1, permits), Window = TimeSpan.FromMinutes(1), QueueLimit = 0
         });
+
+    // Formularios de cuentas: mostrar la pantalla no consume el límite; enviarla, sí.
+    private static RateLimitPartition<string> PerClientWrites(HttpContext http, int permits) =>
+        HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method)
+            ? RateLimitPartition.GetNoLimiter("lectura") : PerClient(http, permits);
+
+    // Pantallas de acceso y endpoints de OpenID Connect: sin caché, sin marcos, sin scripts y sin enviar la
+    // dirección (que puede llevar un enlace de un solo uso) a otros sitios.
+    public static IApplicationBuilder UseAccountPageHeaders(this IApplicationBuilder app) => app.Use((context, next) =>
+    {
+        if (context.Request.Path.StartsWithSegments("/account") || context.Request.Path.StartsWithSegments("/connect"))
+        {
+            var headers = context.Response.Headers;
+            headers.CacheControl = "no-store";
+            headers["Referrer-Policy"] = "no-referrer";
+            headers.XContentTypeOptions = "nosniff";
+            headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'";
+        }
+        return next(context);
+    });
 
     // IPv6 se agrupa por /64, que suele corresponder a un mismo hogar o dispositivo.
     private static string ClientKey(IPAddress? address)
