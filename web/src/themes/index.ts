@@ -13,7 +13,8 @@
  */
 import type { PreviewTheme, ThemeId } from './types';
 
-const sans = '"Inter Variable", "Segoe UI", system-ui, sans-serif';
+/** La fuente predeterminada de la app. Donde no está instalada (fuera de Windows) se usa la de la landing. */
+const sans = '"Segoe UI", "Inter Variable", system-ui, sans-serif';
 
 /** La app dibuja el fondo al 98 % de opacidad. */
 const solid = (hex: string) => `${hex}FA`;
