@@ -1,12 +1,10 @@
-import { memo, useLayoutEffect, useRef, type CSSProperties } from 'react';
+import { memo, useLayoutEffect, useRef } from 'react';
 import type { LyricLine } from './engine';
 
 interface LyricsStageProps {
   lines: readonly LyricLine[];
   /** -1 antes del primer verso. */
   activeIndex: number;
-  /** Avance del verso activo (0 a 1). Solo se pasa con resaltado progresivo. */
-  progress?: number;
   label: string;
 }
 
@@ -18,12 +16,11 @@ function lineState(index: number, activeIndex: number) {
 
 /**
  * Rollo de versos tipo teleprompter. Solo se vuelve a dibujar cuando cambia el verso
- * activo (o su avance, en temas con resaltado progresivo), no en cada cuadro.
+ * activo, no en cada cuadro.
  */
 export const LyricsStage = memo(function LyricsStage({
   lines,
   activeIndex,
-  progress,
   label,
 }: LyricsStageProps) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -53,7 +50,6 @@ export const LyricsStage = memo(function LyricsStage({
       <ol ref={listRef} aria-label={label} className="pv-lyrics absolute inset-x-0 top-0">
         {lines.map((line, index) => {
           const state = lineState(index, activeIndex);
-          const wipe = state === 'active' && progress !== undefined;
           return (
             <li
               key={line.time}
@@ -61,12 +57,7 @@ export const LyricsStage = memo(function LyricsStage({
               data-state={state}
               aria-current={state === 'active' ? 'true' : undefined}
             >
-              <span
-                className={wipe ? 'pv-wipe' : undefined}
-                style={wipe ? ({ '--pv-progress': progress } as CSSProperties) : undefined}
-              >
-                {line.text}
-              </span>
+              {line.text}
             </li>
           );
         })}

@@ -50,13 +50,6 @@ export function Customization() {
                     <span className="min-w-0">
                       <span className="flex flex-wrap items-center gap-x-2">
                         <span className="font-semibold">{copy.name}</span>
-                        <span
-                          className={`text-xs font-medium ${
-                            theme.kind === 'app' ? 'text-[#94DCBB]' : 'text-muted'
-                          }`}
-                        >
-                          {theme.kind === 'app' ? t.themes.appTag : t.themes.conceptTag}
-                        </span>
                       </span>
                       <span className="mt-0.5 block text-sm leading-snug text-muted">
                         {copy.description}

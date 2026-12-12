@@ -18,7 +18,6 @@ export function ThemeSwatches({ value, onChange }: ThemeSwatchesProps) {
       <legend className="sr-only">{t.preview.theme}</legend>
       <div className="flex items-center gap-1.5">
         {themes.map((theme) => {
-          const tag = theme.kind === 'app' ? t.themes.appTag : t.themes.conceptTag;
           return (
             <label
               key={theme.id}
@@ -31,7 +30,7 @@ export function ThemeSwatches({ value, onChange }: ThemeSwatchesProps) {
                 className="sr-only"
                 checked={theme.id === value}
                 onChange={() => onChange(theme.id)}
-                aria-label={`${t.themes[theme.id].name} (${tag})`}
+                aria-label={t.themes[theme.id].name}
               />
               <span
                 aria-hidden="true"
@@ -46,8 +45,6 @@ export function ThemeSwatches({ value, onChange }: ThemeSwatchesProps) {
       </div>
       <p className="text-xs text-muted" aria-hidden="true">
         <span className="font-semibold text-soft">{t.themes[current.id].name}</span>
-        {' · '}
-        {current.kind === 'app' ? t.themes.appTag : t.themes.conceptTag}
       </p>
     </fieldset>
   );

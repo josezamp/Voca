@@ -80,14 +80,8 @@
 
 .pv-window {
   container-type: inline-size;
-  color: var(--pv-text);
+  color: var(--pv-ink);
   font-family: var(--pv-font);
-}
-
-.pv-window[data-minimal='true'] {
-  --pv-text: var(--pv-bare-text, #faf8ff);
-  --pv-unsung: #f5f0fa;
-  --pv-dim: #d6d0e2;
 }
 
 .pv-panel {
@@ -95,7 +89,6 @@
   border: 1px solid var(--pv-border);
   border-radius: var(--pv-radius);
   box-shadow: var(--pv-shadow);
-  backdrop-filter: var(--pv-blur);
   transition:
     opacity 0.3s var(--ease-soft),
     border-radius 0.4s var(--ease-soft);
@@ -135,6 +128,8 @@
   opacity: 0.38;
   transform: scale(0.7);
   transform-origin: var(--pv-origin);
+  /* Con el fondo muy transparente la app sombrea los versos para leerlos sobre el escritorio. */
+  text-shadow: var(--pv-lyric-shadow);
   transition:
     opacity 0.45s var(--ease-soft),
     transform 0.45s var(--ease-soft),
@@ -153,26 +148,13 @@
   transform: none;
 }
 
+/* En modo solo letra no hay panel detrás: la misma sombra, con cualquier tema. */
 .pv-window[data-minimal='true'] .pv-line {
-  text-shadow: 0 1px 10px rgb(0 0 0 / 0.7);
+  text-shadow: 0 0 8px rgb(0 0 0 / 0.95);
 }
 
 .pv-window[data-minimal='true'] .pv-line:not([data-state='active'], [data-state='next']) {
   opacity: 0;
-}
-
-/* Resaltado progresivo: el verso se llena de izquierda a derecha según su avance. */
-.pv-wipe {
-  background-image: linear-gradient(
-    90deg,
-    var(--pv-text) calc(var(--pv-progress, 0) * 100%),
-    var(--pv-unsung, var(--pv-text)) calc(var(--pv-progress, 0) * 100%)
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
 }
 
 /* Barra de progreso: input range nativo, accesible por teclado. */

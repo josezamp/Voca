@@ -2,176 +2,136 @@
  * Temas de la demostración. Cada tema es un conjunto de variables CSS con prefijo --pv-
  * que se aplica únicamente al contenedor de Live Preview: la landing no cambia.
  *
+ * Son los seis temas de la aplicación, con los valores de desktop/Appearance.cs
+ * (AppearanceThemes). Igual que en la app, un tema cambia el fondo, el color del verso
+ * activo y de los demás, el tamaño, el grosor y la alineación; el encabezado, el pie y
+ * los botones conservan los colores de desktop/LyricsWindow.xaml. Si cambia un tema en
+ * la app, actualizar acá los mismos valores.
+ *
  * Para agregar un tema: sumar su id a ThemeId, definirlo acá y agregar su nombre y
- * descripción en locales (themes.<id>). 'classic' replica los colores de
- * desktop/LyricsWindow.xaml. Los demás llevan el nombre de un tema real de la app
- * (desktop/Appearance.cs), pero su paleta y su resaltado son una ilustración de la web.
+ * descripción en locales (themes.<id>).
  */
 import type { PreviewTheme, ThemeId } from './types';
 
 const sans = '"Inter Variable", "Segoe UI", system-ui, sans-serif';
-const display = '"Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif';
 
-export const themes: readonly PreviewTheme[] = [
-  {
-    id: 'classic',
-    kind: 'app',
-    swatch: ['#1D1B29', '#FAF8FF', '#CDB8FA'],
-    highlight: 'solid',
+/** La app dibuja el fondo al 98 % de opacidad. */
+const solid = (hex: string) => `${hex}FA`;
+
+interface AppTheme {
+  id: ThemeId;
+  /** Fondo de la ventana, ya como valor CSS. */
+  window: string;
+  active: string;
+  inactive: string;
+  /** Tamaño del verso en la app, en px (14 a 40). */
+  size?: number;
+  weight?: number;
+  centered?: boolean;
+  swatch: PreviewTheme['swatch'];
+  extra?: PreviewTheme['vars'];
+}
+
+/** En la demostración, el tamaño predeterminado de la app (21 px) equivale a 1.5rem. */
+const BASE_SIZE = 21;
+
+function theme({
+  id,
+  window,
+  active,
+  inactive,
+  size = BASE_SIZE,
+  weight = 600,
+  centered = false,
+  swatch,
+  extra,
+}: AppTheme): PreviewTheme {
+  return {
+    id,
+    swatch,
     vars: {
       '--pv-stage': '#101016',
-      '--pv-window': 'linear-gradient(135deg, #242231 0%, #16151F 100%)',
+      '--pv-window': window,
       '--pv-border': '#514C63',
       '--pv-radius': '16px',
       '--pv-shadow': '0 18px 40px rgb(0 0 0 / 0.45)',
-      '--pv-blur': 'none',
-      '--pv-text': '#FAF8FF',
-      '--pv-dim': '#BEB7CA',
+      '--pv-lyric-shadow': 'none',
+      // Encabezado, pie y botones: iguales en todos los temas, como en la app.
+      '--pv-ink': '#FAF8FF',
       '--pv-meta': '#C4B8D7',
       '--pv-accent': '#CDB8FA',
       '--pv-accent-ink': '#261D37',
       '--pv-control': '#2D2939',
       '--pv-divider': '#373343',
+      // Versos.
+      '--pv-text': active,
+      '--pv-dim': inactive,
       '--pv-font': sans,
-      '--pv-weight': '600',
-      '--pv-size': '1.5rem',
-      '--pv-align': 'left',
-      '--pv-origin': 'left center',
+      '--pv-weight': String(weight),
+      '--pv-size': `${Number(((size / BASE_SIZE) * 1.5).toFixed(3))}rem`,
+      '--pv-align': centered ? 'center' : 'left',
+      '--pv-origin': centered ? 'center' : 'left center',
+      ...(centered ? { '--pv-line-shift': 'calc((100% - 100% / 0.7) / 2)' } : {}),
+      ...extra,
     },
-  },
-  {
+  };
+}
+
+export const themes: readonly PreviewTheme[] = [
+  theme({
+    id: 'classic',
+    // Voca Classic es el único con degradado.
+    window: 'linear-gradient(135deg, #242231FB 0%, #16151FF9 100%)',
+    active: '#FAF8FF',
+    inactive: '#BEB7CA',
+    swatch: ['#242231', '#FAF8FF', '#CDB8FA'],
+  }),
+  theme({
     id: 'midnight',
-    kind: 'concept',
-    swatch: ['#0A0D1A', '#E8EDFF', '#8EA6FF'],
-    highlight: 'solid',
-    vars: {
-      '--pv-stage': '#06070D',
-      '--pv-window': '#0A0D1A',
-      '--pv-border': '#232A45',
-      '--pv-radius': '12px',
-      '--pv-shadow': '0 18px 40px rgb(0 0 0 / 0.6)',
-      '--pv-blur': 'none',
-      '--pv-text': '#E8EDFF',
-      '--pv-dim': '#8B96BC',
-      '--pv-meta': '#8B96BC',
-      '--pv-accent': '#8EA6FF',
-      '--pv-accent-ink': '#0A1030',
-      '--pv-control': '#141A30',
-      '--pv-divider': '#1C2238',
-      '--pv-font': sans,
-      '--pv-weight': '500',
-      '--pv-size': '1.5rem',
-      '--pv-align': 'left',
-      '--pv-origin': 'left center',
-    },
-  },
-  {
+    window: solid('#101014'),
+    active: '#FFFFFF',
+    inactive: '#8B8B98',
+    swatch: ['#101014', '#FFFFFF', '#8B8B98'],
+  }),
+  theme({
     id: 'lavender',
-    kind: 'concept',
-    swatch: ['#EFE9FF', '#2A1F4D', '#6D43D9'],
-    highlight: 'solid',
-    vars: {
-      '--pv-stage': '#1A1626',
-      '--pv-window': '#EFE9FF',
-      '--pv-border': '#D3C5FA',
-      '--pv-radius': '20px',
-      '--pv-shadow': '0 18px 40px rgb(0 0 0 / 0.4)',
-      '--pv-blur': 'none',
-      '--pv-text': '#2A1F4D',
-      '--pv-dim': '#6A5C94',
-      '--pv-meta': '#6A5C94',
-      '--pv-accent': '#6D43D9',
-      '--pv-accent-ink': '#FFFFFF',
-      '--pv-control': '#E0D6FB',
-      '--pv-divider': '#D9CEF7',
-      '--pv-font': display,
-      '--pv-weight': '650',
-      '--pv-size': '1.6rem',
-      '--pv-align': 'left',
-      '--pv-origin': 'left center',
-    },
-  },
-  {
+    window: solid('#292039'),
+    active: '#D8B4FE',
+    inactive: '#A396BC',
+    swatch: ['#292039', '#D8B4FE', '#D8B4FE'],
+  }),
+  theme({
     id: 'ocean',
-    kind: 'concept',
-    swatch: ['#0B2A33', '#E6FBF7', '#5EE0C8'],
-    highlight: 'solid',
-    vars: {
-      '--pv-stage': '#07131A',
-      '--pv-window': 'linear-gradient(160deg, #0D303A 0%, #0A1D2B 100%)',
-      '--pv-border': '#1F4A55',
-      '--pv-radius': '18px',
-      '--pv-shadow': '0 18px 40px rgb(0 0 0 / 0.5)',
-      '--pv-blur': 'none',
-      '--pv-text': '#E6FBF7',
-      '--pv-dim': '#8DBDBF',
-      '--pv-meta': '#8DBDBF',
-      '--pv-accent': '#5EE0C8',
-      '--pv-accent-ink': '#05302B',
-      '--pv-control': '#123943',
-      '--pv-divider': '#1A4049',
-      '--pv-font': sans,
-      '--pv-weight': '600',
-      '--pv-size': '1.5rem',
-      '--pv-align': 'left',
-      '--pv-origin': 'left center',
-    },
-  },
-  {
+    window: solid('#10232E'),
+    active: '#7DD3FC',
+    inactive: '#7198AB',
+    swatch: ['#10232E', '#7DD3FC', '#7DD3FC'],
+  }),
+  theme({
     id: 'karaoke',
-    kind: 'concept',
-    swatch: ['#160A1E', '#FFD84D', '#FF6FAE'],
-    highlight: 'wipe',
-    vars: {
-      '--pv-stage': '#0C0611',
-      '--pv-window': '#160A1E',
-      '--pv-border': '#40224F',
-      '--pv-radius': '14px',
-      '--pv-shadow': '0 18px 40px rgb(0 0 0 / 0.55)',
-      '--pv-blur': 'none',
-      '--pv-text': '#FFD84D',
-      '--pv-unsung': '#F5F0FA',
-      '--pv-dim': '#A893B8',
-      '--pv-meta': '#A893B8',
-      '--pv-accent': '#FF6FAE',
-      '--pv-accent-ink': '#3A0A20',
-      '--pv-control': '#2A1436',
-      '--pv-divider': '#321A40',
-      '--pv-font': display,
-      '--pv-weight': '800',
-      '--pv-size': '1.75rem',
-      '--pv-align': 'center',
-      '--pv-origin': 'center',
-      '--pv-line-shift': 'calc((100% - 100% / 0.7) / 2)',
-    },
-  },
-  {
+    window: solid('#111111'),
+    active: '#FDE047',
+    inactive: '#BDBDBD',
+    size: 28,
+    weight: 700,
+    centered: true,
+    swatch: ['#111111', '#FDE047', '#FDE047'],
+  }),
+  theme({
     id: 'floating',
-    kind: 'concept',
-    swatch: ['#3A3A4A', '#FFFFFF', '#E4DAFF'],
-    highlight: 'solid',
-    vars: {
-      '--pv-stage': '#15131F',
-      '--pv-window': 'rgb(30 30 42 / 0.55)',
-      '--pv-border': 'rgb(255 255 255 / 0.14)',
-      '--pv-radius': '28px',
-      '--pv-shadow': '0 24px 48px rgb(0 0 0 / 0.35)',
-      '--pv-blur': 'blur(14px)',
-      '--pv-text': '#FFFFFF',
-      '--pv-dim': 'rgb(255 255 255 / 0.72)',
-      '--pv-meta': 'rgb(255 255 255 / 0.72)',
-      '--pv-accent': '#E4DAFF',
-      '--pv-accent-ink': '#221A36',
-      '--pv-control': 'rgb(255 255 255 / 0.1)',
-      '--pv-divider': 'rgb(255 255 255 / 0.12)',
-      '--pv-font': display,
-      '--pv-weight': '600',
-      '--pv-size': '1.6rem',
-      '--pv-align': 'center',
-      '--pv-origin': 'center',
-      '--pv-line-shift': 'calc((100% - 100% / 0.7) / 2)',
+    // Sin fondo. La app deja una franja al 86 % detrás del encabezado y del pie para que
+    // los controles se lean, baja el borde al 35 % y sombrea los versos.
+    window:
+      'linear-gradient(#111111DB 0 4.5rem, transparent 4.5rem calc(100% - 3.1rem), #111111DB calc(100% - 3.1rem))',
+    active: '#FFFFFF',
+    inactive: '#C8C8D0',
+    swatch: ['#3A3A4A', '#FFFFFF', '#C8C8D0'],
+    extra: {
+      '--pv-border': '#514C6359',
+      '--pv-shadow': 'none',
+      '--pv-lyric-shadow': '0 0 8px rgb(0 0 0 / 0.95)',
     },
-  },
+  }),
 ];
 
 export const defaultThemeId: ThemeId = 'classic';

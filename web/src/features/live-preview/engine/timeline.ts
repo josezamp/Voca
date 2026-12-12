@@ -29,20 +29,6 @@ export function activeLineIndex(lines: readonly LyricLine[], position: number): 
   return found;
 }
 
-/** Avance del verso activo entre 0 y 1. Lo usan los resaltados progresivos. */
-export function lineProgress(
-  lines: readonly LyricLine[],
-  index: number,
-  position: number,
-  duration: number,
-): number {
-  if (index < 0 || index >= lines.length) return 0;
-  const start = lines[index].time;
-  const end = index + 1 < lines.length ? lines[index + 1].time : duration;
-  if (end <= start) return 1;
-  return Math.min(1, Math.max(0, (position - start) / (end - start)));
-}
-
 export function clampDelay(delaySeconds: number): number {
   return Math.min(DELAY_LIMIT, Math.max(-DELAY_LIMIT, delaySeconds));
 }

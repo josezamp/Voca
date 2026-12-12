@@ -56,14 +56,24 @@ export const en: Dictionary = {
     fictional: 'Fictional song and artist, written for this demo.',
   },
   themes: {
-    appTag: 'Real look',
-    conceptTag: 'Illustrative',
     classic: { name: 'Classic', description: 'The default look of Voca.' },
-    midnight: { name: 'Midnight', description: 'Deep blue and soft contrast for late hours.' },
-    lavender: { name: 'Lavender', description: 'A light window, inked in Voca violet.' },
-    ocean: { name: 'Ocean', description: 'Sea greens over a deep-water backdrop.' },
-    karaoke: { name: 'Karaoke', description: 'Centered lines that fill in as they play.' },
-    floating: { name: 'Floating', description: 'A translucent window that almost disappears.' },
+    midnight: {
+      name: 'Midnight',
+      description: 'Near-black background and white lines, for late hours.',
+    },
+    lavender: {
+      name: 'Lavender',
+      description: 'Dark violet background, with the active line in lilac.',
+    },
+    ocean: {
+      name: 'Ocean',
+      description: 'Deep blue background, with the active line in sky blue.',
+    },
+    karaoke: { name: 'Karaoke', description: 'Centered, large, bold lines in yellow.' },
+    floating: {
+      name: 'Floating',
+      description: 'No background: the lines float over your desktop.',
+    },
   },
   features: {
     title: 'Made to keep the music company',
@@ -136,8 +146,8 @@ export const en: Dictionary = {
   },
   customization: {
     title: 'A window in your style',
-    body: 'Pick a theme and watch the colors, the backdrop, the transparency and the way each line is highlighted change.',
-    note: 'All six themes are in Voca, under the Appearance menu. Here Classic looks the same as in the app; the other five are an illustration, and their colors and the way they highlight the line differ from the real ones.',
+    body: 'Pick a theme and watch the background, the line colors, the size and the alignment change.',
+    note: 'These are the six Voca themes, with the colors, size and alignment they have in the app. You will find them under the Appearance menu, where you can also change the font and adjust every value.',
     pickerLabel: 'Themes available in the demo',
   },
   community: {

@@ -55,17 +55,24 @@ export const es = {
     fictional: 'Canción y artista ficticios, creados para esta demostración.',
   },
   themes: {
-    appTag: 'Aspecto real',
-    conceptTag: 'Ilustrativo',
     classic: { name: 'Classic', description: 'El aspecto predeterminado de Voca.' },
-    midnight: { name: 'Midnight', description: 'Azul profundo y contraste bajo para la noche.' },
+    midnight: {
+      name: 'Midnight',
+      description: 'Fondo casi negro y versos blancos, para la noche.',
+    },
     lavender: {
       name: 'Lavender',
-      description: 'Una ventana clara, con el violeta de Voca como tinta.',
+      description: 'Fondo violeta oscuro, con el verso activo en lila.',
     },
-    ocean: { name: 'Ocean', description: 'Verdes de agua sobre un fondo marino.' },
-    karaoke: { name: 'Karaoke', description: 'Versos centrados que se llenan mientras avanzan.' },
-    floating: { name: 'Floating', description: 'Una ventana translúcida que casi desaparece.' },
+    ocean: { name: 'Ocean', description: 'Fondo azul profundo, con el verso activo en celeste.' },
+    karaoke: {
+      name: 'Karaoke',
+      description: 'Versos centrados, grandes y en negrita, en amarillo.',
+    },
+    floating: {
+      name: 'Floating',
+      description: 'Sin fondo: los versos flotan sobre tu escritorio.',
+    },
   },
   features: {
     title: 'Hecha para acompañar la música',
@@ -138,8 +145,8 @@ export const es = {
   },
   customization: {
     title: 'Una ventana con tu estilo',
-    body: 'Elegí un tema y mirá cómo cambian los colores, el fondo, las transparencias y la forma de resaltar cada verso.',
-    note: 'Los seis temas están en Voca, en el menú Apariencia. Acá Classic se ve igual que en la aplicación; los otros cinco son una ilustración, y sus colores y su forma de resaltar el verso difieren de los reales.',
+    body: 'Elegí un tema y mirá cómo cambian el fondo, los colores de los versos, el tamaño y la alineación.',
+    note: 'Son los seis temas de Voca, con los colores, el tamaño y la alineación que tienen en la aplicación. Los encontrás en el menú Apariencia, donde además podés cambiar la fuente y ajustar cada valor.',
     pickerLabel: 'Temas disponibles en la demostración',
   },
   community: {

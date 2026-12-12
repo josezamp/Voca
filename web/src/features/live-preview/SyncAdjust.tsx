@@ -22,7 +22,7 @@ export function SyncAdjust({ delay, onChange, tone = 'bar' }: SyncAdjustProps) {
       role="group"
       aria-label={t.preview.delay}
       className={`inline-flex items-center rounded-lg ${inWindow ? '' : 'bg-raised text-fg'}`}
-      style={inWindow ? { background: 'var(--pv-control)', color: 'var(--pv-text)' } : undefined}
+      style={inWindow ? { background: 'var(--pv-control)', color: 'var(--pv-ink)' } : undefined}
     >
       <button
         type="button"

@@ -3,7 +3,7 @@ import { useState, type CSSProperties } from 'react';
 import { LogoMark } from '../../components/Logo';
 import { defaultThemeId, getTheme, type ThemeId } from '../../themes';
 import { useI18n } from '../i18n/context';
-import { activeLineIndex, clampDelay, lineProgress, lyricPosition } from './engine';
+import { activeLineIndex, clampDelay, lyricPosition } from './engine';
 import { formatTime } from './format';
 import { LyricsStage } from './LyricsStage';
 import { demoSongs } from './songs';
@@ -54,10 +54,6 @@ export function LivePreview({
 
   const position = lyricPosition(time, delay);
   const activeIndex = activeLineIndex(song.lines, position);
-  const progress =
-    theme.highlight === 'wipe'
-      ? lineProgress(song.lines, activeIndex, position, song.duration)
-      : undefined;
   const changeDelay = (value: number) => setDelay(clampDelay(value));
   const MinimalIcon = minimal ? EyeOff : Eye;
   const minimalLabel = minimal ? t.preview.minimalOff : t.preview.minimalOn;
@@ -118,12 +114,7 @@ export function LivePreview({
             </p>
 
             <div className="mt-1 h-40 sm:h-44">
-              <LyricsStage
-                lines={song.lines}
-                activeIndex={activeIndex}
-                progress={progress}
-                label={t.preview.lyrics}
-              />
+              <LyricsStage lines={song.lines} activeIndex={activeIndex} label={t.preview.lyrics} />
             </div>
 
             <div
