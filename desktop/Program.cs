@@ -30,8 +30,11 @@ internal static class Program
             BaseAddress = settings.BaseAddress, Timeout = TimeSpan.FromSeconds(4), MaxResponseContentBufferSize = 1024 * 1024
         } : null;
         cloudHttp?.DefaultRequestHeaders.UserAgent.ParseAdd("Voca/0.2.0");
+        // Las preferencias de apariencia son globales y viven junto a window.txt, aparte de las letras y sus desfases.
+        var appearance = new AppearanceService(
+            new AppearanceStore(Path.Combine(custom ?? appData, "appearance.json"), AppearanceFonts.Exists), AppearanceFonts.Exists);
         var window = new LyricsWindow(new LocalLyrics(directory), new LrclibClient(http), bounds,
-            cloudHttp is null ? null : new VocaCloudClient(cloudHttp));
+            cloudHttp is null ? null : new VocaCloudClient(cloudHttp), appearance);
         app.MainWindow = window;
         if (Console.IsInputRedirected)
         {

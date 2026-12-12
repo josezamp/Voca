@@ -19,6 +19,7 @@ Para actualizar sobre una instalación en uso, cerrá la ventana de Voca antes d
 
 - Cuando falta una letra, el escritorio busca el título y el artista en LRCLIB. **Buscar letra** permite corregir esos datos y comparar grabaciones por álbum y duración. **Usar esta letra** guarda la versión elegida en tu PC. Una canción ya vinculada se abre directamente desde el disco. Podés elegir otra versión cuando quieras.
 - El ojo junto a **Buscar letra** activa el modo **solo letra**. El panel se oculta en el acto y quedan el verso actual y el siguiente sobre un fondo transparente. Si todavía no hay letra, la ventana queda en blanco. Para ver los controles un momento, sacá el puntero de la ventana y volvé a entrar. Para dejarlos visibles, pulsá el ojo otra vez o presioná **Esc** con Voca activa. Voca recuerda el modo al reabrirse.
+- El menú del logo abre **Apariencia**: temas, fuente, tamaño, colores y transparencia del fondo, con vista previa inmediata. **Aplicar** guarda las preferencias en `%LOCALAPPDATA%\Voca\appearance.json`; **Cancelar** vuelve a lo guardado. Detalle en [docs/appearance.md](docs/appearance.md).
 - **−0,5 s** adelanta la letra y **+0,5 s** la atrasa. Los clics se acumulan, incluso en pausa. El valor central indica el ajuste total para ese video y se suma al efecto de las marcas del archivo. Cambiar la letra del mismo video conserva su ajuste.
 
 - Podés asociar `examples\prueba.lrc` a cualquier canción para probar los tiempos. Al pasar por 3 s aparece «Segunda línea». En pausa se mantiene fija. Si saltás a 12 s aparece «Cuarta línea» y al volver a 1 s reaparece «Primera línea».
@@ -45,6 +46,6 @@ Ejecutá `node --test tests/browser.test.mjs` y `dotnet run --project tests/Core
 
 Después de compilar, `.\tests\Check-Window.ps1` abre el ejecutable real con una carpeta temporal, le envía mensajes por la entrada nativa y comprueba por accesibilidad el texto que muestra la ventana.
 
-`dotnet run --project tests/wpf/SearchChecks.csproj` prueba en la ventana la selección de versiones, los ajustes, la recuperación sin conexión y la consulta a Voca Cloud con su respaldo en LRCLIB, usando catálogos de prueba.
+`dotnet run --project tests/wpf/SearchChecks.csproj` prueba en la ventana la selección de versiones, los ajustes, la recuperación sin conexión, el menú, las preferencias de apariencia y la consulta a Voca Cloud con su respaldo en LRCLIB, usando catálogos de prueba.
 
 `dotnet run --project tests/api/Voca.Api.Tests.csproj` prueba la API con SQLite temporal y un LRCLIB simulado: registro, duplicados, concurrencia, versiones, fallas del proveedor, validación y límites. `dotnet build Voca.slnx` compila todos los proyectos.

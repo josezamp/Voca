@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using Voca;
 
 internal class Program
@@ -17,7 +18,7 @@ internal class Program
         int exit = 1;
         app.Startup += async (_, _) =>
         {
-            try { await Verify(); await VerifyCloud(); VerifyMenu(); exit = 0; }
+            try { await Verify(); await VerifyCloud(); VerifyMenu(); VerifyAppearance(); exit = 0; }
             catch (Exception ex) { Console.Error.WriteLine(ex); }
             finally { app.Shutdown(); }
         };
@@ -278,16 +279,16 @@ internal class Program
             window.Show();
             var menu = window.MainMenu;
             var size = new Size(window.Width, window.Height);
-            Check(menu.Items.Select(i => i.Title).SequenceEqual(new[] { "Solo letra", "Buscar letra", "Vincular .lrc", "Acerca de Voca", "Salir" }) &&
+            Check(menu.Items.Select(i => i.Title).SequenceEqual(new[] { "Apariencia", "Solo letra", "Buscar letra", "Vincular .lrc", "Acerca de Voca", "Salir" }) &&
                 menu.Rows.Items.OfType<VocaMenuSeparator>().Count() == 3,
                 "el menú muestra solo las opciones con función real, separadas por grupo");
-            Check(menu.Items[3].Hint == "0.2.0" && LyricsWindow.AppVersion == typeof(LyricsWindow).Assembly.GetName().Version!.ToString(3),
+            Check(menu.Items[4].Hint == "0.2.0" && LyricsWindow.AppVersion == typeof(LyricsWindow).Assembly.GetName().Version!.ToString(3),
                 "Acerca de Voca informa la versión del ensamblado");
             Button Row(string title) => menu.RowButtons().Single(b => ((VocaMenuItem)b.DataContext).Title == title);
 
             Click(menu.MenuButton);
             window.UpdateLayout();
-            Check(menu.IsOpen && menu.MenuPopup.IsOpen && menu.RowButtons().Count() == 5 &&
+            Check(menu.IsOpen && menu.MenuPopup.IsOpen && menu.RowButtons().Count() == 6 &&
                 !Row("Buscar letra").IsEnabled && !Row("Vincular .lrc").IsEnabled && Row("Solo letra").IsEnabled,
                 "el logo abre el menú y sin tema no se puede buscar ni vincular");
             Click(menu.MenuButton);
@@ -295,11 +296,11 @@ internal class Program
 
             window.Receive(video);
             Click(menu.MenuButton);
-            Check(menu.Items[1].Command.CanExecute(null) && menu.Surface.ActualWidth == 240 &&
+            Check(menu.Items[2].Command.CanExecute(null) && menu.Surface.ActualWidth == 240 &&
                 Row("Salir").ActualHeight == 36 && new Size(window.Width, window.Height) == size,
                 "con un tema se habilitan las letras; 240 px de ancho, 36 px por opción, sin cambiar la ventana");
-            Press(Row("Solo letra"), Key.Down);
-            Check(Row("Buscar letra").IsKeyboardFocused || !window.IsActive, "la flecha abajo recorre las opciones");
+            Press(Row("Apariencia"), Key.Down);
+            Check(Row("Solo letra").IsKeyboardFocused || !window.IsActive, "la flecha abajo recorre las opciones");
             var escape = Press(Row("Solo letra"), Key.Escape);
             Check(escape.Handled && !menu.IsOpen, "Esc cierra el menú");
 
@@ -310,17 +311,17 @@ internal class Program
 
             Click(menu.MenuButton);
             Use(Row("Solo letra"));
-            Check(!menu.IsOpen && !window.Header.IsVisible && menu.Items[0].IsChecked && window.Current.Text == "Dos",
+            Check(!menu.IsOpen && !window.Header.IsVisible && menu.Items[1].IsChecked && window.Current.Text == "Dos",
                 "Solo letra desde el menú lo cierra, oculta el panel y conserva la letra sincronizada");
             Hover(window, Mouse.MouseEnterEvent);
             Click(menu.MenuButton);
             Hover(window, Mouse.MouseLeaveEvent);
             Check(menu.IsOpen && window.Header.IsVisible, "con el menú abierto el panel no se esconde al pasar el puntero al menú");
             escape = Press(Row("Solo letra"), Key.Escape);
-            Check(escape.Handled && !menu.IsOpen && menu.Items[0].IsChecked, "Esc cierra el menú sin salir del modo solo letra");
+            Check(escape.Handled && !menu.IsOpen && menu.Items[1].IsChecked, "Esc cierra el menú sin salir del modo solo letra");
             Hover(window, Mouse.MouseEnterEvent);
             Click(window.LyricsOnlyButton);
-            Check(!menu.Items[0].IsChecked && window.Header.IsVisible, "el ojo y el menú comparten el estado del modo solo letra");
+            Check(!menu.Items[1].IsChecked && window.Header.IsVisible, "el ojo y el menú comparten el estado del modo solo letra");
 
             Click(window.Later);
             Click(window.Later);
@@ -339,6 +340,224 @@ internal class Program
             dir.Delete(true);
         }
     }
+
+    // Apariencia: temas, vista previa en vivo, cancelar, restablecer, persistencia y modo solo letra.
+    private static void VerifyAppearance()
+    {
+        var dir = Directory.CreateTempSubdirectory("VocaLook-");
+        using var http = new HttpClient(new Catalog()) { BaseAddress = new Uri("https://lrclib.test/api/") };
+        var library = new LocalLyrics(dir.FullName);
+        File.WriteAllText(Path.Combine(dir.FullName, "origen.lrc"), "[00:00]Uno\n[00:01]Dos\n[00:02]Un verso bastante más largo que el ancho de la ventana para que tenga que partirse en renglones");
+        var video = new PlaybackFrame("paused", "lookvideo01", "Tema", "Banda", 1500, 1, 185);
+        library.Import(video.Id!, Path.Combine(dir.FullName, "origen.lrc"));
+        library.AdjustDelay(video.Id!, 500);
+        var file = Path.Combine(dir.FullName, "appearance.json");
+        Func<string, bool> installed = name => name != "Fuente Que No Existe";
+        var classic = AppearanceThemes.Classic.Settings;
+        var window = new LyricsWindow(library, new LrclibClient(http));
+        try
+        {
+            // Persistencia y validación, sin ventana.
+            var store = new AppearanceStore(file, installed);
+            Check(store.Load() == classic && !File.Exists(file), "sin archivo de preferencias se usa Voca Classic");
+            File.WriteAllText(file, "{ dañado");
+            bool corrupt = store.Load() == classic;
+            File.WriteAllText(file, "[1, 2]");
+            Check(corrupt && store.Load() == classic, "un archivo dañado o con otro formato vuelve a Voca Classic");
+            File.WriteAllText(file, """{ "themeId": "ocean", "fontSize": 30, "futuro": true }""");
+            var partial = store.Load();
+            Check(partial == AppearanceThemes.Find("ocean")!.Settings with { FontSize = 30 } && AppearanceThemes.IsCustom(partial),
+                "las propiedades faltantes toman el valor del tema y las desconocidas se ignoran");
+            File.WriteAllText(file, """
+                { "themeId": "no-existe", "fontFamily": "Fuente Que No Existe", "fontSize": 900, "fontWeight": 123,
+                  "textAlignment": "diagonal", "activeLyricColor": "rojo", "inactiveLyricColor": "#12", "backgroundColor": 7,
+                  "backgroundOpacity": -3, "lineSpacing": "mucho" }
+                """);
+            Check(store.Load() == classic with { FontSize = 40, BackgroundOpacity = 0 },
+                "valores inválidos y fuentes no instaladas vuelven al predeterminado; los números fuera de rango se acotan");
+            File.Delete(file);
+
+            // Voca Classic conserva la apariencia anterior.
+            window.Show();
+            window.Receive(video);
+            window.UpdateLayout();
+            var back = (LinearGradientBrush)window.Panel.Background;
+            Check(back.GradientStops[0].Color == Color.FromArgb(0xFB, 0x24, 0x22, 0x31) && back.GradientStops[1].Color == Color.FromArgb(0xF9, 0x16, 0x15, 0x1F) &&
+                Tint(window.Panel.BorderBrush) == Color.FromRgb(0x51, 0x4C, 0x63) && Tint(window.HeaderBacking.Background).A == 0 &&
+                Tint(window.Current.Foreground) == Color.FromRgb(0xFA, 0xF8, 0xFF) && Tint(window.NextLine.Foreground) == Color.FromRgb(0xBE, 0xB7, 0xCA) &&
+                Tint(((TextBlock)window.LaterLines.Children[0]).Foreground) == Color.FromRgb(0xBE, 0xB7, 0xCA) &&
+                window.Current.FontWeight == FontWeights.SemiBold && window.Current.FontFamily.Source == "Segoe UI" &&
+                window.Current.TextAlignment == TextAlignment.Left && window.LyricsPanel.Effect is null,
+                "Voca Classic conserva el degradado, los colores, la fuente y el grosor originales");
+            double classicSize = window.Current.FontSize, classicGap = window.Current.Margin.Bottom;
+            Check(Math.Abs(classicSize / window.NextLine.FontSize - 1) < 0.001 && classicSize is > 14 and <= 21 &&
+                Math.Abs(classicGap / classicSize - 7d / 21) < 0.001, "el rollo conserva sus medidas originales");
+
+            // El panel se abre desde el menú y no bloquea la ventana de letras.
+            var menu = window.MainMenu;
+            Click(menu.MenuButton);
+            Use(menu.RowButtons().Single(b => ((VocaMenuItem)b.DataContext).Title == "Apariencia"));
+            var panel = window.OwnedWindows.OfType<AppearanceWindow>().Single();
+            var model = (AppearanceViewModel)panel.DataContext;
+            panel.UpdateLayout();
+            Check(!menu.IsOpen && panel.IsVisible && model.Themes.Select(t => t.Name).SequenceEqual(
+                    new[] { "Voca Classic", "Midnight", "Lavender", "Ocean", "Karaoke", "Floating" }) &&
+                model.Themes.Single(t => t.IsSelected).Id == "classic" && model.ThemeStatus == "Voca Classic" && !model.IsCustom &&
+                panel.FontPicker.Items.Contains("Segoe UI") && (string)panel.FontPicker.SelectedItem == "Segoe UI" &&
+                panel.SizeSlider.Value == 21 && panel.OpacitySlider.Value == 98 && panel.OpacityLabel.Text == "98 %",
+                "Apariencia abre el panel con los seis temas y los valores vigentes");
+            Click(window.Later);
+            window.Receive(video with { PositionMs = 2600 });
+            Check(window.Current.Text == "Dos" && library.ReadDelay(video.Id!) == 1000, "con el panel abierto Voca sigue sincronizando y ajustando el desfase");
+
+            var expected = new (string Id, string Background, string Active, string Inactive)[]
+            {
+                ("midnight", "#101014", "#FFFFFF", "#8B8B98"), ("lavender", "#292039", "#D8B4FE", "#A396BC"),
+                ("ocean", "#10232E", "#7DD3FC", "#7198AB"), ("karaoke", "#111111", "#FDE047", "#BDBDBD")
+            };
+            foreach (var theme in expected)
+            {
+                Run(CardButton(panel, theme.Id));
+                Check(Hex(window.Panel.Background) == theme.Background && Hex(window.Current.Foreground) == theme.Active &&
+                    Hex(window.NextLine.Foreground) == theme.Inactive && Hex(((TextBlock)window.PastLines.Children[0]).Foreground) == theme.Inactive &&
+                    Tint(window.Panel.Background).A == 250 && model.Themes.Single(t => t.IsSelected).Id == theme.Id && !model.IsCustom &&
+                    window.Current.Text == "Dos", $"el tema {theme.Id} se aplica en vivo sin interrumpir la letra");
+            }
+            window.UpdateLayout();
+            Check(window.Current.TextAlignment == TextAlignment.Center && window.NextLine.TextAlignment == TextAlignment.Center &&
+                window.Current.FontWeight == FontWeights.Bold && Math.Abs(window.Current.FontSize / classicSize - 28d / 21) < 0.001 &&
+                panel.AlignmentPicker.SelectedValue is LyricAlignment.Center && panel.SizeSlider.Value == 28,
+                "Karaoke centra la letra y usa tipografía grande y en negrita");
+
+            Run(CardButton(panel, "floating"));
+            window.UpdateLayout();
+            Check(Tint(window.Panel.Background).A == 0 && Hex(window.Current.Foreground) == "#FFFFFF" && window.LyricsPanel.Effect is not null &&
+                Tint(window.HeaderBacking.Background).A > 200 && Tint(window.FooterBacking.Background).A > 200 && window.Opacity == 1 &&
+                window.Header.IsVisible && window.FindButton.IsVisible && window.DelayControls.IsVisible && panel.OpacityLabel.Text == "0 %",
+                "Floating deja el fondo transparente, sombrea los versos y mantiene visibles los controles");
+            Click(window.LyricsOnlyButton);
+            Check(!window.Header.IsVisible && !window.HeaderBacking.IsVisible && !window.FooterBacking.IsVisible &&
+                window.Current.IsVisible && window.Current.Text == "Dos" && window.LyricsPanel.Effect is not null,
+                "Floating en modo solo letra muestra los versos con sombra");
+            Hover(window, Mouse.MouseEnterEvent);
+            Check(window.Header.IsVisible && window.HeaderBacking.IsVisible, "en Floating el puntero recupera los controles");
+            Hover(window, Mouse.MouseLeaveEvent);
+            var escape = Press(window, Key.Escape);
+            Check(escape.Handled && window.Header.IsVisible && panel.IsVisible, "Esc sale del modo solo letra con el panel de apariencia abierto");
+
+            // Cada control modifica una propiedad y la configuración pasa a ser personalizada.
+            Run(CardButton(panel, "midnight"));
+            panel.OpacitySlider.Value = 40;
+            Check(Tint(window.Panel.Background).A == 102 && Hex(window.Panel.Background) == "#101014" && model.IsCustom &&
+                model.ThemeStatus == "Midnight · personalizado" && panel.ThemeStatus.Text == model.ThemeStatus &&
+                model.Themes.Single(t => t.IsSelected).Id == "midnight" && window.Opacity == 1 && Tint(window.Current.Foreground).A == 255 &&
+                window.LyricsPanel.Effect is not null && Tint(window.HeaderBacking.Background).A > 0,
+                "la opacidad afecta solo al fondo y marca la configuración como personalizada");
+            panel.SizeSlider.Value = 30;
+            panel.SpacingSlider.Value = 1.5;
+            panel.WeightPicker.SelectedValue = 300;
+            panel.AlignmentPicker.SelectedValue = LyricAlignment.Right;
+            string otherFont = panel.FontPicker.Items.Cast<string>().First(name => name != "Segoe UI");
+            panel.FontPicker.SelectedItem = otherFont;
+            model.ActiveColor.Hex = "#ff8800";
+            model.InactiveColor.Hex = "12345";
+            model.BackgroundColor.PickCommand.Execute(model.BackgroundColor.Palette[0]);
+            window.UpdateLayout();
+            Check(Math.Abs(window.Current.FontSize / classicSize - 30d / 21) < 0.001 &&
+                Math.Abs(window.Current.Margin.Bottom / classicGap - 30d / 21 * 1.5) < 0.001 &&
+                window.Current.FontWeight == FontWeights.Light && window.Current.TextAlignment == TextAlignment.Right &&
+                window.Current.FontFamily.Source == otherFont && window.NextLine.FontFamily.Source == otherFont &&
+                window.Track.FontFamily.Source == "Segoe UI" && Hex(window.Current.Foreground) == "#FF8800" &&
+                model.ActiveColor.Hex == "#ff8800" && Hex(window.NextLine.Foreground) == "#8B8B98" && Hex(window.Panel.Background) == "#FFFFFF",
+                "tamaño, espaciado, grosor, alineación, fuente y colores se reflejan de inmediato; un color incompleto no cambia nada");
+            window.Receive(video with { PositionMs = 3600 });
+            window.UpdateLayout();
+            Check(window.Current.Text.StartsWith("Un verso bastante") && window.Current.ActualHeight > window.Current.FontSize * 2 &&
+                window.Current.ActualWidth <= window.LyricsArea.ActualWidth, "un verso extenso se reparte en renglones dentro del ancho disponible");
+            window.Receive(video with { PositionMs = 2600 });
+
+            // Cancelar y cerrar sin aplicar restauran lo guardado; nada se escribe.
+            Run(panel.CancelButton);
+            window.UpdateLayout();
+            Check(window.OwnedWindows.Count == 0 && window.Panel.Background is LinearGradientBrush && window.Current.FontSize == classicSize &&
+                Hex(window.Current.Foreground) == "#FAF8FF" && window.LyricsPanel.Effect is null && window.Current.Text == "Dos",
+                "Cancelar cierra el panel y restaura la apariencia guardada");
+            window.Close();
+
+            // Con archivo de preferencias: aplicar persiste y restablecer se puede cancelar.
+            var service = new AppearanceService(store, installed);
+            window = new LyricsWindow(library, new LrclibClient(http), null, null, service);
+            window.Show();
+            window.Receive(video);
+            panel = Open(window);
+            model = (AppearanceViewModel)panel.DataContext;
+            Run(CardButton(panel, "lavender"));
+            panel.Close();
+            Check(service.Current == classic && !File.Exists(file) && window.Panel.Background is LinearGradientBrush,
+                "cerrar el panel sin aplicar restaura la apariencia y no escribe el archivo");
+            panel = Open(window);
+            Run(CardButton(panel, "ocean"));
+            panel.SizeSlider.Value = 26;
+            Run(panel.ApplyButton);
+            var saved = AppearanceThemes.Find("ocean")!.Settings with { FontSize = 26 };
+            Check(window.OwnedWindows.Count == 0 && File.Exists(file) && store.Load() == saved && service.Saved == saved &&
+                Hex(window.Panel.Background) == "#10232E", "Aplicar guarda las preferencias y conserva la apariencia");
+            panel = Open(window);
+            model = (AppearanceViewModel)panel.DataContext;
+            Check(model.ThemeStatus == "Ocean · personalizado" && panel.SizeSlider.Value == 26, "el panel reabre con la configuración guardada");
+            Run(panel.ResetButton);
+            Check(service.Current == classic && window.Panel.Background is LinearGradientBrush && model.ThemeStatus == "Voca Classic" &&
+                panel.IsVisible && store.Load() == saved, "Restablecer muestra Voca Classic sin guardarlo todavía");
+            Run(panel.CancelButton);
+            Check(service.Current == saved && Hex(window.Panel.Background) == "#10232E", "Cancelar después de Restablecer vuelve a lo guardado");
+            panel = Open(window);
+            Run(panel.ResetButton);
+            Run(panel.ApplyButton);
+            Check(store.Load() == classic && service.Saved == classic, "Restablecer y Aplicar guarda Voca Classic");
+            panel = Open(window);
+            Run(CardButton(panel, "floating"));
+            Run(panel.ApplyButton);
+            window.Close();
+
+            // Reinicio: las preferencias son globales y no tocan la letra ni el desfase de la canción.
+            window = new LyricsWindow(new LocalLyrics(dir.FullName), new LrclibClient(http), null, null, new AppearanceService(store, installed));
+            window.Show();
+            window.Receive(video with { PositionMs = 2600 });
+            Check(Tint(window.Panel.Background).A == 0 && window.LyricsPanel.Effect is not null && Hex(window.Current.Foreground) == "#FFFFFF" &&
+                window.Current.Text == "Dos" && window.DelayLabel.Text == "+1,0 s" && library.ReadDelay(video.Id!) == 1000 &&
+                dir.GetFiles("*.offset").Length == 1, "al reiniciar se restauran las preferencias; la letra y el desfase por canción siguen intactos");
+        }
+        finally
+        {
+            window.Close();
+            dir.Delete(true);
+        }
+    }
+
+    private static AppearanceWindow Open(LyricsWindow window)
+    {
+        window.MainMenu.Items.Single(item => item.Title == "Apariencia").Command.Execute(null);
+        var panel = window.OwnedWindows.OfType<AppearanceWindow>().Single();
+        panel.UpdateLayout();
+        return panel;
+    }
+
+    private static Button CardButton(AppearanceWindow panel, string id)
+    {
+        var card = ((AppearanceViewModel)panel.DataContext).Themes.Single(theme => theme.Id == id);
+        var row = (ContentPresenter)panel.ThemeCards.ItemContainerGenerator.ContainerFromItem(card);
+        return (Button)VisualTreeHelper.GetChild(row, 0);
+    }
+
+    // Como un clic real en un botón con comando: el evento Click y después el comando con su parámetro.
+    private static void Run(Button button)
+    {
+        Click(button);
+        button.Command.Execute(button.CommandParameter);
+    }
+
+    private static Color Tint(Brush brush) => ((SolidColorBrush)brush).Color;
+    private static string Hex(Brush brush) => $"#{Tint(brush).R:X2}{Tint(brush).G:X2}{Tint(brush).B:X2}";
 
     // Igual que un clic real: primero el evento Click (cierra el menú) y después el comando.
     private static void Use(Button row)

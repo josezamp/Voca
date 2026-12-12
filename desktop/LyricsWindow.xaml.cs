@@ -33,19 +33,23 @@ internal partial class LyricsWindow : Window
     // Teleprompter: todas las líneas comparten tamaño para que el rollo no salte al cambiar de verso.
     private const double RollSize = 21, RollLineHeight = 27, RollGap = 7, GlideMs = 650;
     private const int PastCount = 2, LaterCount = 5;
-    private static readonly Brush DimText = Frozen(new SolidColorBrush(Color.FromRgb(0xBE, 0xB7, 0xCA)));
-    private static readonly Brush BrightText = Frozen(new SolidColorBrush(Color.FromRgb(0xFA, 0xF8, 0xFF)));
     private Lyrics? rolled;
     private int rolledIndex;
     private readonly VocaMenuItem lyricsOnlyItem;
+    private readonly AppearanceService appearance;
+    private AppearanceWindow? appearancePanel;
 
     internal static string AppVersion { get; } =
         (typeof(LyricsWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
             ?? typeof(LyricsWindow).Assembly.GetName().Version?.ToString(3) ?? "").Split('+')[0];
 
-    public LyricsWindow(LocalLyrics library, LrclibClient client, string? boundsFile = null, VocaCloudClient? cloud = null)
+    public LyricsWindow(LocalLyrics library, LrclibClient client, string? boundsFile = null, VocaCloudClient? cloud = null,
+        AppearanceService? appearance = null)
     {
         InitializeComponent();
+        this.appearance = appearance ?? new AppearanceService();
+        AppearanceResources.Apply(Resources, this.appearance.Current);
+        this.appearance.Changed += ApplyAppearance;
         this.library = library;
         this.client = client;
         this.cloud = cloud;
@@ -60,6 +64,8 @@ internal partial class LyricsWindow : Window
         bool hasTrack() => clock.Frame.Id is not null;
         MainMenu.Items =
         [
+            new(VocaMenuGroup.Apariencia, "Apariencia",
+                "M8,1.5 C8,1.5 3,7 3,10.2 A5,5 0 0 0 13,10.2 C13,7 8,1.5 8,1.5 Z", new RelayCommand(ShowAppearance)),
             lyricsOnlyItem,
             new(VocaMenuGroup.Letras, "Buscar letra", "M10,5.5 A4.5,4.5 0 1 1 1,5.5 A4.5,4.5 0 1 1 10,5.5 M9,9 L13,13",
                 new RelayCommand(FindLyrics, hasTrack)),
@@ -77,7 +83,7 @@ internal partial class LyricsWindow : Window
         SizeChanged += (_, _) => QueueSaveBounds();
         LocationChanged += (_, _) => QueueSaveBounds();
         Closing += (_, _) => { boundsSaver.Stop(); SaveBounds(); };
-        Closed += (_, _) => { Follow(false); ReleaseSearch(); };
+        Closed += (_, _) => { Follow(false); ReleaseSearch(); this.appearance.Changed -= ApplyAppearance; };
         Receive(PlaybackFrame.Idle);
     }
 
@@ -244,15 +250,31 @@ internal partial class LyricsWindow : Window
         NextLine.Opacity = 1;
     }
 
-    private TextBlock RollLine() => new()
+    private TextBlock RollLine()
     {
-        TextWrapping = TextWrapping.Wrap, Foreground = DimText, Margin = new Thickness(0, 0, 0, RollGap)
-    };
+        var line = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, RollGap) };
+        line.SetResourceReference(TextBlock.ForegroundProperty, AppearanceResources.Inactive);
+        return line;
+    }
 
-    private static T Frozen<T>(T brush) where T : Freezable
+    // Los recursos cambian colores, fuente, grosor y alineación. El tamaño y el espaciado se recalculan acá,
+    // sin tocar el reloj ni la letra: el rollo sigue desde la misma posición.
+    private void ApplyAppearance()
     {
-        brush.Freeze();
-        return brush;
+        AppearanceResources.Apply(Resources, appearance.Current);
+        UpdateLyricsShadow();
+        FitLyrics();
+        if (rolled is null) return;
+        LyricsArea.UpdateLayout();
+        RenderLyrics();
+    }
+
+    private void ShowAppearance()
+    {
+        if (appearancePanel is not null) { appearancePanel.Activate(); return; }
+        appearancePanel = new AppearanceWindow(new AppearanceViewModel(appearance, AppearanceFonts.Names)) { Owner = this };
+        appearancePanel.Closed += (_, _) => appearancePanel = null;
+        appearancePanel.Show();
     }
 
     private void LyricsAreaSizeChanged(object sender, SizeChangedEventArgs e)
@@ -269,24 +291,26 @@ internal partial class LyricsWindow : Window
     {
         double width = LyricsArea.ActualWidth, height = LyricsArea.ActualHeight;
         if (width <= 0 || height <= 0) return;
+        // Las medidas originales corresponden a Voca Classic: el tamaño elegido las escala todas por igual.
+        double size = appearance.Current.FontSize / RollSize, spacing = size * appearance.Current.LineSpacing;
         if (rolled is not null)
         {
             double scale = Math.Clamp(height / 100, 0.7, 1);
             foreach (var line in PastLines.Children.Cast<TextBlock>().Concat(new[] { Current, NextLine })
                          .Concat(LaterLines.Children.Cast<TextBlock>()))
             {
-                line.FontSize = RollSize * scale;
-                line.LineHeight = RollLineHeight * scale;
-                line.Margin = new Thickness(0, 0, 0, RollGap * scale);
+                line.FontSize = RollSize * size * scale;
+                line.LineHeight = RollLineHeight * spacing * scale;
+                line.Margin = new Thickness(0, 0, 0, RollGap * spacing * scale);
             }
             return;
         }
         for (var scale = 1.0; ; scale -= 0.05)
         {
             scale = Math.Max(scale, MinScale);
-            Current.FontSize = CurrentSize * scale;
-            Current.LineHeight = CurrentLineHeight * scale;
-            NextLine.FontSize = NextSize * scale;
+            Current.FontSize = CurrentSize * size * scale;
+            Current.LineHeight = CurrentLineHeight * spacing * scale;
+            NextLine.FontSize = NextSize * size * scale;
             NextLine.LineHeight = double.NaN;
             LyricsPanel.Measure(new Size(width, double.PositiveInfinity));
             if (LyricsPanel.DesiredSize.Height <= height || scale <= MinScale) break;
@@ -505,11 +529,17 @@ internal partial class LyricsWindow : Window
     private void SetChromeVisible(bool visible)
     {
         // Hidden conserva el lugar de los versos y saca los controles del recorrido de teclado y mouse.
-        Panel.Visibility = Header.Visibility = Track.Visibility = Footer.Visibility = Grip.Visibility =
+        Panel.Visibility = HeaderBacking.Visibility = FooterBacking.Visibility =
+            Header.Visibility = Track.Visibility = Footer.Visibility = Grip.Visibility =
             visible ? Visibility.Visible : Visibility.Hidden;
-        LyricsPanel.Effect = visible ? null : LyricsShadow;
+        UpdateLyricsShadow();
         RenderLyrics();
     }
+
+    // Sin panel detrás (solo letra o un fondo muy transparente) la sombra separa los versos del escritorio.
+    private void UpdateLyricsShadow() =>
+        LyricsPanel.Effect = Panel.Visibility != Visibility.Visible || AppearanceResources.NeedsShadow(appearance.Current)
+            ? LyricsShadow : null;
 
     private static DropShadowEffect CreateShadow()
     {

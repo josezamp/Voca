@@ -42,14 +42,14 @@
     </Window.Resources>
     <!-- La superficie transparente permite recuperar el panel y redimensionar desde los bordes. -->
     <Grid Background="#01000000">
-        <Border x:Name="Panel" CornerRadius="16" BorderBrush="#514C63" BorderThickness="1">
-            <Border.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="#FB242231" Offset="0"/>
-                    <GradientStop Color="#F916151F" Offset="1"/>
-                </LinearGradientBrush>
-            </Border.Background>
-        </Border>
+        <!-- Fondo, colores y tipografía de las letras salen de AppearanceResources. -->
+        <Border x:Name="Panel" CornerRadius="16" BorderThickness="1"
+                Background="{DynamicResource LyricsBackground}" BorderBrush="{DynamicResource LyricsBorder}"/>
+        <!-- Con un fondo muy transparente, estas franjas sostienen la lectura del encabezado y del pie. -->
+        <Border x:Name="HeaderBacking" Height="74" VerticalAlignment="Top" CornerRadius="16,16,0,0"
+                Background="{DynamicResource ChromeBacking}"/>
+        <Border x:Name="FooterBacking" Height="47" VerticalAlignment="Bottom" CornerRadius="0,0,16,16"
+                Background="{DynamicResource ChromeBacking}"/>
         <Grid Margin="17,12">
             <Grid.RowDefinitions>
                 <RowDefinition Height="32"/>
@@ -89,15 +89,16 @@
             </Grid>
             <TextBlock x:Name="Track" AutomationProperties.AutomationId="Track" Grid.Row="1" VerticalAlignment="Bottom"
                        FontSize="12" Foreground="#C4B8D7" TextTrimming="CharacterEllipsis"/>
-            <Grid x:Name="LyricsArea" Grid.Row="2" ClipToBounds="True" SizeChanged="LyricsAreaSizeChanged">
+            <Grid x:Name="LyricsArea" Grid.Row="2" ClipToBounds="True" SizeChanged="LyricsAreaSizeChanged"
+                  TextElement.FontFamily="{DynamicResource LyricsFont}">
                 <!-- Modo teleprompter: versos anteriores, el actual, el siguiente y los que vienen, en un rollo que sube. -->
-                <StackPanel x:Name="LyricsPanel" VerticalAlignment="Center">
+                <StackPanel x:Name="LyricsPanel" VerticalAlignment="Center" TextBlock.TextAlignment="{DynamicResource LyricsAlignment}">
                     <StackPanel.RenderTransform><TranslateTransform x:Name="LyricsShift"/></StackPanel.RenderTransform>
                     <StackPanel x:Name="PastLines"/>
-                    <TextBlock x:Name="Current" AutomationProperties.AutomationId="Current" FontWeight="SemiBold"
-                               FontSize="24" LineHeight="28" TextWrapping="Wrap" Foreground="#FAF8FF"/>
+                    <TextBlock x:Name="Current" AutomationProperties.AutomationId="Current" FontWeight="{DynamicResource LyricActiveWeight}"
+                               FontSize="24" LineHeight="28" TextWrapping="Wrap" Foreground="{DynamicResource LyricActive}"/>
                     <TextBlock x:Name="NextLine" AutomationProperties.AutomationId="NextLine" Margin="0,3,0,0"
-                               FontSize="15" TextWrapping="Wrap" Foreground="#BEB7CA"/>
+                               FontSize="15" TextWrapping="Wrap" Foreground="{DynamicResource LyricInactive}"/>
                     <StackPanel x:Name="LaterLines"/>
                 </StackPanel>
             </Grid>

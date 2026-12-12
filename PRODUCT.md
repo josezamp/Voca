@@ -30,6 +30,7 @@ Verificado en el código y en las pruebas automáticas (`tests/`):
 | Ajuste de ±0,5 s por video, persistente | `desktop/Lyrics.cs` (`AdjustDelay`) |
 | Letra elegida y desfase guardados por video | `%LOCALAPPDATA%\Voca\Lyrics\youtube-music` |
 | Modo solo letra e interfaz minimalista | `desktop/LyricsWindow.xaml` |
+| Temas y personalización visual de las letras, persistentes | `desktop/Appearance.cs`, `desktop/AppearanceWindow.xaml`, [docs/appearance.md](docs/appearance.md) |
 | Consulta opcional a Voca Cloud con respaldo directo en LRCLIB | `desktop/VocaCloud.cs`, `server/` |
 
 ## Componentes
