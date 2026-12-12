@@ -21,7 +21,7 @@ YouTube Music ──► extensión (browser/) ──Native Messaging──► Vo
 1. Llega una pista nueva. `LyricsWindow.Receive` lee la letra y el desfase locales.
 2. Si hay letra local, se muestra de inmediato y no se consulta nada.
 3. Si no hay, se crea una sesión de búsqueda para ese video (`LyricsSearch`). Espera 700 ms por si la canción cambia enseguida.
-4. Con Voca Cloud activo, `VocaCloudClient` envía `provider`, `externalId`, `title`, `artist` y `durationMs` a `/api/v1/catalog/resolve`.
+4. Con Voca Cloud activo (`appsettings.json` junto a `Voca.exe`; las variables `VOCA_CLOUD_URL` y `VOCA_CLOUD` tienen prioridad), `VocaCloudClient` envía `provider`, `externalId`, `title`, `artist` y `durationMs` a `/api/v1/catalog/resolve`.
 5. Si responde con candidatas sincronizadas de LRCLIB, aparecen en **Buscar letra** con la marca «Voca Cloud». Al elegir una, el escritorio descarga el texto de `lrclib.net/api/get/{id}` y lo guarda en la PC como antes.
 6. Si Voca Cloud no responde, tarda más de 4 s, devuelve un error o no tiene candidatas, se busca directamente en LRCLIB como en la versión 0.2.
 7. Tras una falla o un 429, el cliente deja de consultar a Voca Cloud por 2 minutos (o lo que indique `Retry-After`).
@@ -106,7 +106,7 @@ El escritorio conserva su cliente de LRCLIB. No se comparte código con el servi
 
 | Situación | Resultado |
 | --- | --- |
-| Sin `VOCA_CLOUD_URL` o con `VOCA_CLOUD=off` | Igual que la versión 0.2. No hay tráfico hacia Voca Cloud. |
+| `"Enabled": false` en `appsettings.json`, `VOCA_CLOUD=off` o sin dirección válida | Igual que la versión 0.2. No hay tráfico hacia Voca Cloud. |
 | Voca Cloud caído, lento o con error | Búsqueda directa en LRCLIB. Pausa de 2 min antes de volver a intentarlo. |
 | Sin conexión a internet | Se muestran las letras ya vinculadas con su desfase. Las búsquedas informan el error como antes. |
 | LRCLIB caído para el servidor | El servidor responde `unavailable` y el escritorio busca directamente. |

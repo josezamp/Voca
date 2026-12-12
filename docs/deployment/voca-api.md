@@ -82,7 +82,7 @@ Para agregar una migración: `dotnet ef migrations add <Nombre> --project server
    - Con autenticación de Windows, la identidad del grupo de aplicaciones necesita un login en SQL Server: `CREATE LOGIN [IIS APPPOOL\Voca.Api] FROM WINDOWS`, y en la base `Voca` un usuario con `db_datareader` y `db_datawriter`.
 5. El límite de cuerpo de IIS se fija desde la app (`IISServerOptions`). Si hay un proxy o balanceador delante, configurá Forwarded Headers antes de confiar en la IP para el rate limiting.
 6. Verificá `https://<host>/health` y `https://<host>/openapi/v1.json`.
-7. Para que el escritorio la use, cada instalación define `VOCA_CLOUD_URL=https://<host>/`.
+7. El escritorio toma la dirección de `desktop\appsettings.json` (`VocaCloud:Url`), que se publica junto a `Voca.exe`. Si la API cambia de host, actualizá ese archivo antes de generar el paquete; una instalación puntual puede usar `VOCA_CLOUD_URL`.
 
 ## Verificación antes de publicar
 

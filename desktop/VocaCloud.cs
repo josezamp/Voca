@@ -6,21 +6,48 @@ using System.Text.Json;
 
 namespace Voca;
 
-// Configuración de Voca Cloud en un solo lugar. Sin VOCA_CLOUD_URL el servicio queda desactivado y Voca
-// funciona como antes; VOCA_CLOUD=off lo desactiva aunque haya una dirección configurada.
+// Configuración de Voca Cloud en un solo lugar. La dirección viene de appsettings.json, junto a Voca.exe:
+// { "VocaCloud": { "Enabled": true, "Url": "https://..." } }. Las variables de entorno tienen prioridad:
+// VOCA_CLOUD_URL reemplaza la dirección y VOCA_CLOUD=off lo desactiva. Sin dirección válida, Voca funciona sin él.
 internal sealed record CloudSettings(Uri? BaseAddress)
 {
     public bool Enabled => BaseAddress is not null;
 
-    public static CloudSettings FromEnvironment(Func<string, string?> read)
+    public static CloudSettings FromEnvironment(Func<string, string?> read) => Load(null, read);
+
+    public static CloudSettings Load(string? file, Func<string, string?> read)
     {
-        if (read("VOCA_CLOUD")?.Trim().ToLowerInvariant() is "0" or "off" or "false" or "no") return new((Uri?)null);
-        var value = read("VOCA_CLOUD_URL")?.Trim();
+        bool enabled = true;
+        string? value = null;
+        try
+        {
+            if (file is not null && File.Exists(file))
+            {
+                using var json = JsonDocument.Parse(File.ReadAllBytes(file),
+                    new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+                if (json.RootElement.ValueKind == JsonValueKind.Object &&
+                    json.RootElement.TryGetProperty("VocaCloud", out var cloud) && cloud.ValueKind == JsonValueKind.Object)
+                {
+                    if (cloud.TryGetProperty("Enabled", out var flag) && flag.ValueKind == JsonValueKind.False) enabled = false;
+                    if (cloud.TryGetProperty("Url", out var url) && url.ValueKind == JsonValueKind.String) value = url.GetString();
+                }
+            }
+        }
+        // Un archivo dañado no impide abrir Voca: se sigue sin Voca Cloud, salvo que el entorno lo configure.
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+        if (read("VOCA_CLOUD")?.Trim().ToLowerInvariant() is "0" or "off" or "false" or "no") enabled = false;
+        if (read("VOCA_CLOUD_URL") is { } custom && !string.IsNullOrWhiteSpace(custom)) value = custom;
+        return new(enabled ? Validate(value) : null);
+    }
+
+    private static Uri? Validate(string? value)
+    {
+        value = value?.Trim();
         if (string.IsNullOrEmpty(value) || !Uri.TryCreate(value.EndsWith('/') ? value : value + "/", UriKind.Absolute, out var uri))
-            return new((Uri?)null);
+            return null;
         // HTTPS obligatorio salvo para un servidor de desarrollo en el mismo equipo.
         bool allowed = uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback);
-        return new(allowed && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.UserInfo) ? uri : null);
+        return allowed && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.UserInfo) ? uri : null;
     }
 }
 

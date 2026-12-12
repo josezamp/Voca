@@ -9,7 +9,7 @@ Nada de esto se envía a Voca Cloud. Importar un `.lrc` solo lo copia a esa carp
 
 ## Lo que envía el escritorio
 
-Voca Cloud está desactivado salvo que se configure `VOCA_CLOUD_URL`. Activo, el escritorio envía una solicitud por canción, solo cuando no hay letra local:
+Voca Cloud viene activado con la dirección de `appsettings.json`, junto a `Voca.exe`. Se desactiva con `"Enabled": false` en ese archivo o con la variable `VOCA_CLOUD=off`. Activo, el escritorio envía una solicitud por canción, solo cuando no hay letra local:
 
 | Dato | Motivo |
 | --- | --- |

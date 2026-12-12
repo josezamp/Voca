@@ -153,7 +153,28 @@ internal class Program
             CloudSettings.FromEnvironment(k => k == "VOCA_CLOUD_URL" ? "http://localhost:5187" : null).Enabled &&
             !CloudSettings.FromEnvironment(k => k == "VOCA_CLOUD_URL" ? "http://cloud.voca.test" : null).Enabled &&
             !CloudSettings.FromEnvironment(k => k switch { "VOCA_CLOUD_URL" => "https://cloud.voca.test", "VOCA_CLOUD" => "off", _ => null }).Enabled,
-            "Voca Cloud desactivado por defecto, solo HTTPS remoto y con interruptor de apagado");
+            "sin dirección configurada Voca Cloud queda apagado; solo HTTPS remoto y con interruptor de apagado");
+
+        var settingsDir = Directory.CreateTempSubdirectory("VocaSettings-");
+        try
+        {
+            var file = Path.Combine(settingsDir.FullName, "appsettings.json");
+            Func<string, string?> none = _ => null;
+            File.WriteAllText(file, "{ \"VocaCloud\": { \"Enabled\": true, \"Url\": \"https://cloud.voca.test\" } }");
+            Check(CloudSettings.Load(file, none).BaseAddress?.ToString() == "https://cloud.voca.test/" &&
+                CloudSettings.Load(file, k => k == "VOCA_CLOUD_URL" ? "http://localhost:5187" : null).BaseAddress?.Port == 5187 &&
+                !CloudSettings.Load(file, k => k == "VOCA_CLOUD" ? "off" : null).Enabled,
+                "la dirección se lee de appsettings.json y las variables de entorno tienen prioridad");
+            File.WriteAllText(file, "{ \"VocaCloud\": { \"Enabled\": false, \"Url\": \"https://cloud.voca.test\" } }");
+            bool disabled = !CloudSettings.Load(file, none).Enabled;
+            File.WriteAllText(file, "{ \"VocaCloud\": { \"Url\": \"http://cloud.voca.test\" } }");
+            bool insecure = !CloudSettings.Load(file, none).Enabled;
+            File.WriteAllText(file, "{ dañado");
+            Check(disabled && insecure && !CloudSettings.Load(file, none).Enabled &&
+                !CloudSettings.Load(Path.Combine(settingsDir.FullName, "no-existe.json"), none).Enabled,
+                "Enabled=false, HTTP remoto, un archivo dañado o ausente dejan Voca Cloud apagado");
+        }
+        finally { settingsDir.Delete(true); }
 
         var dir = Directory.CreateTempSubdirectory("VocaCloud-");
         var fixture = new Catalog();
