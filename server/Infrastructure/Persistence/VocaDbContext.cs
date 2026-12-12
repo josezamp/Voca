@@ -7,6 +7,8 @@ namespace Voca.Api.Infrastructure.Persistence;
 
 public sealed class VocaDbContext(DbContextOptions<VocaDbContext> options) : DbContext(options)
 {
+    private const string ExactCollation = "Latin1_General_100_BIN2";
+
     public DbSet<Track> Tracks => Set<Track>();
     public DbSet<TrackSource> TrackSources => Set<TrackSource>();
     public DbSet<Lyrics> Lyrics => Set<Lyrics>();
@@ -74,6 +76,14 @@ public sealed class VocaDbContext(DbContextOptions<VocaDbContext> options) : DbC
             // SQL Server no admite dos rutas de borrado en cascada hacia la misma fila.
             link.HasOne(l => l.LyricsVersion).WithMany().HasForeignKey(l => l.LyricsVersionId).OnDelete(DeleteBehavior.NoAction);
         });
+
+        // Los identificadores externos distinguen mayúsculas (dos videos de YouTube pueden diferir solo en eso),
+        // pero la intercalación por defecto de SQL Server no: se compara byte a byte.
+        if (Database.IsSqlServer())
+        {
+            model.Entity<TrackSource>().Property(s => s.ExternalId).UseCollation(ExactCollation);
+            model.Entity<Lyrics>().Property(l => l.ExternalId).UseCollation(ExactCollation);
+        }
 
         // Las fechas se guardan y se leen siempre como UTC.
         var utc = new ValueConverter<DateTime, DateTime>(v => DateTime.SpecifyKind(v, DateTimeKind.Utc),

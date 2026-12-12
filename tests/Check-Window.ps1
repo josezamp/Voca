@@ -16,6 +16,8 @@ $info.UseShellExecute = $false
 $info.RedirectStandardInput = $true
 $info.CreateNoWindow = $true
 $info.EnvironmentVariables['VOCA_LYRICS_DIRECTORY'] = $fixture
+# La prueba usa temas inventados: no deben llegar al catálogo real de Voca Cloud.
+$info.EnvironmentVariables['VOCA_CLOUD'] = 'off'
 $process = $null
 
 function Send-Frame($state, $id, $position) {

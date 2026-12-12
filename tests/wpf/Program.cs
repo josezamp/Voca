@@ -18,7 +18,7 @@ internal class Program
         int exit = 1;
         app.Startup += async (_, _) =>
         {
-            try { await Verify(); await VerifyCloud(); VerifyMenu(); VerifyAppearance(); exit = 0; }
+            try { await Verify(); await VerifyAutoSelect(); await VerifyCloud(); VerifyMenu(); VerifyAppearance(); exit = 0; }
             catch (Exception ex) { Console.Error.WriteLine(ex); }
             finally { app.Shutdown(); }
         };
@@ -146,6 +146,69 @@ internal class Program
         }
     }
 
+    // Sin .lrc vinculado, la mejor coincidencia se muestra sola únicamente cuando es confiable.
+    private static async Task VerifyAutoSelect()
+    {
+        LrclibTrack[] found = [
+            new(1, "Tema & sol", "Banda", "En vivo", 301, false, null),
+            new(5, "Tema & Sol", "Banda", "Remaster", 186.5, false, null),
+            new(2, "Tema & sol", "Banda", "Estudio", 185, false, null),
+            new(6, "Tema & sol", "Otra gente", "Versión", 184, false, null)
+        ];
+        Check(AutoMatch.Pick(found, "TEMA & SOL", "Banda", 184.2)?.Id == 2 &&
+            AutoMatch.Pick(found, "Téma, sol", "Banda, Invitada", 186.4)?.Id == 5,
+            "elige la candidata con el mismo título, artista compatible y la duración más cercana");
+        Check(AutoMatch.Pick(found, "Tema & sol", "Banda", 190) is null &&
+            AutoMatch.Pick(found, "Tema & sol (En vivo)", "Banda", 185) is null &&
+            AutoMatch.Pick(found, "Tema & sol", "Bandada", 185) is null &&
+            AutoMatch.Pick(found, "Tema & sol", "", 185) is null && AutoMatch.Pick(found, "Tema & sol", "Banda", null) is null,
+            "no elige con más de 2 s de diferencia, otro título, otro artista o datos faltantes");
+
+        var dir = Directory.CreateTempSubdirectory("VocaAuto-");
+        var fixture = new Catalog();
+        using var http = new HttpClient(fixture) { BaseAddress = new Uri("https://lrclib.test/api/") };
+        var library = new LocalLyrics(dir.FullName);
+        var window = new LyricsWindow(library, new LrclibClient(http));
+        try
+        {
+            window.Show();
+            var exact = new PlaybackFrame("paused", "autodirect1", "TEMA & SOL", "Banda", 1500, 1, 186.2);
+            window.Receive(exact);
+            await Until(() => window.Current.Text == "Dos");
+            Check(library.Load(exact.Id!).LrclibId == 2 && fixture.Requests.Count == 1 && window.OwnedWindows.Count == 0 &&
+                window.DelayControls.IsVisible, "una coincidencia confiable se guarda y se muestra sin abrir el selector");
+
+            var loose = exact with { Id = "autoloose01", Title = "Tema & sol", DurationSeconds = 190 };
+            window.Receive(loose);
+            await Until(() => window.NextLine.Text.Contains("versiones sincronizadas"));
+            await Task.Delay(100);
+            Check(window.Current.Text.StartsWith("Elegí una versión") && library.Load(loose.Id!).Count == 0,
+                "con 5 s de diferencia las candidatas esperan en Buscar letra");
+
+            // La duración llega después que los resultados: se decide con el cuadro que la trae.
+            var late = exact with { Id = "autolate001", DurationSeconds = null };
+            window.Receive(late);
+            await Until(() => window.NextLine.Text.Contains("versiones sincronizadas"));
+            Check(library.Load(late.Id!).Count == 0, "sin duración todavía no se elige");
+            window.Receive(late with { DurationSeconds = 185 });
+            Check(window.Current.Text == "Dos" && library.Load(late.Id!).LrclibId == 2, "al conocerse la duración se elige la coincidencia");
+
+            var manual = exact with { Id = "automanual1" };
+            window.Receive(manual);
+            Click(window.FindButton);
+            var picker = window.OwnedWindows.OfType<SearchWindow>().Single();
+            await Until(() => picker.Versions.Items.Count == 2);
+            await Task.Delay(100);
+            Check(library.Load(manual.Id!).Count == 0 && window.OwnedWindows.Count == 1,
+                "con Buscar letra abierto decide la persona");
+        }
+        finally
+        {
+            window.Close();
+            dir.Delete(true);
+        }
+    }
+
     // Voca Cloud: catálogo primero, LRCLIB como respaldo, sin enviar datos locales y sin respuestas tardías.
     private static async Task VerifyCloud()
     {
@@ -185,7 +248,8 @@ internal class Program
         var client = new LrclibClient(http);
         var library = new LocalLyrics(dir.FullName);
         var cloudClient = new VocaCloudClient(cloudHttp);
-        var video = new PlaybackFrame("paused", "cloudvideo1", "Tema & sol", "Banda", 1500, 1, 185);
+        // 240 s queda lejos de los 185 s de la candidata: no hay elección automática y se prueba el selector.
+        var video = new PlaybackFrame("paused", "cloudvideo1", "Tema & sol", "Banda", 1500, 1, 240);
         var window = new LyricsWindow(library, client, null, cloudClient);
         try
         {
@@ -196,7 +260,7 @@ internal class Program
             Check(cloud.Bodies.Count == 1 && fixture.Requests.Count == 0, "una consulta a Voca Cloud por canción y ninguna búsqueda directa");
             var sent = JsonNode.Parse(cloud.Bodies[0])!.AsObject();
             Check(sent["provider"]!.GetValue<string>() == "youtube" && sent["externalId"]!.GetValue<string>() == "cloudvideo1" &&
-                sent["durationMs"]!.GetValue<long>() == 185_000 &&
+                sent["durationMs"]!.GetValue<long>() == 240_000 &&
                 sent.Select(p => p.Key).Order().SequenceEqual(new[] { "artist", "durationMs", "externalId", "provider", "title" }),
                 "solo se envían el video, el título, el artista y la duración");
             Click(window.FindButton);
@@ -231,6 +295,14 @@ internal class Program
                 cloud.Bodies.All(b => !b.Contains("privada") && !b.Contains("offset") && !b.Contains("delay")) &&
                 !cloud.Bodies.Any(b => b.Contains("importado1x")), "los archivos locales y los desfases no se envían");
 
+            var exact = video with { Id = "exactcloud1", DurationSeconds = 186.2 };
+            int gets = fixture.Requests.Count;
+            window.Receive(exact);
+            await Until(() => window.Current.Text == "Dos");
+            Check(library.Load(exact.Id!).LrclibId == 2 && fixture.Requests.Count == gets + 1 &&
+                fixture.Requests.Last().AbsolutePath.EndsWith("/get/2") && window.OwnedWindows.Count == 0,
+                "una candidata confiable de Voca Cloud se descarga de LRCLIB y se muestra sola");
+
             cloud.Hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
             var slow = video with { Id = "lentocloud1", Title = "Lento" };
             var next = video with { Id = "siguiente01", Title = "Siguiente" };
@@ -244,8 +316,18 @@ internal class Program
                 "cambiar de canción durante la consulta descarta la respuesta tardía");
 
             cloud.Hold = null;
+            // Otro cliente registró ese video con un título distinto: sus candidatas no se usan.
+            cloud.StoredTitle = "Canción de otra persona";
+            int before = fixture.Requests.Count, sentBefore = cloud.Bodies.Count;
+            window.Receive(video with { Id = "ajenovideo1", Title = "Tema & sol" });
+            await Until(() => fixture.Requests.Count > before && window.NextLine.Text.Contains("versiones sincronizadas"));
+            Check(cloud.Bodies.Count == sentBefore + 1 && !window.NextLine.Text.Contains("Voca Cloud") &&
+                fixture.Requests.Last().Query.Contains("track_name"),
+                "si el catálogo registró ese video con otro título, se ignora y se busca en LRCLIB");
+            cloud.StoredTitle = null;
+
             cloud.Fail = true;
-            int before = fixture.Requests.Count;
+            before = fixture.Requests.Count;
             var offline = video with { Id = "sinservidor", Title = "Tema & sol" };
             window.Receive(offline);
             await Until(() => fixture.Requests.Count > before && window.NextLine.Text.Contains("versiones sincronizadas"));
@@ -579,6 +661,7 @@ internal class Program
         public List<string> Bodies { get; } = [];
         public TaskCompletionSource? Hold { get; set; }
         public bool Fail { get; set; }
+        public string? StoredTitle { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
@@ -586,8 +669,12 @@ internal class Program
             Bodies.Add(body);
             if (Fail) throw new HttpRequestException("Servidor apagado");
             if (body.Contains("lentocloud1") && Hold is { } hold) await hold.Task.WaitAsync(token);
-            var json = """
-                {"track":{"id":"0193a6c4-0000-7000-8000-000000000001"},"lyricsLookup":"cached","candidates":[
+            var sent = JsonNode.Parse(body)!;
+            // El catálogo responde con los metadatos que tiene registrados; normalmente, los mismos que se enviaron.
+            var known = new JsonObject { ["id"] = "0193a6c4-0000-7000-8000-000000000001",
+                ["title"] = StoredTitle ?? sent["title"]!.GetValue<string>().ToUpperInvariant(), ["artist"] = sent["artist"]?.GetValue<string>() };
+            var json = "{\"track\":" + known.ToJsonString() + """
+                ,"lyricsLookup":"cached","candidates":[
                  {"provider":"lrclib","externalId":"2","isSynchronized":true,"title":"Tema & sol","artist":"Banda","album":"Estudio","durationMs":185000},
                  {"provider":"lrclib","externalId":"3","isSynchronized":false,"title":"Tema & sol"},
                  {"provider":"otro","externalId":"9","isSynchronized":true}]}

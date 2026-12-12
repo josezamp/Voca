@@ -100,6 +100,7 @@ builder.Services.AddRequestTimeouts(o => o.DefaultPolicy = new RequestTimeoutPol
 if (limits.CorsOrigins.Length > 0)
     builder.Services.AddCors(o => o.AddPolicy(ApiSecurity.CorsPolicy, p => p.WithOrigins(limits.CorsOrigins)
         .WithMethods("GET", "POST").WithHeaders("Content-Type")));
+builder.Services.AddTrustedProxies(limits.TrustedProxies);
 builder.Services.AddHealthChecks().AddDbContextCheck<VocaDbContext>("database");
 builder.Services.AddOpenApi(o => o.AddDocumentTransformer((document, _, _) =>
 {
@@ -110,6 +111,8 @@ builder.Services.AddOpenApi(o => o.AddDocumentTransformer((document, _, _) =>
 
 var app = builder.Build();
 
+// Antes que todo lo demás: el rate limiting y la redirección a HTTPS dependen de la IP y el esquema reales.
+if (limits.TrustedProxies.Length > 0) app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 if (!app.Environment.IsDevelopment())

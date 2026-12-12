@@ -20,6 +20,9 @@ internal partial class LyricsWindow : Window
     private readonly VocaCloudClient? cloud;
     private LyricsSearch? search;
     private SearchWindow? picker;
+    // autoPick: la búsqueda automática de este tema todavía puede elegir sola. autoLoading: sesión cuya letra se está descargando.
+    private bool autoPick;
+    private LyricsSearch? autoLoading;
     private int delayMs;
     private bool following;
     private Lyrics lyrics = Lyrics.Empty;
@@ -110,7 +113,13 @@ internal partial class LyricsWindow : Window
         clock.Update(frame);
         if (frame.Id is not null && lyrics.Count == 0 && loadError is null &&
             search is null && frame.Title.Length > 0 && frame.Title != frame.Id)
-            _ = GetSearch().RunAsync(frame.Title, frame.Artist, frame.DurationSeconds, debounce: true, track: frame);
+        {
+            var session = GetSearch();
+            autoPick = true;
+            _ = session.RunAsync(frame.Title, frame.Artist, frame.DurationSeconds, debounce: true, track: frame);
+        }
+        // La duración puede llegar después que los resultados: se reintenta con cada cuadro hasta decidir.
+        AutoSelect();
         Track.Text = frame.Id is null ? "YouTube Music" : string.Join(" · ", new[] { frame.Title, frame.Artist }.Where(s => s.Length > 0));
         FindButton.IsEnabled = ImportButton.IsEnabled = frame.Id is not null;
         Footer.DataContext = frame;
@@ -155,7 +164,8 @@ internal partial class LyricsWindow : Window
         else if (clock.Frame.Id is null) current = "Reproducí un tema en YouTube Music";
         else
         {
-            current = loadError ?? (search?.Results.Length > 0 ? "Elegí una versión en Buscar letra" : "Buscá una letra o vinculá un .lrc");
+            current = loadError ?? (search is not null && ReferenceEquals(autoLoading, search) ? "Cargando la letra…" :
+                search?.Results.Length > 0 ? "Elegí una versión en Buscar letra" : "Buscá una letra o vinculá un .lrc");
             next = search?.Message ?? "";
         }
         if (rolled is null && Current.Text == current && NextLine.Text == next) return;
@@ -376,16 +386,54 @@ internal partial class LyricsWindow : Window
         if (search is null)
         {
             search = new LyricsSearch(client, cloud);
-            search.Changed += RenderLyrics;
+            search.Changed += SearchChanged;
         }
         return search;
+    }
+
+    private void SearchChanged()
+    {
+        AutoSelect();
+        RenderLyrics();
+    }
+
+    // Tras la búsqueda automática, una coincidencia confiable (AutoMatch) se guarda y se muestra sin pasar por
+    // Buscar letra. Se intenta una sola vez por tema; si no hay certeza o la descarga falla, quedan las candidatas.
+    private async void AutoSelect()
+    {
+        var track = clock.Frame;
+        if (!autoPick || search is not { Results.Length: > 0 } session || track.Id is null || track.DurationSeconds is null) return;
+        autoPick = false;
+        if (AutoMatch.Pick(session.Results, track.Title, track.Artist, track.DurationSeconds) is not { } best) return;
+        autoLoading = session;
+        try
+        {
+            RenderLyrics();
+            // Las candidatas de Voca Cloud son referencias: el texto se descarga de LRCLIB.
+            var synced = best.SyncedLyrics ?? (await client.GetAsync(best.Id, CancellationToken.None))?.SyncedLyrics;
+            // Si cambió el tema o la persona abrió Buscar letra mientras tanto, decide ella.
+            if (clock.Frame.Id != track.Id || !ReferenceEquals(search, session) || picker is not null ||
+                string.IsNullOrWhiteSpace(synced)) return;
+            lyrics = library.SelectResult(track.Id, best.Id, synced);
+            loadError = null;
+            ReleaseSearch();
+            Refresh();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException
+            or IOException or UnauthorizedAccessException or InvalidDataException) { }
+        finally
+        {
+            if (ReferenceEquals(autoLoading, session)) autoLoading = null;
+            RenderLyrics();
+        }
     }
 
     private void ReleaseSearch()
     {
         picker?.Close();
+        autoPick = false;
         if (search is null) return;
-        search.Changed -= RenderLyrics;
+        search.Changed -= SearchChanged;
         search.Dispose();
         search = null;
     }
@@ -397,6 +445,8 @@ internal partial class LyricsWindow : Window
         var track = clock.Frame;
         if (track.Id is null) return;
         if (picker is not null) { picker.Activate(); return; }
+        // Al abrir el selector la persona toma la decisión: ya no se elige sola.
+        autoPick = false;
         var session = GetSearch();
         picker = new SearchWindow(track, session, lyrics.LrclibId) { Owner = this };
         picker.Closed += (_, _) => picker = null;

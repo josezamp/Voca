@@ -63,6 +63,44 @@ internal sealed class LrclibClient(HttpClient http)
         null, HttpStatusCode.TooManyRequests);
 }
 
+// Decide si una candidata es lo bastante segura para mostrarla sin preguntar: mismo título, artista compatible
+// y duración casi idéntica. Ante la duda no elige nada y la persona decide en Buscar letra.
+internal static class AutoMatch
+{
+    public const double ToleranceSeconds = 2;
+
+    public static LrclibTrack? Pick(IEnumerable<LrclibTrack> candidates, string title, string artist, double? duration)
+    {
+        string wantedTitle = Normalize(title), wantedArtist = Normalize(artist);
+        if (duration is not > 0 || wantedTitle.Length == 0 || wantedArtist.Length == 0) return null;
+        // MinBy conserva el orden de la búsqueda cuando dos candidatas quedan a la misma distancia.
+        return candidates
+            .Where(c => c.Duration is > 0 && Math.Abs(c.Duration.Value - duration.Value) <= ToleranceSeconds &&
+                Normalize(c.TrackName) == wantedTitle && SameArtist(Normalize(c.ArtistName), wantedArtist))
+            .MinBy(c => Math.Abs(c.Duration!.Value - duration.Value));
+    }
+
+    // «Banda» coincide con «Banda, Invitada»: alcanza con que un nombre contenga al otro en palabras completas.
+    private static bool SameArtist(string a, string b) =>
+        a.Length > 0 && ($" {a} ".Contains($" {b} ", StringComparison.Ordinal) || $" {b} ".Contains($" {a} ", StringComparison.Ordinal));
+
+    // Minúsculas, sin diacríticos y con los signos convertidos en espacios simples.
+    private static string Normalize(string? value)
+    {
+        var builder = new System.Text.StringBuilder();
+        bool space = false;
+        foreach (var c in (value ?? "").Normalize(System.Text.NormalizationForm.FormD))
+        {
+            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.NonSpacingMark) continue;
+            if (!char.IsLetterOrDigit(c)) { space = true; continue; }
+            if (space && builder.Length > 0) builder.Append(' ');
+            builder.Append(char.ToLowerInvariant(c));
+            space = false;
+        }
+        return builder.ToString();
+    }
+}
+
 // One session per video. A new query supersedes the preceding request even if the transport finishes late.
 // Con Voca Cloud activo, la búsqueda automática consulta primero el catálogo y recurre a LRCLIB si no hay respuesta útil.
 internal sealed class LyricsSearch(LrclibClient client, VocaCloudClient? cloud = null) : IDisposable

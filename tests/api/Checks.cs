@@ -3,7 +3,9 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +22,8 @@ using Voca.Api.Infrastructure.Persistence;
 namespace Voca.Api.Tests;
 
 // Pruebas de Voca Cloud con SQLite temporal y un LRCLIB simulado: no dependen de la red ni de SQL Server.
+// Con VOCA_TEST_SQLSERVER (una cadena de conexión sin base, por ejemplo a LocalDB) las mismas pruebas corren
+// sobre SQL Server: cada caso crea una base temporal, le aplica las migraciones reales y la borra al terminar.
 internal static class Checks
 {
     private const string Uno = "[00:00.00]Uno\n[00:01.00]Dos";
@@ -28,7 +32,10 @@ internal static class Checks
     {
         try
         {
+            Console.WriteLine(Api.SqlServer is null ? "Base de datos: SQLite temporal" : "Base de datos: SQL Server con migraciones");
             await Registration();
+            await MetadataConflicts();
+            await TrustedProxies();
             await Concurrency();
             await VersionChanges();
             await UnverifiableVersions();
@@ -65,9 +72,10 @@ internal static class Checks
         Check(api.Lrclib.Requests.Single().Query.Contains("track_name=Tema&artist_name=Banda"), "consulta única a LRCLIB por título y artista");
         var trackId = first["track"]!["id"]!.GetValue<string>();
 
-        var again = await Resolve(http, "abcdefghijk", "Otro título que no debe pisar", "Otra banda", 1);
+        var again = await Resolve(http, "abcdefghijk", "  TEMA ", "Bánda", 1);
         Check(again["track"]!["id"]!.GetValue<string>() == trackId && again["lyricsLookup"]!.GetValue<string>() == "cached" &&
-            again["track"]!["title"]!.GetValue<string>() == "Tema" && api.Lrclib.Requests.Count == 1 &&
+            again["track"]!["title"]!.GetValue<string>() == "Tema" && again["track"]!["durationMs"]!.GetValue<int>() == 185_000 &&
+            again["candidates"]!.AsArray().Count == 3 && api.Lrclib.Requests.Count == 1 &&
             await api.Count<Track>() == 1 && await api.Count<TrackSource>() == 1 && await api.Count<TrackLyrics>() == 3,
             "resolver el mismo video no duplica ni modifica datos ni consulta otra vez");
 
@@ -106,6 +114,52 @@ internal static class Checks
         var openApi = await http.GetStringAsync("/openapi/v1.json");
         Check(openApi.Contains("/api/v1/catalog/resolve") && openApi.Contains("/api/v1/tracks/{trackId}/lyrics") &&
             openApi.Contains("/api/v1/lyrics/{lyricsId}"), "documento OpenAPI con los endpoints v1");
+    }
+
+    // El primer cliente fija el título y el artista de un video. Quien llega con otros no recibe sus candidatas.
+    private static async Task MetadataConflicts()
+    {
+        await using var api = new Api();
+        api.Lrclib.Respond = _ => Ok(Rows(Row(2, "Otra cosa", "Impostor", "Estudio", 185, synced: Uno)));
+        var http = api.CreateClient();
+        var planted = await Resolve(http, "poisoned001", "Otra cosa", "Impostor", 185_000);
+        var real = await Resolve(http, "poisoned001", "Tema real", "Banda", 185_000);
+        Check(planted["candidates"]!.AsArray().Count == 1 && real["lyricsLookup"]!.GetValue<string>() == "metadataMismatch" &&
+            real["candidates"]!.AsArray().Count == 0 && real["track"]!["title"]!.GetValue<string>() == "Otra cosa" &&
+            api.Lrclib.Requests.Count == 1 && await api.Count<Track>() == 1 && await api.Count<TrackLyrics>() == 1,
+            "metadatos distintos a los registrados: sin candidatas, sin cambios y sin consultas externas");
+        await Resolve(http, "poisoned001", "Otra cosa", "Otro artista", null);
+        Check(await api.Any(db => db.Tracks.Single().MetadataConflictCount == 2), "cada conflicto queda contado en la pista");
+        var same = await Resolve(http, "poisoned001", "otra  COSA!", "", null);
+        Check(same["lyricsLookup"]!.GetValue<string>() == "cached" && same["candidates"]!.AsArray().Count == 1 &&
+            await api.Any(db => db.Tracks.Single().MetadataConflictCount == 2),
+            "mayúsculas, signos o un artista vacío no cuentan como conflicto");
+    }
+
+    // X-Forwarded-For solo vale cuando la conexión viene de un proxy configurado.
+    private static async Task TrustedProxies()
+    {
+        await using var api = new Api(settings: new() { ["ApiLimits:ResolvePerMinute"] = "2", ["ApiLimits:TrustedProxies:0"] = "10.0.0.1" });
+        api.Lrclib.Respond = _ => Ok("[]");
+        var http = api.CreateClient();
+        int n = 0;
+        async Task<HttpStatusCode> From(string connection, string forwarded)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/catalog/resolve")
+            {
+                Content = JsonContent.Create(new { provider = "youtube", externalId = $"proxy{n++:000000}", title = "Tema" })
+            };
+            request.Headers.Add(RemoteAddressFilter.Header, connection);
+            request.Headers.Add("X-Forwarded-For", forwarded);
+            return (await http.SendAsync(request)).StatusCode;
+        }
+        var viaProxy = new[] { await From("10.0.0.1", "203.0.113.5"), await From("10.0.0.1", "203.0.113.5"), await From("10.0.0.1", "203.0.113.5") };
+        Check(viaProxy is [HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests] &&
+            await From("10.0.0.1", "203.0.113.6") == HttpStatusCode.OK,
+            "detrás de un proxy de confianza el límite se aplica a la IP real de cada cliente");
+        var direct = new[] { await From("198.51.100.9", "203.0.113.7"), await From("198.51.100.9", "203.0.113.8"), await From("198.51.100.9", "203.0.113.9") };
+        Check(direct is [HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests],
+            "un cliente directo no evade el límite falsificando X-Forwarded-For");
     }
 
     private static async Task Concurrency()
@@ -367,10 +421,30 @@ internal sealed class ManualTime : TimeProvider
     public void Advance(TimeSpan by) => now += by;
 }
 
+// El servidor de pruebas no tiene conexiones reales: la dirección remota se toma de una cabecera de prueba.
+internal sealed class RemoteAddressFilter : IStartupFilter
+{
+    public const string Header = "X-Test-Remote-Address";
+
+    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+    {
+        app.Use((context, following) =>
+        {
+            if (context.Request.Headers[Header].FirstOrDefault() is { } address)
+                context.Connection.RemoteIpAddress = IPAddress.Parse(address);
+            return following(context);
+        });
+        next(app);
+    };
+}
+
 internal sealed class Api(Action<IServiceCollection>? extra = null, Dictionary<string, string?>? settings = null)
     : WebApplicationFactory<Program>
 {
-    private readonly string database = Path.Combine(Path.GetTempPath(), $"voca-api-{Guid.NewGuid():N}.db");
+    public static string? SqlServer { get; } =
+        Environment.GetEnvironmentVariable("VOCA_TEST_SQLSERVER") is { Length: > 0 } value ? value : null;
+    private readonly string name = $"voca-api-{Guid.NewGuid():N}";
+    private string database => Path.Combine(Path.GetTempPath(), name + ".db");
     public FakeLrcLib Lrclib { get; } = new();
     public ManualTime Time { get; } = new();
 
@@ -387,7 +461,12 @@ internal sealed class Api(Action<IServiceCollection>? extra = null, Dictionary<s
         {
             services.RemoveAll<DbContextOptions<VocaDbContext>>();
             services.RemoveAll(typeof(IDbContextOptionsConfiguration<VocaDbContext>));
-            services.AddDbContext<VocaDbContext>(o => o.UseSqlite($"Data Source={database};Default Timeout=30;Pooling=False"));
+            if (SqlServer is null)
+                services.AddDbContext<VocaDbContext>(o => o.UseSqlite($"Data Source={database};Default Timeout=30;Pooling=False"));
+            else
+                services.AddDbContext<VocaDbContext>(o => o.UseSqlServer(
+                    new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(SqlServer) { InitialCatalog = name, Pooling = false }.ConnectionString));
+            services.AddTransient<IStartupFilter, RemoteAddressFilter>();
             services.AddHttpClient(LrcLibLyricsProvider.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Lrclib);
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Time);
@@ -401,7 +480,9 @@ internal sealed class Api(Action<IServiceCollection>? extra = null, Dictionary<s
     {
         var host = base.CreateHost(builder);
         using var scope = host.Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<VocaDbContext>().Database.EnsureCreated();
+        var db = scope.ServiceProvider.GetRequiredService<VocaDbContext>().Database;
+        if (SqlServer is null) db.EnsureCreated();
+        else db.Migrate();
         return host;
     }
 
@@ -419,7 +500,12 @@ internal sealed class Api(Action<IServiceCollection>? extra = null, Dictionary<s
 
     public override async ValueTask DisposeAsync()
     {
+        if (SqlServer is not null)
+        {
+            using var scope = Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<VocaDbContext>().Database.EnsureDeletedAsync();
+        }
         await base.DisposeAsync();
-        File.Delete(database);
+        if (SqlServer is null) File.Delete(database);
     }
 }

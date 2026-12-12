@@ -27,7 +27,7 @@ Resuelve una grabación por su identificador externo y devuelve las letras candi
 | `artist`, `album` | Opcionales. Máximo 300. |
 | `durationMs` | Opcional. Entre 1 y 86 400 000. |
 
-Cuerpo máximo: 8 KB (413). Límite: 30 solicitudes por minuto por IP (429 con `Retry-After`).
+Cuerpo máximo: 8 KB (413). Límite: 30 solicitudes por minuto por IP (429 con `Retry-After`). La IP es la de la conexión, salvo que venga de un proxy configurado en `ApiLimits:TrustedProxies`.
 
 Respuesta 200:
 
@@ -72,8 +72,11 @@ Respuesta 200:
 | `deferred` | Se pospuso por el presupuesto de llamadas o un 429 del proveedor. Las candidatas pueden estar incompletas. |
 | `unavailable` | El proveedor falló, tardó demasiado o respondió algo inválido. |
 | `disabled` | No hay proveedores habilitados. |
+| `metadataMismatch` | El título o el artista enviados no coinciden con los registrados para ese identificador. `candidates` llega vacío y no hubo llamadas externas. |
 
 Las candidatas se ordenan: verificadas, sincronizadas, menor diferencia de duración, más antiguas.
+
+`track` siempre trae el título y el artista registrados por la primera resolución de ese identificador. La comparación ignora mayúsculas, diacríticos y signos, y un artista vacío en cualquiera de los dos lados no cuenta como diferencia. El cliente debe tratar `metadataMismatch` como «sin respuesta útil» y usar su propio proveedor.
 
 El endpoint no permite registrar letras, cambiar metadatos existentes ni publicar contenido. Repetir la misma solicitud no crea duplicados.
 

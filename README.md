@@ -17,7 +17,7 @@ Para actualizar sobre una instalación en uso, cerrá la ventana de Voca antes d
 
 ## Uso y prueba rápida
 
-- Cuando falta una letra, el escritorio busca el título y el artista en LRCLIB. **Buscar letra** permite corregir esos datos y comparar grabaciones por álbum y duración. **Usar esta letra** guarda la versión elegida en tu PC. Una canción ya vinculada se abre directamente desde el disco. Podés elegir otra versión cuando quieras.
+- Cuando falta una letra, el escritorio busca el título y el artista en LRCLIB. Si una versión tiene el mismo título, el mismo artista y una duración a 2 s o menos de la del tema, Voca la guarda y la muestra sola; si no hay una coincidencia así de clara, las versiones esperan en **Buscar letra**. **Buscar letra** permite corregir esos datos y comparar grabaciones por álbum y duración. **Usar esta letra** guarda la versión elegida en tu PC. Una canción ya vinculada se abre directamente desde el disco. Podés elegir otra versión cuando quieras.
 - El ojo junto a **Buscar letra** activa el modo **solo letra**. El panel se oculta en el acto y quedan el verso actual y el siguiente sobre un fondo transparente. Si todavía no hay letra, la ventana queda en blanco. Para ver los controles un momento, sacá el puntero de la ventana y volvé a entrar. Para dejarlos visibles, pulsá el ojo otra vez o presioná **Esc** con Voca activa. Voca recuerda el modo al reabrirse.
 - El menú del logo abre **Apariencia**: temas, fuente, tamaño, colores y transparencia del fondo, con vista previa inmediata. **Aplicar** guarda las preferencias en `%LOCALAPPDATA%\Voca\appearance.json`; **Cancelar** vuelve a lo guardado. Detalle en [docs/appearance.md](docs/appearance.md).
 - **−0,5 s** adelanta la letra y **+0,5 s** la atrasa. Los clics se acumulan, incluso en pausa. El valor central indica el ajuste total para ese video y se suma al efecto de las marcas del archivo. Cambiar la letra del mismo video conserva su ajuste.
@@ -46,6 +46,6 @@ Ejecutá `node --test tests/browser.test.mjs` y `dotnet run --project tests/Core
 
 Después de compilar, `.\tests\Check-Window.ps1` abre el ejecutable real con una carpeta temporal, le envía mensajes por la entrada nativa y comprueba por accesibilidad el texto que muestra la ventana.
 
-`dotnet run --project tests/wpf/SearchChecks.csproj` prueba en la ventana la selección de versiones, los ajustes, la recuperación sin conexión, el menú, las preferencias de apariencia y la consulta a Voca Cloud con su respaldo en LRCLIB, usando catálogos de prueba.
+`dotnet run --project tests/wpf/SearchChecks.csproj` prueba en la ventana la selección de versiones, la elección automática de coincidencias confiables, los ajustes, la recuperación sin conexión, el menú, las preferencias de apariencia y la consulta a Voca Cloud con su respaldo en LRCLIB, usando catálogos de prueba.
 
-`dotnet run --project tests/api/Voca.Api.Tests.csproj` prueba la API con SQLite temporal y un LRCLIB simulado: registro, duplicados, concurrencia, versiones, fallas del proveedor, validación y límites. `dotnet build Voca.slnx` compila todos los proyectos.
+`dotnet run --project tests/api/Voca.Api.Tests.csproj` prueba la API con SQLite temporal y un LRCLIB simulado: registro, duplicados, concurrencia, versiones, fallas del proveedor, validación y límites. Con `VOCA_TEST_SQLSERVER` (una cadena de conexión a LocalDB, sin base) las mismas pruebas corren sobre SQL Server con las migraciones reales. `dotnet build Voca.slnx` compila todos los proyectos.

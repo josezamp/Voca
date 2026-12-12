@@ -26,6 +26,7 @@ Verificado en el código y en las pruebas automáticas (`tests/`):
 | Detección de la pista, posición, velocidad y estado por Native Messaging | `browser/youtube-music.ts`, `desktop/NativeInput.cs`, `desktop/Playback.cs` |
 | Letras sincronizadas con desplazamiento tipo teleprompter | `desktop/LyricsWindow.xaml.cs` |
 | Búsqueda en LRCLIB y selección de versiones | `desktop/Lrclib.cs`, `desktop/SearchWindow.xaml.cs` |
+| Elección automática cuando la coincidencia es confiable (título, artista y duración a ±2 s) | `desktop/Lrclib.cs` (`AutoMatch`), `desktop/LyricsWindow.xaml.cs` |
 | Importación de archivos `.lrc` | `desktop/Lyrics.cs` (`LocalLyrics.Import`) |
 | Ajuste de ±0,5 s por video, persistente | `desktop/Lyrics.cs` (`AdjustDelay`) |
 | Letra elegida y desfase guardados por video | `%LOCALAPPDATA%\Voca\Lyrics\youtube-music` |

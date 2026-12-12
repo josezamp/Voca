@@ -19,7 +19,10 @@ public enum LookupStatus
     // El proveedor falló o no respondió a tiempo.
     Unavailable,
     // No hay proveedores habilitados.
-    Disabled
+    Disabled,
+    // El título o el artista enviados no coinciden con los registrados para ese identificador:
+    // no se devuelven candidatas, porque podrían ser de otra canción.
+    MetadataMismatch
 }
 
 public sealed record ResolveCommand(string Provider, string ExternalId, string Title, string Artist, string? Album, int? DurationMs);
@@ -28,10 +31,19 @@ public sealed class CatalogService(VocaDbContext db, IEnumerable<ILyricsProvider
     IOptions<CatalogOptions> options, TimeProvider time, ILogger<CatalogService> logger)
 {
     public const string TitleArtistSearch = "title-artist-search";
+    private const int MaxConflictCount = 1_000_000;
 
     public async Task<(Track Track, LookupStatus Lookup)> ResolveAsync(ResolveCommand command, CancellationToken cancellationToken)
     {
         var track = await GetOrCreateTrackAsync(command, cancellationToken);
+        // El primer cliente fijó los metadatos de la pista y no se pueden verificar todavía. Quien llega con
+        // otros datos no recibe candidatas buscadas con los ajenos; su app sigue con su propio proveedor.
+        if (!MatchesStoredMetadata(track, command))
+        {
+            await db.Tracks.Where(t => t.Id == track.Id && t.MetadataConflictCount < MaxConflictCount)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.MetadataConflictCount, t => t.MetadataConflictCount + 1), cancellationToken);
+            return (track, LookupStatus.MetadataMismatch);
+        }
         var lookup = await RefreshCandidatesAsync(track, cancellationToken);
         return (track, lookup);
     }
@@ -64,6 +76,14 @@ public sealed class CatalogService(VocaDbContext db, IEnumerable<ILyricsProvider
             db.ChangeTracker.Clear();
             return await FindTrackAsync(command, cancellationToken) ?? throw new InvalidOperationException("No se pudo registrar la pista.");
         }
+    }
+
+    // Un artista vacío en cualquiera de los dos lados no cuenta como conflicto: la búsqueda fue solo por título.
+    private static bool MatchesStoredMetadata(Track track, ResolveCommand command)
+    {
+        var artist = Truncate(TextNormalizer.Normalize(command.Artist))!;
+        return track.NormalizedTitle == Truncate(TextNormalizer.Normalize(command.Title)) &&
+            (artist.Length == 0 || track.NormalizedArtist.Length == 0 || track.NormalizedArtist == artist);
     }
 
     private Task<Track?> FindTrackAsync(ResolveCommand command, CancellationToken cancellationToken) =>

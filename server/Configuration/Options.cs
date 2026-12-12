@@ -40,4 +40,7 @@ public sealed class ApiLimitsOptions
     public double RequestTimeoutSeconds { get; set; } = 20;
     // Vacío: ningún origen de navegador puede llamar a la API. La app de escritorio no usa CORS.
     public string[] CorsOrigins { get; set; } = [];
+    // Direcciones o redes (CIDR) de los proxies que están delante de la API. Solo de ellos se acepta
+    // X-Forwarded-For. Vacío: se usa la IP de la conexión y la cabecera se ignora.
+    public string[] TrustedProxies { get; set; } = [];
 }
