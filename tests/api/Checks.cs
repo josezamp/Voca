@@ -18,6 +18,7 @@ using Voca.Api.Domain;
 using Voca.Api.Features.Providers;
 using Voca.Api.Infrastructure.ExternalProviders.LrcLib;
 using Voca.Api.Infrastructure.Persistence;
+using Voca.Shared;
 
 namespace Voca.Api.Tests;
 

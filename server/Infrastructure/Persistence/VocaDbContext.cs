@@ -19,6 +19,8 @@ public sealed class VocaDbContext(DbContextOptions<VocaDbContext> options)
     public DbSet<Lyrics> Lyrics => Set<Lyrics>();
     public DbSet<LyricsVersion> LyricsVersions => Set<LyricsVersion>();
     public DbSet<TrackLyrics> TrackLyrics => Set<TrackLyrics>();
+    public DbSet<LyricsRating> LyricsRatings => Set<LyricsRating>();
+    public DbSet<LyricsReport> LyricsReports => Set<LyricsReport>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -98,6 +100,37 @@ public sealed class VocaDbContext(DbContextOptions<VocaDbContext> options)
             link.HasOne(l => l.Lyrics).WithMany().HasForeignKey(l => l.LyricsId).OnDelete(DeleteBehavior.Cascade);
             // SQL Server no admite dos rutas de borrado en cascada hacia la misma fila.
             link.HasOne(l => l.LyricsVersion).WithMany().HasForeignKey(l => l.LyricsVersionId).OnDelete(DeleteBehavior.NoAction);
+            // Sin acción en la base: AccountService vacía la referencia antes de eliminar la cuenta. Un SET NULL
+            // sumaría una segunda ruta desde Users hacia las valoraciones, que SQL Server rechaza.
+            link.HasOne<VocaUser>().WithMany().HasForeignKey(l => l.VerifiedByUserId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        model.Entity<LyricsRating>(rating =>
+        {
+            rating.ToTable("LyricsRatings", t => t.HasCheckConstraint("CK_LyricsRatings_Stars", "[Stars] BETWEEN 1 AND 5"));
+            // Un voto por persona, asociación y versión: la restricción decide ante dos escrituras simultáneas.
+            rating.HasIndex(r => new { r.UserId, r.TrackLyricsId, r.LyricsVersionId }).IsUnique();
+            // Agregados por candidata sin leer la tabla.
+            rating.HasIndex(r => new { r.TrackLyricsId, r.LyricsVersionId, r.Stars });
+            rating.HasOne<VocaUser>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+            rating.HasOne<TrackLyrics>().WithMany().HasForeignKey(r => r.TrackLyricsId).OnDelete(DeleteBehavior.Cascade);
+            // La versión se borra con su letra, que ya arrastra la asociación: una segunda cascada no está permitida.
+            rating.HasOne<LyricsVersion>().WithMany().HasForeignKey(r => r.LyricsVersionId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        model.Entity<LyricsReport>(report =>
+        {
+            report.ToTable("LyricsReports");
+            report.Property(r => r.Category).HasConversion<string>().HasMaxLength(FieldLimits.Enum);
+            report.Property(r => r.Status).HasConversion<string>().HasMaxLength(FieldLimits.Enum);
+            report.Property(r => r.Description).HasMaxLength(FieldLimits.ReportDescription);
+            // Una persona no repite el mismo aviso. Los reportes sin autor (cuenta eliminada) no compiten entre sí.
+            report.HasIndex(r => new { r.UserId, r.TrackLyricsId, r.LyricsVersionId, r.Category }).IsUnique()
+                .HasFilter("[UserId] IS NOT NULL");
+            report.HasIndex(r => new { r.Status, r.CreatedAtUtc });
+            report.HasOne<VocaUser>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.SetNull);
+            report.HasOne<TrackLyrics>().WithMany().HasForeignKey(r => r.TrackLyricsId).OnDelete(DeleteBehavior.Cascade);
+            report.HasOne<LyricsVersion>().WithMany().HasForeignKey(r => r.LyricsVersionId).OnDelete(DeleteBehavior.NoAction);
         });
 
         // Los identificadores externos distinguen mayúsculas (dos videos de YouTube pueden diferir solo en eso),
@@ -128,6 +161,7 @@ public static class FieldLimits
     public const int ExternalId = 64;
     public const int Enum = 32;
     public const int DisplayName = 50;
+    public const int ReportDescription = 500;
 }
 
 // Solo para `dotnet ef migrations add` y `migrations script`: ninguno de los dos abre la conexión.

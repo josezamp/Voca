@@ -9,6 +9,7 @@ using Voca.Api.Common;
 using Voca.Api.Configuration;
 using Voca.Api.Domain;
 using Voca.Api.Features.Providers;
+using Voca.Shared;
 
 namespace Voca.Api.Infrastructure.ExternalProviders.LrcLib;
 

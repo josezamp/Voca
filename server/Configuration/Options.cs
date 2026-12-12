@@ -10,6 +10,20 @@ public sealed class CatalogOptions
     // Resultados recientes por título y artista, compartidos entre videos de la misma canción.
     public int SearchCacheMinutes { get; set; } = 30;
     public int MaxCandidatesPerProvider { get; set; } = 10;
+    // Espera mínima entre dos actualizaciones pedidas a mano para la misma pista.
+    public int ManualRefreshMinutes { get; set; } = 60;
+}
+
+public sealed class RatingsOptions
+{
+    public const string Section = "Ratings";
+    // Promedio bayesiano: score = (n × R + m × C) / (n + m). C es PriorMean y m es PriorWeight.
+    public double PriorMean { get; set; } = 3.5;
+    public double PriorWeight { get; set; } = 5;
+    public int MinimumRecommendationVotes { get; set; } = 5;
+    public double MinimumRecommendationAverage { get; set; } = 4.0;
+    // Una candidata sin verificar solo se recomienda si su duración queda a esta distancia de la grabación.
+    public int MaxRecommendationDurationDifferenceMs { get; set; } = 2000;
 }
 
 public sealed class LrcLibOptions
@@ -40,6 +54,11 @@ public sealed class ApiLimitsOptions
     public int AccountsPerMinute { get; set; } = 6;
     // Intentos de acceso, canje y renovación de tokens.
     public int SignInPerMinute { get; set; } = 20;
+    // Crear, cambiar o quitar una valoración: por cuenta.
+    public int RatingWritesPerMinute { get; set; } = 30;
+    // Reportes y actualizaciones de versión pedidas a mano: por cuenta.
+    public int ReportsPerHour { get; set; } = 10;
+    public int VersionRefreshPerHour { get; set; } = 10;
     public int MaxRequestBodyBytes { get; set; } = 8 * 1024;
     public double RequestTimeoutSeconds { get; set; } = 20;
     // Vacío: ningún origen de navegador puede llamar a la API. La app de escritorio no usa CORS.

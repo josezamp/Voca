@@ -58,7 +58,7 @@ public enum AssociationStatus
 {
     // Coincidencia por título y artista: no garantiza que la sincronización corresponda a la grabación.
     AutomaticMatch = 1,
-    // Reservado para etapas con revisión comunitaria. Ningún endpoint lo asigna todavía.
+    // Una persona con rol de moderación revisó esa versión para esa grabación. Nunca se asigna por votos.
     Verified = 2
 }
 
@@ -78,7 +78,7 @@ public sealed class Lyrics
     public List<LyricsVersion> Versions { get; set; } = [];
 }
 
-// Revisión identificable de una letra. Las futuras valoraciones se vincularán a este Id.
+// Revisión identificable de una letra. Las valoraciones se vinculan a este Id junto con la asociación.
 // Una versión nunca se sobrescribe: un cambio de contenido verificable crea la siguiente.
 public sealed class LyricsVersion
 {
@@ -107,6 +107,10 @@ public sealed class TrackLyrics
     public Guid? LyricsVersionId { get; set; }
     public LyricsVersion? LyricsVersion { get; set; }
     public AssociationStatus Status { get; set; }
+    // Quién verificó la versión asociada y cuándo. Se vacían si la asociación pasa a otra versión;
+    // al eliminarse la cuenta de quien verificó queda solo la fecha.
+    public Guid? VerifiedByUserId { get; set; }
+    public DateTime? VerifiedAtUtc { get; set; }
     public required string MatchMethod { get; set; }
     public int? DurationDifferenceMs { get; set; }
     public DateTime CreatedAtUtc { get; set; }

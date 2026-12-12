@@ -24,6 +24,10 @@
     <PackageReference Include="OpenIddict.EntityFrameworkCore" Version="7.10.1" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Mismo archivo que compila el escritorio: el hash de una versión se calcula igual en los dos lados. -->
+    <Compile Include="../shared/ContentHash.cs" Link="Common/ContentHash.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Voca.Api.Tests" />
   </ItemGroup>
 </Project>
