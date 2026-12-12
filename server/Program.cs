@@ -12,6 +12,8 @@ using Voca.Api.Features.Accounts;
 using Voca.Api.Features.Catalog;
 using Voca.Api.Features.Identity;
 using Voca.Api.Features.Providers;
+using Voca.Api.Features.Ratings;
+using Voca.Api.Features.Reports;
 using Voca.Api.Infrastructure.Authentication;
 using Voca.Api.Infrastructure.ExternalProviders.LrcLib;
 using Voca.Api.Infrastructure.Persistence;
@@ -28,6 +30,7 @@ builder.Services.Configure<IISServerOptions>(o => o.MaxRequestBodySize = limits.
 builder.Services.Configure<CatalogOptions>(builder.Configuration.GetSection(CatalogOptions.Section));
 builder.Services.Configure<LrcLibOptions>(builder.Configuration.GetSection(LrcLibOptions.Section));
 builder.Services.Configure<ApiLimitsOptions>(builder.Configuration.GetSection(ApiLimitsOptions.Section));
+builder.Services.Configure<RatingsOptions>(builder.Configuration.GetSection(RatingsOptions.Section));
 builder.Services.AddSingleton(TimeProvider.System);
 
 // La cadena de conexión llega por variables de entorno, secretos de usuario o la configuración del sitio en IIS.
@@ -43,6 +46,10 @@ builder.Services.AddSingleton<BoundedCache>();
 builder.Services.AddSingleton<ProviderSearch>();
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<CatalogQueries>();
+// Voca Ratings: valoraciones por versión y grabación, reportes y ranking de candidatas.
+builder.Services.AddSingleton<RatingRanking>();
+builder.Services.AddScoped<RatingService>();
+builder.Services.AddScoped<ReportService>();
 builder.Services.AddSingleton<LrcLibGate>();
 
 // Voca Accounts: cuentas opcionales. El catálogo sigue siendo público y no usa nada de esto.
@@ -122,8 +129,9 @@ builder.Services.AddHealthChecks().AddDbContextCheck<VocaDbContext>("database");
 builder.Services.AddOpenApi(o => o.AddDocumentTransformer((document, _, _) =>
 {
     document.Info.Title = "Voca API";
-    document.Info.Description = "Catálogo de referencias a letras sincronizadas (sin cuenta) y cuentas opcionales de Voca. " +
-        "Los endpoints de /accounts/me requieren un access token obtenido con OpenID Connect " +
+    document.Info.Description = "Catálogo de referencias a letras sincronizadas y sus valoraciones públicas (sin cuenta), y cuentas " +
+        "opcionales de Voca. Los endpoints de /accounts/me, las valoraciones personales (/ratings/me), los reportes y " +
+        "/moderation requieren un access token obtenido con OpenID Connect " +
         "(Authorization Code con PKCE); el descubrimiento está en /.well-known/openid-configuration.";
     return Task.CompletedTask;
 }));
@@ -142,6 +150,8 @@ if (!app.Environment.IsDevelopment())
 app.UseRequestBodyLimit(limits.MaxRequestBodyBytes);
 if (limits.CorsOrigins.Length > 0) app.UseCors(ApiSecurity.CorsPolicy);
 app.UseAccountPageHeaders();
+// El límite se aplica antes de autorizar; donde es por cuenta, UseRateLimitIdentity le deja la identidad disponible.
+app.UseRateLimitIdentity();
 app.UseRateLimiter();
 app.UseRequestTimeouts();
 app.UseAuthentication();

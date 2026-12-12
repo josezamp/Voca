@@ -30,6 +30,8 @@
                 <StackPanel Margin="5,3">
                     <TextBlock Text="{Binding TrackName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Text="{Binding Detail}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                    <!-- Proveedor y, con Voca Cloud, la valoración pública: «LRCLIB · ★ 4,8 (128) · Recomendada». -->
+                    <TextBlock Text="{Binding Source, Mode=OneTime}" FontSize="12" Opacity=".8" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
             </DataTemplate></ListBox.ItemTemplate>
         </ListBox>

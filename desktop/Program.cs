@@ -46,7 +46,9 @@ internal static class Program
             new ProtectedAccountStore(Path.Combine(custom ?? appData, "account.bin")),
             action => app.Dispatcher.BeginInvoke(action));
         var window = new LyricsWindow(new LocalLyrics(directory), new LrclibClient(http), bounds,
-            cloudHttp is null ? null : new VocaCloudClient(cloudHttp), appearance, account);
+            cloudHttp is null ? null : new VocaCloudClient(cloudHttp), appearance, account,
+            // Valoraciones y reportes usan el cliente de la cuenta: apunta solo a Voca.Api, igual que los tokens.
+            ratings: accountHttp is null ? null : new VocaRatingsClient(accountHttp, account));
         app.MainWindow = window;
         // Restaurar la sesión no demora el arranque: corre aparte y, si falla, Voca sigue como invitado.
         if (account is not null) app.Startup += (_, _) => _ = Task.Run(account.RestoreAsync);

@@ -22,7 +22,7 @@ public enum CredentialCheck { Invalid, Unconfirmed, Valid }
 // correo son siempre las mismas, exista o no la cuenta; el nombre de usuario es público y sí informa si está en uso.
 public sealed class AccountService(UserManager<VocaUser> users, SessionService sessions, IAccountEmailSender mail,
     IOptions<AccountOptions> options, IHostEnvironment environment, IHttpContextAccessor http, TimeProvider time,
-    BoundedCache cache, IdentitySeedState seed, ILogger<AccountService> logger)
+    BoundedCache cache, IdentitySeedState seed, VocaDbContext db, ILogger<AccountService> logger)
 {
     private const string LinkError = "El enlace no es válido o venció. Pedí uno nuevo.";
     private AccountOptions Options => options.Value;
@@ -183,8 +183,23 @@ public sealed class AccountService(UserManager<VocaUser> users, SessionService s
         }
         string email = user.Email!, username = user.UserName!;
         await sessions.RevokeAllAsync(user);
-        var deleted = await users.DeleteAsync(user);
-        if (!deleted.Succeeded)
+        // Todo o nada: los datos vinculados a la cuenta y la cuenta misma se eliminan en una transacción.
+        bool deleted = await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            // Las valoraciones se borran: los promedios públicos dejan de contarlas en la consulta siguiente.
+            await db.LyricsRatings.Where(r => r.UserId == user.Id).ExecuteDeleteAsync();
+            // Los reportes quedan sin autor y sin su texto libre; la categoría sigue sirviendo a la moderación.
+            await db.LyricsReports.Where(r => r.UserId == user.Id).ExecuteUpdateAsync(s => s
+                .SetProperty(r => r.UserId, (Guid?)null).SetProperty(r => r.Description, (string?)null));
+            // Lo que verificó sigue verificado, sin el dato de quién lo hizo.
+            await db.TrackLyrics.Where(l => l.VerifiedByUserId == user.Id).ExecuteUpdateAsync(s => s
+                .SetProperty(l => l.VerifiedByUserId, (Guid?)null));
+            if (!(await users.DeleteAsync(user)).Succeeded) return false;
+            await transaction.CommitAsync();
+            return true;
+        });
+        if (!deleted)
         {
             errors[""] = ["No se pudo eliminar la cuenta. Intentá de nuevo."];
             return errors;
@@ -231,6 +246,10 @@ public sealed class AccountService(UserManager<VocaUser> users, SessionService s
 
     public async Task<VocaUser?> FindActiveAsync(ClaimsPrincipal principal) =>
         await FindAsync(principal.GetClaim(OpenIddictConstants.Claims.Subject)) is { Status: AccountStatus.Active, EmailConfirmed: true } user ? user : null;
+
+    // Se consulta la base, no el token: un rol retirado deja de servir aunque el access token siga vigente.
+    public async Task<bool> IsModeratorAsync(VocaUser user) =>
+        await users.IsInRoleAsync(user, VocaRoles.Moderator) || await users.IsInRoleAsync(user, VocaRoles.Administrator);
 
     public async Task<AccountResponse> DescribeAsync(VocaUser user) => new(user.Id, user.UserName!, user.DisplayName, user.Email!,
         user.EmailConfirmed, user.CreatedAtUtc, user.UpdatedAtUtc, [.. (await users.GetRolesAsync(user)).Order()]);

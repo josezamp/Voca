@@ -28,8 +28,10 @@ internal partial class SearchWindow : Window
     private void Display()
     {
         SearchStatus.Text = search.Message;
-        Versions.ItemsSource = search.Results;
-        Versions.SelectedItem = search.Results.FirstOrDefault(r => r.Id == savedId);
+        // La versión guardada para este tema queda marcada «En uso» y seleccionada.
+        var results = Array.ConvertAll(search.Results, r => r.Id == savedId ? r with { InUse = true } : r);
+        Versions.ItemsSource = results;
+        Versions.SelectedItem = results.FirstOrDefault(r => r.InUse);
         UseButton.IsEnabled = Versions.SelectedItem is LrclibTrack;
     }
 

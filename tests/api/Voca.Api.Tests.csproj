@@ -14,6 +14,9 @@
   <ItemGroup>
     <!-- El servicio de sesión del escritorio se prueba contra la API real, en memoria. -->
     <Compile Include="../../desktop/Account.cs" Link="Desktop/Account.cs" />
+    <!-- El cliente de valoraciones del escritorio también se prueba contra la API real. -->
+    <Compile Include="../../desktop/LyricsIdentity.cs" Link="Desktop/LyricsIdentity.cs" />
+    <Compile Include="../../desktop/VocaRatings.cs" Link="Desktop/VocaRatings.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../server/Voca.Api.csproj" />

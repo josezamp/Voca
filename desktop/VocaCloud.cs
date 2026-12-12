@@ -86,7 +86,11 @@ internal sealed class VocaCloudClient(HttpClient http)
                 .Where(c => c is not null && c.Provider == "lrclib" && c.IsSynchronized &&
                     long.TryParse(c.ExternalId, NumberStyles.None, null, out long id) && id > 0)
                 .Select(c => new LrclibTrack(long.Parse(c!.ExternalId!), c.Title, c.Artist, c.Album,
-                    c.DurationMs is > 0 ? c.DurationMs / 1000d : null, false, SyncedLyrics: null))
+                    c.DurationMs is > 0 ? c.DurationMs / 1000d : null, false, SyncedLyrics: null)
+                {
+                    // Sin identidad completa (un servidor anterior, o una versión sin hash) no hay valoraciones.
+                    Cloud = c.Identity(known.Id), Rating = c.PublicRating, RatingsExpected = true
+                })
                 .DistinctBy(c => c.Id).ToArray();
             // Si el servidor no pudo consultar a LRCLIB, una lista vacía no significa que no haya letras.
             if (found.Length == 0 && result.LyricsLookup is "unavailable" or "deferred" or "disabled" or "metadataMismatch") return null;
@@ -127,8 +131,6 @@ internal sealed class VocaCloudClient(HttpClient http)
     }
 
     private sealed record ResolveBody(string Provider, string ExternalId, string Title, string Artist, long? DurationMs);
-    private sealed record ResolveResult(TrackResult? Track, string? LyricsLookup, CandidateResult?[]? Candidates);
-    private sealed record TrackResult(string? Title, string? Artist);
-    private sealed record CandidateResult(string? Provider, string? ExternalId, bool IsSynchronized, string? Title,
-        string? Artist, string? Album, long? DurationMs);
+    private sealed record ResolveResult(TrackResult? Track, string? LyricsLookup, CloudCandidate?[]? Candidates);
+    private sealed record TrackResult(Guid? Id, string? Title, string? Artist);
 }

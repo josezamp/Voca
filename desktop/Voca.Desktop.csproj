@@ -12,6 +12,10 @@
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <!-- El mismo cálculo de hash que usa Voca.Api: solo así una letra descargada se reconoce como la versión registrada. -->
+    <Compile Include="../shared/ContentHash.cs" Link="Shared/ContentHash.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Voca.SearchChecks" />
   </ItemGroup>
   <ItemGroup>

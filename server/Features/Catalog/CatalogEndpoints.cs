@@ -2,6 +2,9 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Voca.Api.Common;
 using Voca.Api.Features.Accounts;
 using Voca.Api.Features.LyricsMetadata;
+using Voca.Api.Features.Moderation;
+using Voca.Api.Features.Ratings;
+using Voca.Api.Features.Reports;
 using Voca.Api.Features.Tracks;
 
 namespace Voca.Api.Features.Catalog;
@@ -25,6 +28,9 @@ public static class CatalogEndpoints
         v1.MapTracks();
         v1.MapLyrics();
         v1.MapAccounts();
+        v1.MapRatings();
+        v1.MapReports();
+        v1.MapModeration();
         return app;
     }
 

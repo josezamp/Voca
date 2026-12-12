@@ -3,6 +3,7 @@
 ## Lo que queda en tu PC
 
 - Letras vinculadas (`.lrc`) y desfases (`.offset`) en `%LOCALAPPDATA%\Voca\Lyrics\youtube-music`, o en `VOCA_LYRICS_DIRECTORY`.
+- Junto a cada letra descargada, un archivo `.json` con su origen: proveedor, identificador en LRCLIB, identificadores de Voca Cloud y el hash del contenido. No guarda nada sobre vos ni sobre cuándo la escuchaste.
 - Tamaño, posición y modo de la ventana en `window.txt`.
 - Si iniciaste sesión, `account.bin`: el token de renovación, tu nombre de usuario y tu nombre visible, cifrados con DPAPI para tu usuario de Windows. Se borra al cerrar sesión. El token de acceso vive solo en memoria.
 
@@ -18,6 +19,8 @@ Voca Cloud viene activado con la dirección de `appsettings.json`, junto a `Voca
 | Título, artista, duración | Buscar candidatas |
 
 No envía archivos locales, desfases, posición de reproducción, historial, identificadores de instalación ni datos de la cuenta del navegador. La consulta de letras es anónima también con la sesión iniciada: no lleva el token de la cuenta. El User-Agent es `Voca/0.3.0`.
+
+Valorar o reportar son acciones que iniciás vos desde el menú. Al abrir esa ventana el escritorio consulta las valoraciones públicas de la versión (sin token). Si valorás, envía los identificadores de la asociación y de la versión, las estrellas y el hash del contenido guardado; si reportás, la categoría y el texto que escribas. Esas dos operaciones llevan el token de tu cuenta. El texto de la letra no se envía nunca, tampoco al pedir que se actualice una versión: en ese caso es el servidor quien consulta al proveedor. No hay cola sin conexión ni envíos automáticos por reproducción.
 
 A LRCLIB, el escritorio le envía como hasta ahora el título y el artista al buscar, y el ID del registro elegido (por la persona o por la elección automática) al descargar una letra de Voca Cloud.
 
@@ -35,19 +38,23 @@ La cuenta es opcional. Si creás una, el servidor guarda:
 | Versión de los términos aceptados y fecha, cuando existan | Constancia | No |
 | Sesiones: autorizaciones y tokens emitidos, con fechas y estado | Renovar, revocar y detectar reutilización | No |
 | Intentos fallidos y bloqueo temporal | Protección contra abuso | No |
+| Valoraciones: asociación, versión, estrellas y fechas | Calcular promedios y mostrarte tu voto | Solo el promedio, la cantidad y la distribución. Nunca quién votó qué |
+| Reportes: asociación, versión, categoría, texto opcional y fecha | Que la moderación revise el problema | No. Los leen solo cuentas con rol de moderación |
+| Verificaciones hechas por una cuenta con rol de moderación: quién y cuándo | Constancia interna | Solo que la asociación está verificada |
 
-No se guarda historial de reproducción, ni qué canciones consulta cada cuenta, ni IPs asociadas a la cuenta. Los tokens no llevan el correo.
+No se guarda historial de reproducción, ni qué canciones consulta cada cuenta, ni IPs asociadas a la cuenta. Los tokens no llevan el correo. Una valoración dice que valoraste una letra, no cuándo ni cuántas veces la escuchaste.
 
 - La contraseña se escribe únicamente en las páginas de Voca.Api abiertas en tu navegador. Ni el escritorio ni la extensión la reciben, y la extensión tampoco recibe tokens.
 - El escritorio envía los tokens solo a Voca.Api. LRCLIB y YouTube no los reciben.
 - Los correos (verificación, recuperación, aviso de cambio de contraseña, aviso de eliminación) se envían por el proveedor configurado. Los enlaces vencen y no confirman nada por sí solos: hace falta apretar un botón en la página.
-- Eliminar la cuenta borra el usuario y revoca sus sesiones. Los datos del catálogo no están asociados a personas y no cambian.
+- Eliminar la cuenta borra el usuario y revoca sus sesiones. También borra todas sus valoraciones, y los promedios públicos dejan de contarlas en ese momento. Sus reportes quedan sin autor y sin el texto que escribió: se conserva solo la categoría, para que el problema señalado se pueda revisar. Si la cuenta verificó asociaciones, siguen verificadas pero sin el dato de quién lo hizo. Las pistas, letras y versiones del catálogo no están asociadas a personas y no cambian.
 - Los registros del servidor usan el identificador interno; no incluyen contraseñas, tokens ni correos.
 
 ## Lo que guarda el servidor
 
 - Por grabación: título, artista, álbum, duración y el ID externo del video. Son datos del catálogo, no de quien escucha.
 - Por letra externa: proveedor, ID externo, metadatos públicos del proveedor y un hash del contenido.
+- Valoraciones, reportes y verificaciones, descritos en «Cuentas».
 - Fechas de creación y de última consulta al proveedor.
 - Por grabación, un contador de resoluciones que llegaron con un título o artista distinto al registrado. Es solo un número: no guarda quién consultó ni qué datos envió.
 
@@ -60,7 +67,8 @@ No guarda:
 
 - No se registra el cuerpo de las solicitudes, el contenido de las letras ni los títulos consultados.
 - Se registran IDs internos (`TrackId`, `LyricsId`), conteos y tipos de falla de proveedores.
-- El rate limiting usa la IP (IPv6 agrupada por /64) en memoria, durante el minuto de la ventana. No se persiste.
+- El rate limiting usa la IP (IPv6 agrupada por /64) en memoria, durante el minuto de la ventana. No se persiste. Las escrituras de valoraciones, los reportes y las actualizaciones a pedido se limitan por cuenta, con el identificador interno, también solo en memoria.
+- De valoraciones, verificaciones y reportes se registran identificadores internos, nunca las estrellas ni el texto de un reporte.
 - Los errores devuelven un `traceId` para correlacionar, sin trazas ni datos de infraestructura.
 
 ## Política de almacenamiento de letras

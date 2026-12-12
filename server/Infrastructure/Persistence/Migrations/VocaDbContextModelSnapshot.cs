@@ -414,6 +414,92 @@ namespace Voca.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("Lyrics", (string)null);
                 });
 
+            modelBuilder.Entity("Voca.Api.Domain.LyricsRating", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("LyricsVersionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Stars")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TrackLyricsId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LyricsVersionId");
+
+                    b.HasIndex("TrackLyricsId", "LyricsVersionId", "Stars");
+
+                    b.HasIndex("UserId", "TrackLyricsId", "LyricsVersionId")
+                        .IsUnique();
+
+                    b.ToTable("LyricsRatings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LyricsRatings_Stars", "[Stars] BETWEEN 1 AND 5");
+                        });
+                });
+
+            modelBuilder.Entity("Voca.Api.Domain.LyricsReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("LyricsVersionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<Guid>("TrackLyricsId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LyricsVersionId");
+
+                    b.HasIndex("TrackLyricsId");
+
+                    b.HasIndex("Status", "CreatedAtUtc");
+
+                    b.HasIndex("UserId", "TrackLyricsId", "LyricsVersionId", "Category")
+                        .IsUnique()
+                        .HasFilter("[UserId] IS NOT NULL");
+
+                    b.ToTable("LyricsReports", (string)null);
+                });
+
             modelBuilder.Entity("Voca.Api.Domain.LyricsVersion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -555,11 +641,19 @@ namespace Voca.Api.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("VerifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("VerifiedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("LyricsId");
 
                     b.HasIndex("LyricsVersionId");
+
+                    b.HasIndex("VerifiedByUserId");
 
                     b.HasIndex("TrackId", "LyricsId")
                         .IsUnique();
@@ -765,6 +859,47 @@ namespace Voca.Api.Infrastructure.Persistence.Migrations
                     b.Navigation("Authorization");
                 });
 
+            modelBuilder.Entity("Voca.Api.Domain.LyricsRating", b =>
+                {
+                    b.HasOne("Voca.Api.Domain.LyricsVersion", null)
+                        .WithMany()
+                        .HasForeignKey("LyricsVersionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Voca.Api.Domain.TrackLyrics", null)
+                        .WithMany()
+                        .HasForeignKey("TrackLyricsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Voca.Api.Domain.VocaUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Voca.Api.Domain.LyricsReport", b =>
+                {
+                    b.HasOne("Voca.Api.Domain.LyricsVersion", null)
+                        .WithMany()
+                        .HasForeignKey("LyricsVersionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Voca.Api.Domain.TrackLyrics", null)
+                        .WithMany()
+                        .HasForeignKey("TrackLyricsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Voca.Api.Domain.VocaUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("Voca.Api.Domain.LyricsVersion", b =>
                 {
                     b.HasOne("Voca.Api.Domain.Lyrics", "Lyrics")
@@ -794,6 +929,11 @@ namespace Voca.Api.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TrackId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Voca.Api.Domain.VocaUser", null)
+                        .WithMany()
+                        .HasForeignKey("VerifiedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Lyrics");
 

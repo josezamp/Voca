@@ -46,16 +46,23 @@ internal partial class LyricsWindow : Window
     private readonly Action<Uri> openPage;
     private readonly VocaMenuItem[] fixedItems;
     private AccountWindow? accountPanel;
+    // Voca Ratings es opcional: sin Voca Cloud no hay cliente y el menú queda como siempre.
+    private readonly VocaRatingsClient? ratings;
+    private RatingWindow? ratingPanel;
+    internal const string StarIcon = "M8,1.5 L10,6 L15,6.5 L11.2,9.8 L12.4,14.5 L8,12 L3.6,14.5 L4.8,9.8 L1,6.5 L6,6 Z",
+        FlagIcon = "M3,15 V2 H12 L10,5 L12,8 H3";
 
     internal static string AppVersion { get; } =
         (typeof(LyricsWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
             ?? typeof(LyricsWindow).Assembly.GetName().Version?.ToString(3) ?? "").Split('+')[0];
 
     public LyricsWindow(LocalLyrics library, LrclibClient client, string? boundsFile = null, VocaCloudClient? cloud = null,
-        AppearanceService? appearance = null, AccountSession? account = null, Action<Uri>? openPage = null)
+        AppearanceService? appearance = null, AccountSession? account = null, Action<Uri>? openPage = null,
+        VocaRatingsClient? ratings = null)
     {
         InitializeComponent();
         this.account = account;
+        this.ratings = ratings;
         this.openPage = openPage ?? (uri => Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose());
         this.appearance = appearance ?? new AppearanceService();
         AppearanceResources.Apply(Resources, this.appearance.Current);
@@ -72,6 +79,13 @@ internal partial class LyricsWindow : Window
         lyricsOnlyItem = new(VocaMenuGroup.Apariencia, "Solo letra",
             "M1,9 Q9,-3 17,9 Q9,21 1,9 Z M11.5,9 A2.5,2.5 0 1 1 6.5,9 A2.5,2.5 0 1 1 11.5,9 Z", new RelayCommand(ToggleLyricsOnly));
         bool hasTrack() => clock.Frame.Id is not null;
+        // Valorar y reportar solo tienen sentido con una letra en uso. Nunca se ofrecen solos: están en el menú.
+        bool hasLyrics() => clock.Frame.Id is not null && lyrics.Count > 0;
+        VocaMenuItem[] ratingItems = ratings is null ? [] :
+        [
+            new(VocaMenuGroup.Letras, "Valorar letra actual", StarIcon, new RelayCommand(() => ShowRating(RatingMode.Rate), hasLyrics)),
+            new(VocaMenuGroup.Letras, "Reportar un problema", FlagIcon, new RelayCommand(() => ShowRating(RatingMode.Report), hasLyrics))
+        ];
         fixedItems =
         [
             new(VocaMenuGroup.Apariencia, "Apariencia",
@@ -81,6 +95,7 @@ internal partial class LyricsWindow : Window
                 new RelayCommand(FindLyrics, hasTrack)),
             new(VocaMenuGroup.Letras, "Vincular .lrc", "M3,1 H9 L13,5 V15 H3 Z M9,1 V5 H13 M6,9 H10 M6,12 H10",
                 new RelayCommand(ImportLyrics, hasTrack)),
+            .. ratingItems,
             new(VocaMenuGroup.Aplicacion, "Acerca de Voca", "M8,1 A7,7 0 1 1 7.99,1 Z M8,7.2 V11.5 M8,4.5 V4.6",
                 new RelayCommand(ShowAbout)) { Hint = AppVersion },
             // Cerrar la ventana principal termina el proceso (ShutdownMode.OnMainWindowClose): Salir hace lo mismo.
@@ -342,6 +357,24 @@ internal partial class LyricsWindow : Window
         accountPanel.Show();
     }
 
+    private void ShowRating(RatingMode mode)
+    {
+        var track = clock.Frame;
+        if (ratings is null || track.Id is null || lyrics.Count == 0) return;
+        ratingPanel?.Close();
+        // Si la ventana actualiza la letra guardada, se muestra la nueva sin cambiar de tema ni de desfase.
+        var panel = new RatingWindow(mode, track, library, ratings, cloud, client, updated =>
+        {
+            if (clock.Frame.Id != track.Id) return;
+            lyrics = updated;
+            loadError = null;
+            Refresh();
+        }) { Owner = this };
+        ratingPanel = panel;
+        panel.Closed += (_, _) => { if (ReferenceEquals(ratingPanel, panel)) ratingPanel = null; };
+        panel.Show();
+    }
+
     private void LyricsAreaSizeChanged(object sender, SizeChangedEventArgs e)
     {
         FitLyrics();
@@ -469,7 +502,7 @@ internal partial class LyricsWindow : Window
             // Si cambió el tema o la persona abrió Buscar letra mientras tanto, decide ella.
             if (clock.Frame.Id != track.Id || !ReferenceEquals(search, session) || picker is not null ||
                 string.IsNullOrWhiteSpace(synced)) return;
-            lyrics = library.SelectResult(track.Id, best.Id, synced);
+            lyrics = library.SelectResult(track.Id, best.Id, synced, best.Cloud);
             loadError = null;
             ReleaseSearch();
             Refresh();
@@ -486,6 +519,8 @@ internal partial class LyricsWindow : Window
     private void ReleaseSearch()
     {
         picker?.Close();
+        // Cambió el tema o la letra en uso: una valoración abierta era para la anterior.
+        ratingPanel?.Close();
         autoPick = false;
         if (search is null) return;
         search.Changed -= SearchChanged;
@@ -518,7 +553,7 @@ internal partial class LyricsWindow : Window
                     MessageBox.Show(this, "LRCLIB ya no ofrece esa letra sincronizada. Elegí otra versión.", "Guardar letra");
                     return;
                 }
-                lyrics = library.SelectResult(track.Id, result.Id, synced);
+                lyrics = library.SelectResult(track.Id, result.Id, synced, result.Cloud);
                 loadError = null;
                 ReleaseSearch();
                 Refresh();

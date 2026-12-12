@@ -1,5 +1,6 @@
 using System.Net;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -12,9 +13,11 @@ namespace Voca.Api.Common;
 public static class ApiSecurity
 {
     public const string ResolvePolicy = "resolve", ReadPolicy = "read", CorsPolicy = "voca",
-        AccountsPolicy = "accounts", SignInPolicy = "sign-in";
+        AccountsPolicy = "accounts", SignInPolicy = "sign-in", RatingsPolicy = "ratings", ReportsPolicy = "reports",
+        RefreshPolicy = "version-refresh";
+    private const string RateLimitUser = "voca.rate-limit-user";
 
-    // Límite por dirección IP, solo en memoria: no se guarda ni se registra.
+    // Límite por dirección IP, o por cuenta en las escrituras de Voca Ratings. Solo en memoria: no se guarda ni se registra.
     public static IServiceCollection AddVocaRateLimiting(this IServiceCollection services, ApiLimitsOptions limits)
     {
         services.AddRateLimiter(options =>
@@ -24,6 +27,9 @@ public static class ApiSecurity
             options.AddPolicy(ReadPolicy, http => PerClient(http, limits.ReadPerMinute));
             options.AddPolicy(AccountsPolicy, http => PerClientWrites(http, limits.AccountsPerMinute));
             options.AddPolicy(SignInPolicy, http => PerClientWrites(http, limits.SignInPerMinute));
+            options.AddPolicy(RatingsPolicy, http => PerUser(http, limits.RatingWritesPerMinute, TimeSpan.FromMinutes(1)));
+            options.AddPolicy(ReportsPolicy, http => PerUser(http, limits.ReportsPerHour, TimeSpan.FromHours(1)));
+            options.AddPolicy(RefreshPolicy, http => PerUser(http, limits.VersionRefreshPerHour, TimeSpan.FromHours(1)));
             options.OnRejected = async (context, cancellationToken) =>
             {
                 if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retry))
@@ -51,10 +57,32 @@ public static class ApiSecurity
         });
 
     private static RateLimitPartition<string> PerClient(HttpContext http, int permits) =>
-        RateLimitPartition.GetFixedWindowLimiter(ClientKey(http.Connection.RemoteIpAddress), _ => new FixedWindowRateLimiterOptions
+        Window(ClientKey(http.Connection.RemoteIpAddress), permits, TimeSpan.FromMinutes(1));
+
+    // Por cuenta: cambiar de red no renueva el cupo y quienes comparten una IP no se lo quitan entre sí.
+    // Sin un token válido (ver UseRateLimitIdentity) el cupo es el de la dirección IP.
+    private static RateLimitPartition<string> PerUser(HttpContext http, int permits, TimeSpan window) =>
+        Window(http.Items[RateLimitUser] is string user ? "cuenta:" + user : ClientKey(http.Connection.RemoteIpAddress), permits, window);
+
+    private static RateLimitPartition<string> Window(string key, int permits, TimeSpan window) =>
+        RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
         {
-            PermitLimit = Math.Max(1, permits), Window = TimeSpan.FromMinutes(1), QueueLimit = 0
+            PermitLimit = Math.Max(1, permits), Window = window, QueueLimit = 0
         });
+
+    // El rate limiting corre antes que la autorización, para frenar también las solicitudes sin sesión. A esa altura
+    // nadie validó todavía el access token, así que en los endpoints con límite por cuenta se valida aquí y se deja
+    // la identidad a mano para calcular la partición. La autorización posterior reutiliza ese mismo resultado.
+    public static IApplicationBuilder UseRateLimitIdentity(this IApplicationBuilder app) => app.Use(async (context, next) =>
+    {
+        if (context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName is RatingsPolicy or ReportsPolicy or RefreshPolicy)
+        {
+            var result = await context.AuthenticateAsync(OpenIddict.Validation.AspNetCore.OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme);
+            if (result.Succeeded && result.Principal.FindFirst(OpenIddict.Abstractions.OpenIddictConstants.Claims.Subject)?.Value is { Length: > 0 } subject)
+                context.Items[RateLimitUser] = subject;
+        }
+        await next(context);
+    });
 
     // Formularios de cuentas: mostrar la pantalla no consume el límite; enviarla, sí.
     private static RateLimitPartition<string> PerClientWrites(HttpContext http, int permits) =>

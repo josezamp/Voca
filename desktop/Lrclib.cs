@@ -13,6 +13,23 @@ internal sealed record LrclibTrack(long Id, string? TrackName, string? ArtistNam
         ? $"{(int)seconds / 60}:{(int)seconds % 60:00}" : "—";
     public string Detail => string.Join(" · ", new[] { ArtistName, AlbumName, FormatDuration(Duration) }
         .Where(s => !string.IsNullOrWhiteSpace(s)));
+
+    // Lo que sigue no viene de LRCLIB: lo agrega Voca al armar la lista y no participa del JSON del proveedor.
+    // Cloud: identidad en Voca Cloud; null en los resultados directos de LRCLIB, que no admiten valoraciones.
+    [System.Text.Json.Serialization.JsonIgnore] public CloudIdentity? Cloud { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public CandidateRating? Rating { get; init; }
+    // Con Voca Cloud activo, un resultado sin identidad dice «Valoraciones no disponibles» en vez de «Sin valoraciones».
+    [System.Text.Json.Serialization.JsonIgnore] public bool RatingsExpected { get; init; }
+    // Es la versión guardada para el tema que suena.
+    [System.Text.Json.Serialization.JsonIgnore] public bool InUse { get; init; }
+
+    // Tercera línea del selector: proveedor, valoración pública y si es la versión en uso.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Source => string.Join(" · ", new[]
+    {
+        "LRCLIB", Rating is not null && Cloud is not null ? Rating.Text : RatingsExpected ? "Valoraciones no disponibles" : null,
+        InUse ? "En uso" : null
+    }.Where(s => s is not null));
 }
 
 internal sealed class LrclibClient(HttpClient http)
@@ -186,6 +203,8 @@ internal sealed class LyricsSearch(LrclibClient client, VocaCloudClient? cloud =
             bool fromCloud = found is not null;
             found ??= await client.FindAsync(title, artist, duration, request.Token);
             request.Token.ThrowIfCancellationRequested();
+            // Los resultados directos de LRCLIB no tienen asociación ni versión en Voca Cloud: no llevan valoraciones.
+            if (!fromCloud && cloud is not null) found = Array.ConvertAll(found, r => r with { RatingsExpected = true });
             Results = found;
             Message = found.Length switch {
                 0 => "Sin letras sincronizadas. Probá con otro título o artista.",

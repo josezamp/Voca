@@ -44,8 +44,17 @@ public sealed class CatalogService(VocaDbContext db, IEnumerable<ILyricsProvider
                 .ExecuteUpdateAsync(s => s.SetProperty(t => t.MetadataConflictCount, t => t.MetadataConflictCount + 1), cancellationToken);
             return (track, LookupStatus.MetadataMismatch);
         }
-        var lookup = await RefreshCandidatesAsync(track, cancellationToken);
+        var lookup = await RefreshCandidatesAsync(track, null, cancellationToken);
         return (track, lookup);
+    }
+
+    // Actualización pedida a mano, por ejemplo cuando la letra descargada ya no coincide con la versión registrada.
+    // Consulta al proveedor con el mismo presupuesto de siempre y, como mucho, una vez cada ManualRefreshMinutes por pista.
+    public async Task<LookupStatus?> RefreshAsync(Guid trackId, CancellationToken cancellationToken)
+    {
+        var track = await db.Tracks.AsNoTracking().FirstOrDefaultAsync(t => t.Id == trackId, cancellationToken);
+        return track is null ? null
+            : await RefreshCandidatesAsync(track, TimeSpan.FromMinutes(Math.Max(1, options.Value.ManualRefreshMinutes)), cancellationToken);
     }
 
     private async Task<Track> GetOrCreateTrackAsync(ResolveCommand command, CancellationToken cancellationToken)
@@ -90,7 +99,7 @@ public sealed class CatalogService(VocaDbContext db, IEnumerable<ILyricsProvider
         db.TrackSources.Where(s => s.Provider == command.Provider && s.ExternalId == command.ExternalId)
             .Select(s => s.Track!).FirstOrDefaultAsync(cancellationToken);
 
-    private async Task<LookupStatus> RefreshCandidatesAsync(Track track, CancellationToken cancellationToken)
+    private async Task<LookupStatus> RefreshCandidatesAsync(Track track, TimeSpan? minimumAge, CancellationToken cancellationToken)
     {
         var active = providers.ToArray();
         if (active.Length == 0) return LookupStatus.Disabled;
@@ -98,7 +107,7 @@ public sealed class CatalogService(VocaDbContext db, IEnumerable<ILyricsProvider
         if (track.LyricsCheckedAtUtc is { } checkedAt)
         {
             bool hasCandidates = await db.TrackLyrics.AnyAsync(l => l.TrackId == track.Id, cancellationToken);
-            var maxAge = hasCandidates ? TimeSpan.FromDays(options.Value.RefreshAfterDays) : TimeSpan.FromHours(options.Value.EmptyRetryAfterHours);
+            var maxAge = minimumAge ?? (hasCandidates ? TimeSpan.FromDays(options.Value.RefreshAfterDays) : TimeSpan.FromHours(options.Value.EmptyRetryAfterHours));
             if (now - checkedAt < maxAge) return LookupStatus.Cached;
         }
 
@@ -144,13 +153,24 @@ public sealed class CatalogService(VocaDbContext db, IEnumerable<ILyricsProvider
         var version = await GetOrCreateVersionAsync(lyrics, candidate, cancellationToken);
         int? difference = track.DurationMs is { } d && candidate.DurationMs is { } c ? Math.Abs(d - c) : null;
         var now = time.GetUtcNow().UtcDateTime;
-        var link = await db.TrackLyrics.FirstOrDefaultAsync(l => l.TrackId == track.Id && l.LyricsId == lyrics.Id, cancellationToken);
+        var link = await db.TrackLyrics.AsNoTracking().Where(l => l.TrackId == track.Id && l.LyricsId == lyrics.Id)
+            .Select(l => new { l.Id, l.LyricsVersionId }).FirstOrDefaultAsync(cancellationToken);
         if (link is not null)
         {
-            link.LyricsVersionId = version.Id;
-            link.DurationDifferenceMs = difference;
-            link.UpdatedAtUtc = now;
-            await db.SaveChangesAsync(cancellationToken);
+            if (link.LyricsVersionId == version.Id)
+                await db.TrackLyrics.Where(l => l.Id == link.Id).ExecuteUpdateAsync(s => s
+                    .SetProperty(l => l.DurationDifferenceMs, difference).SetProperty(l => l.UpdatedAtUtc, now), cancellationToken);
+            else
+            {
+                // Versión nueva: las valoraciones quedan con la anterior y la verificación no se hereda. Va en una
+                // sola sentencia para que una verificación simultánea de la versión vieja no sobreviva al cambio.
+                await db.TrackLyrics.Where(l => l.Id == link.Id).ExecuteUpdateAsync(s => s
+                    .SetProperty(l => l.LyricsVersionId, (Guid?)version.Id)
+                    .SetProperty(l => l.Status, AssociationStatus.AutomaticMatch)
+                    .SetProperty(l => l.VerifiedByUserId, (Guid?)null).SetProperty(l => l.VerifiedAtUtc, (DateTime?)null)
+                    .SetProperty(l => l.DurationDifferenceMs, difference).SetProperty(l => l.UpdatedAtUtc, now), cancellationToken);
+                logger.LogInformation("Asociación {TrackLyricsId}: pasa a la versión {VersionId}", link.Id, version.Id);
+            }
             return;
         }
         await InsertOnceAsync(new TrackLyrics

@@ -25,6 +25,12 @@ Toda la configuración se puede sobrescribir con variables de entorno, usando `_
 | | `EmptyRetryAfterHours` | 24 | Reintento de una pista sin candidatas |
 | | `SearchCacheMinutes` | 30 | Caché de búsquedas por título y artista |
 | | `MaxCandidatesPerProvider` | 10 | Candidatas registradas por búsqueda |
+| | `ManualRefreshMinutes` | 60 | Espera mínima por pista entre actualizaciones pedidas por una cuenta |
+| `Ratings` | `PriorMean` | 3.5 | Promedio de referencia del ranking bayesiano |
+| | `PriorWeight` | 5 | Cuántos votos «pesa» ese promedio de referencia |
+| | `MinimumRecommendationVotes` | 5 | Votos mínimos para marcar «Recomendada» |
+| | `MinimumRecommendationAverage` | 4.0 | Promedio mínimo para marcar «Recomendada» |
+| | `MaxRecommendationDurationDifferenceMs` | 2000 | Diferencia de duración máxima para considerar compatible una letra no verificada |
 | `Providers:LrcLib` | `Enabled` | true | Desactiva LRCLIB sin cambiar código |
 | | `BaseUrl` | `https://lrclib.net/api/` | |
 | | `UserAgent` / `Contact` | `Voca.Api/0.1.0` / vacío | LRCLIB pide un contacto: configurá la URL del proyecto o un correo |
@@ -36,6 +42,9 @@ Toda la configuración se puede sobrescribir con variables de entorno, usando `_
 | | `DefaultBackoffSeconds` | 60 | Pausa tras un 429 sin `Retry-After` |
 | `ApiLimits` | `ResolvePerMinute` / `ReadPerMinute` | 30 / 120 | Límite por IP |
 | | `AccountsPerMinute` / `SignInPerMinute` | 6 / 20 | Límite por IP de registro, correos y recuperación / de envíos de acceso y contraseña |
+| | `RatingWritesPerMinute` | 30 | Límite por cuenta de valoraciones creadas, modificadas o quitadas |
+| | `ReportsPerHour` | 10 | Límite por cuenta de reportes |
+| | `VersionRefreshPerHour` | 10 | Límite por cuenta de actualizaciones a pedido |
 | | `MaxRequestBodyBytes` | 8192 | |
 | | `RequestTimeoutSeconds` | 20 | |
 | | `CorsOrigins` | vacío | Sin CORS: la app de escritorio no lo necesita |
@@ -91,6 +100,23 @@ Arquitectura en [docs/architecture/voca-accounts.md](../architecture/voca-accoun
 Las cookies y los límites por IP de las pantallas de cuenta dependen de que `ApiLimits:TrustedProxies` esté bien configurado si hay un proxy delante.
 
 En Development, `appsettings.Development.json` usa `Email:Provider=Pickup`: cada correo queda como archivo HTML en `%TEMP%\voca-mail` y el registro funciona completo en `http://localhost:5187/account/register`.
+
+## Voca Ratings
+
+Arquitectura en [docs/architecture/voca-ratings.md](../architecture/voca-ratings.md). Para publicar una versión con valoraciones:
+
+1. **Migración `Ratings`.** Crea las tablas `LyricsRatings` y `LyricsReports` y agrega a `TrackLyrics` las columnas `VerifiedByUserId` y `VerifiedAtUtc`, ambas opcionales. No modifica ni borra datos existentes. Se aplica con el script idempotente de la sección siguiente, antes de publicar el código nuevo.
+2. **Configuración.** Los valores predeterminados de `Ratings` y los límites nuevos de `ApiLimits` ya están en `appsettings.json`. No hace falta ningún secreto nuevo.
+3. **Proxy.** Los límites por cuenta no dependen de la IP, pero las solicitudes sin sesión sí: `ApiLimits:TrustedProxies` sigue siendo necesario detrás de un proxy.
+4. **Primer moderador.** La API no crea moderadores ni trae credenciales predeterminadas. La persona se registra como cualquiera y verifica su correo; después, alguien con acceso de escritura a la base le asigna el rol:
+
+   ```sql
+   INSERT INTO UserRoles (UserId, RoleId)
+   SELECT u.Id, r.Id FROM Users u CROSS JOIN Roles r
+   WHERE u.NormalizedUserName = 'NOMBRE_DE_USUARIO' AND r.NormalizedName = 'MODERATOR';
+   ```
+
+   El nombre va en mayúsculas. El rol vale desde el siguiente inicio de sesión (el access token lleva los roles y dura 15 minutos). Para quitarlo, borrá esa fila de `UserRoles`: la API consulta el rol en la base en cada operación de moderación, así que deja de servir enseguida aunque el token siga vigente. No existe ningún endpoint que asigne roles.
 
 ## Base de datos: migraciones explícitas
 

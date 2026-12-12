@@ -13,6 +13,7 @@ A largo plazo Voca será una plataforma comunitaria: las personas podrán aporta
 - La arquitectura admite nuevos reproductores y proveedores de letras sin rehacer lo existente.
 - No se guardan hábitos de reproducción ni historiales individuales. Ver [docs/privacy.md](docs/privacy.md).
 - Nada de lo que la persona importa en su PC se publica sin una acción explícita, que todavía no existe.
+- Las valoraciones se leen sin cuenta; valorar o reportar requiere una cuenta con el correo verificado. La reproducción nunca depende de ellas y Voca no interrumpe una canción para pedir una valoración.
 - Cada etapa implementa solo su alcance.
 
 ## Qué hace hoy
@@ -35,9 +36,21 @@ Verificado en el código y en las pruebas automáticas (`tests/`):
 | Consulta opcional a Voca Cloud con respaldo directo en LRCLIB | `desktop/VocaCloud.cs`, `server/` |
 | Cuenta opcional: inicio de sesión en el navegador, sesión renovable y perfil | `desktop/Account.cs`, `desktop/AccountWindow.xaml`, `server/Features/Accounts`, `server/Features/Identity`, [docs/architecture/voca-accounts.md](docs/architecture/voca-accounts.md) |
 
+Implementado y todavía sin validar con las pruebas automáticas (ver [ROADMAP.md](ROADMAP.md)):
+
+| Funcionalidad | Dónde |
+| --- | --- |
+| Valoraciones de 1 a 5 estrellas por versión y grabación, con promedio, cantidad y distribución públicos | `server/Features/Ratings`, [docs/architecture/voca-ratings.md](docs/architecture/voca-ratings.md) |
+| Ranking bayesiano de candidatas y marca «Recomendada» | `server/Features/Ratings/RatingService.cs` (`RatingRanking`), `server/Features/Catalog/CatalogContracts.cs` |
+| Asociaciones verificadas por una persona con rol de moderación | `server/Features/Moderation` |
+| Reportes de problemas, legibles solo por la moderación | `server/Features/Reports` |
+| Identidad local de la letra descargada (asociación, versión y hash) | `desktop/Lyrics.cs` (`DescribeOrigin`), `shared/ContentHash.cs` |
+| «Valorar letra actual» y «Reportar un problema» en el menú; valoraciones en Buscar letra | `desktop/RatingWindow.xaml`, `desktop/VocaRatings.cs`, `desktop/SearchWindow.xaml` |
+
 ## Componentes
 
 - **Voca Desktop**: ventana de letras, búsqueda, preferencias locales.
 - **Extensión del navegador**: lee el reproductor y envía el estado al escritorio.
 - **Voca.Api (Voca Cloud)**: catálogo de grabaciones y referencias a letras. Ver [docs/architecture/voca-cloud.md](docs/architecture/voca-cloud.md).
 - **Voca Accounts**: identidad opcional dentro de Voca.Api. Ver [docs/architecture/voca-accounts.md](docs/architecture/voca-accounts.md).
+- **Voca Ratings**: valoraciones, verificación y reportes dentro de Voca.Api, y su ventana en el escritorio. Ver [docs/architecture/voca-ratings.md](docs/architecture/voca-ratings.md).

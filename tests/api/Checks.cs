@@ -45,6 +45,7 @@ internal static class Checks
             await Validation();
             await Throttling();
             await AccountChecks.Run();
+            await RatingChecks.Run();
             Console.WriteLine("Todas las pruebas de Voca.Api pasaron.");
             return 0;
         }
@@ -402,7 +403,7 @@ internal static class Checks
         }
     }
 
-    private static async Task<JsonObject> Resolve(HttpClient http, string id, string title, string artist, int? durationMs)
+    internal static async Task<JsonObject> Resolve(HttpClient http, string id, string title, string artist, int? durationMs)
     {
         var response = await http.PostAsJsonAsync("/api/v1/catalog/resolve",
             new { provider = "youtube", externalId = id, title, artist, durationMs });
@@ -411,16 +412,16 @@ internal static class Checks
         return JsonNode.Parse(text)!.AsObject();
     }
 
-    private static object Row(long id, string title, string artist, string album, double duration, string? synced = null,
+    internal static object Row(long id, string title, string artist, string album, double duration, string? synced = null,
         string? plain = null, bool instrumental = false) => new
     {
         id, trackName = title, artistName = artist, albumName = album, duration, instrumental,
         plainLyrics = plain ?? (synced is null ? null : "texto"), syncedLyrics = synced
     };
 
-    private static string Rows(params object[] rows) => JsonSerializer.Serialize(rows);
+    internal static string Rows(params object[] rows) => JsonSerializer.Serialize(rows);
 
-    private static Task<HttpResponseMessage> Ok(string json) =>
+    internal static Task<HttpResponseMessage> Ok(string json) =>
         Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") });
 
     internal static void Check(bool ok, string description)

@@ -2,7 +2,7 @@
 
 El contrato completo está en OpenAPI: `GET /openapi/v1.json`. Todas las respuestas son JSON con propiedades en camelCase y enumeraciones como texto. Los errores usan Problem Details (`application/problem+json`) con `traceId` y sin detalles internos.
 
-Los endpoints del catálogo son anónimos: no requieren cuenta. Los de cuentas están en [accounts.md](accounts.md). Ningún endpoint devuelve el texto de letras externas.
+Los endpoints del catálogo son anónimos: no requieren cuenta. Los de cuentas están en [accounts.md](accounts.md) y los de valoraciones, reportes y moderación en [ratings.md](ratings.md). Ningún endpoint devuelve el texto de letras externas.
 
 ## POST /api/v1/catalog/resolve
 
@@ -57,7 +57,10 @@ Respuesta 200:
       "artist": "Artist name",
       "album": "Album",
       "durationMs": 215000,
-      "association": { "status": "automaticMatch", "matchMethod": "title-artist-search", "durationDifferenceMs": 0 }
+      "association": { "status": "automaticMatch", "matchMethod": "title-artist-search", "durationDifferenceMs": 0 },
+      "trackLyricsId": "0193a6c4-…",
+      "contentHash": "sha256:9f2c…",
+      "rating": { "average": 4.8, "count": 128, "score": 4.7511, "recommended": true }
     }
   ]
 }
@@ -74,7 +77,20 @@ Respuesta 200:
 | `disabled` | No hay proveedores habilitados. |
 | `metadataMismatch` | El título o el artista enviados no coinciden con los registrados para ese identificador. `candidates` llega vacío y no hubo llamadas externas. |
 
-Las candidatas se ordenan: verificadas, sincronizadas, menor diferencia de duración, más antiguas.
+Campos de Voca Ratings en cada candidata (los clientes anteriores los ignoran):
+
+| Campo | Significado |
+| --- | --- |
+| `trackLyricsId` | Asociación entre esta letra y esta grabación. Junto con `versionId` identifica qué se valora. |
+| `contentHash` | Hash del contenido de la versión, o `null` si no es verificable. Un cliente solo puede valorar si el contenido que descargó tiene este mismo hash. |
+| `rating.average` | Promedio real de estrellas, o `null` sin valoraciones. |
+| `rating.count` | Cantidad de valoraciones de la versión asociada hoy. |
+| `rating.score` | Promedio bayesiano usado para ordenar. No es para mostrar. |
+| `rating.recommended` | A lo sumo una por grabación. Ver [ratings.md](ratings.md#ranking-y-recomendada). |
+
+La respuesta es la misma para todos: no incluye el voto de quien consulta. `association.status` pasa a `verified` cuando una persona con rol de moderación revisó esa versión para esa grabación.
+
+Las candidatas se ordenan: verificadas, sincronizadas, de duración compatible con la grabación (±2 s), mayor `rating.score`, menor diferencia de duración, más antiguas. Sin valoraciones todas tienen el mismo `score` y el orden es el que había antes de Voca Ratings.
 
 `track` siempre trae el título y el artista registrados por la primera resolución de ese identificador. La comparación ignora mayúsculas, diacríticos y signos, y un artista vacío en cualquiera de los dos lados no cuenta como diferencia. El cliente debe tratar `metadataMismatch` como «sin respuesta útil» y usar su propio proveedor.
 
@@ -89,6 +105,16 @@ Candidatas guardadas de una grabación, con el mismo formato de `candidates`. No
 ```json
 { "trackId": "0193a6c4-…", "candidates": [ … ] }
 ```
+
+## POST /api/v1/tracks/{trackId}/lyrics/refresh
+
+Requiere cuenta (`Authorization: Bearer`). Pide al servidor que vuelva a consultar a los proveedores las letras de una grabación, para cuando la letra que descargó el cliente ya no coincide con la versión registrada. No lleva cuerpo: el servidor no acepta texto ni hashes del cliente para crear versiones.
+
+```json
+{ "trackId": "0193a6c4-…", "lyricsLookup": "fresh", "candidates": [ … ] }
+```
+
+Si la pista se revisó hace menos de `Catalog:ManualRefreshMinutes` (60) responde `cached` sin llamadas externas. Respeta el presupuesto de llamadas al proveedor. Límite: 10 por hora por cuenta. Errores: 401, 404, 429.
 
 ## GET /api/v1/lyrics/{lyricsId}
 

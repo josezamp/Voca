@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Voca.Api.Common;
 using Voca.Api.Domain;
 using Voca.Api.Features.Providers;
+using Voca.Api.Features.Ratings;
 using Voca.Api.Infrastructure.Persistence;
 
 namespace Voca.Api.Features.Catalog;
@@ -29,11 +30,17 @@ public sealed record LyricsCandidateResponse(
     string? Artist,
     string? Album,
     int? DurationMs,
-    AssociationResponse Association);
+    AssociationResponse Association,
+    // Desde Voca Ratings. Los clientes anteriores ignoran estos campos.
+    Guid TrackLyricsId,
+    string? ContentHash,
+    CandidateRatingResponse Rating);
 
 public sealed record ResolveResponse(TrackResponse Track, LookupStatus LyricsLookup, IReadOnlyList<LyricsCandidateResponse> Candidates);
 
 public sealed record TrackLyricsResponse(Guid TrackId, IReadOnlyList<LyricsCandidateResponse> Candidates);
+
+public sealed record TrackRefreshResponse(Guid TrackId, LookupStatus LyricsLookup, IReadOnlyList<LyricsCandidateResponse> Candidates);
 
 public sealed record LyricsVersionResponse(Guid Id, int VersionNumber, LyricsFormat Format, string? Language,
     bool IsSynchronized, RevisionStatus RevisionStatus, string? ContentHash, string? ExternalRevision,
@@ -89,7 +96,7 @@ public static class ResolveValidation
     }
 }
 
-public sealed class CatalogQueries(VocaDbContext db)
+public sealed class CatalogQueries(VocaDbContext db, RatingRanking ranking)
 {
     public async Task<TrackResponse?> GetTrackAsync(Guid trackId, CancellationToken cancellationToken)
     {
@@ -103,20 +110,48 @@ public sealed class CatalogQueries(VocaDbContext db)
     {
         var links = await db.TrackLyrics.AsNoTracking().Where(l => l.TrackId == trackId)
             .Include(l => l.Lyrics).Include(l => l.LyricsVersion).ToListAsync(cancellationToken);
-        // Primero las verificadas, luego las sincronizadas y las de duración más cercana.
-        return links
-            .OrderByDescending(l => l.Status == AssociationStatus.Verified)
-            .ThenByDescending(l => l.LyricsVersion?.IsSynchronized == true)
-            .ThenBy(l => l.DurationDifferenceMs ?? int.MaxValue)
-            .ThenBy(l => l.CreatedAtUtc)
+        // Una sola consulta agrupada para todas las candidatas. Solo cuentan los votos de la versión asociada hoy:
+        // los de versiones anteriores quedan con su versión.
+        var votes = await (from link in db.TrackLyrics
+                where link.TrackId == trackId
+                join rating in db.LyricsRatings
+                    on new { Association = link.Id, Version = link.LyricsVersionId }
+                    equals new { Association = rating.TrackLyricsId, Version = (Guid?)rating.LyricsVersionId }
+                group rating by rating.TrackLyricsId into perLink
+                select new { TrackLyricsId = perLink.Key, Count = perLink.Count(), Sum = perLink.Sum(r => r.Stars) })
+            .ToDictionaryAsync(v => v.TrackLyricsId, cancellationToken);
+        var rows = links.Select(l =>
+        {
+            votes.TryGetValue(l.Id, out var v);
+            int count = v?.Count ?? 0;
+            long sum = v?.Sum ?? 0;
+            return (Link: l, Count: count, Sum: sum, Score: ranking.Score(count, sum));
+        })
+            // Primero las verificadas, luego las sincronizadas y las de duración compatible con la grabación. Dentro
+            // de cada grupo decide la puntuación bayesiana; sin votos todas valen lo mismo y sigue el orden anterior.
+            .OrderByDescending(r => r.Link.Status == AssociationStatus.Verified)
+            .ThenByDescending(r => r.Link.LyricsVersion?.IsSynchronized == true)
+            .ThenByDescending(r => ranking.DurationCompatible(r.Link))
+            .ThenByDescending(r => r.Score)
+            .ThenBy(r => r.Link.DurationDifferenceMs ?? int.MaxValue)
+            .ThenBy(r => r.Link.CreatedAtUtc)
             // Las candidatas de una misma búsqueda empatan en todo lo anterior: sin este desempate el orden dependía
             // de cómo la base devolviera las filas. El identificador conserva el orden del proveedor.
-            .ThenBy(l => SequentialIds.Timestamp(l.Id)).ThenBy(l => l.Id)
-            .Select(l => new LyricsCandidateResponse(l.LyricsId, l.LyricsVersionId, l.LyricsVersion?.VersionNumber,
+            .ThenBy(r => SequentialIds.Timestamp(r.Link.Id)).ThenBy(r => r.Link.Id)
+            .ToList();
+        // A lo sumo una recomendada por grabación: la mejor entre las elegibles. El orden estable resuelve los empates.
+        Guid? recommended = rows.Where(r => ranking.Eligible(r.Link, r.Count, r.Sum))
+            .OrderByDescending(r => r.Score).ThenByDescending(r => r.Count).Select(r => (Guid?)r.Link.Id).FirstOrDefault();
+        return rows.Select(r =>
+        {
+            var l = r.Link;
+            return new LyricsCandidateResponse(l.LyricsId, l.LyricsVersionId, l.LyricsVersion?.VersionNumber,
                 l.Lyrics!.SourceType, l.Lyrics.Provider, l.Lyrics.ExternalId, l.LyricsVersion?.Format,
                 l.LyricsVersion?.IsSynchronized == true, l.LyricsVersion?.RevisionStatus, l.Lyrics.Title, l.Lyrics.Artist,
-                l.Lyrics.Album, l.Lyrics.DurationMs, new AssociationResponse(l.Status, l.MatchMethod, l.DurationDifferenceMs)))
-            .ToArray();
+                l.Lyrics.Album, l.Lyrics.DurationMs, new AssociationResponse(l.Status, l.MatchMethod, l.DurationDifferenceMs),
+                l.Id, l.LyricsVersion?.ContentHash,
+                new CandidateRatingResponse(RatingRanking.Average(r.Count, r.Sum), r.Count, Math.Round(r.Score, 4), l.Id == recommended));
+        }).ToArray();
     }
 
     public async Task<LyricsResponse?> GetLyricsAsync(Guid lyricsId, CancellationToken cancellationToken)

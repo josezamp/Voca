@@ -2,13 +2,13 @@
 
 Voca crece por etapas. Cada una deja la app usable sin cuenta y sin servidor, y prepara la siguiente sin adelantarla.
 
-Las etapas 1 y 2 están implementadas. La etapa 3 tiene nombre y dirección acordados. Las etapas 4 a 9 son una propuesta de orden: hay que confirmarlas antes de empezar cada una.
+Las etapas 1 y 2 están implementadas. La etapa 3 está implementada en el código y falta validarla con las pruebas automáticas. Las etapas 4 a 9 son una propuesta de orden: hay que confirmarlas antes de empezar cada una.
 
 | # | Etapa | Estado | Alcance |
 | --- | --- | --- | --- |
 | 1 | **Voca Cloud** | Implementada | Catálogo de grabaciones por identificador externo, referencias a letras de LRCLIB, versiones identificables por hash, consulta opcional desde el escritorio con respaldo directo en LRCLIB. |
 | 2 | **Voca Accounts** | Implementada, sin abrir al público | Cuentas opcionales con verificación de correo, inicio de sesión desde el navegador (OpenID Connect con PKCE), sesiones renovables y perfil. La app sigue funcionando sin iniciar sesión. El registro público espera el proveedor de correo y los textos legales. |
-| 3 | **Voca Ratings** | Planificada | Valoraciones de una versión concreta (`LyricsVersion.Id`) para una grabación concreta (`TrackLyrics`). Asociaciones verificadas. |
+| 3 | **Voca Ratings** | Implementada, pendiente de validación | Valoraciones de 1 a 5 estrellas de una versión concreta (`LyricsVersion.Id`) para una grabación concreta (`TrackLyrics`), ranking bayesiano y «Recomendada», asociaciones verificadas por moderación y reportes de problemas. Falta ejecutar las pruebas (API en SQLite y SQL Server, y escritorio) y aplicar la migración `Ratings`. Valorar requiere una cuenta, así que en la práctica depende de que se abra el registro. |
 | 4 | Contribuciones | Propuesta | Publicación explícita de letras propias, de dominio público o autorizadas (`LyricsSourceType.Community` y `Official`) y correcciones. |
 | 5 | Moderación y reputación | Propuesta | Revisión de aportes, denuncias y reputación de quienes contribuyen. |
 | 6 | Voca Studio | Propuesta | Editor para sincronizar letras línea por línea. |
@@ -19,18 +19,27 @@ Las etapas 1 y 2 están implementadas. La etapa 3 tiene nombre y dirección acor
 ## Qué deja preparado la etapa 1
 
 - Identidades internas estables para pistas, letras y versiones. Las valoraciones de la etapa 3 se vinculan a `LyricsVersion.Id`.
-- `TrackLyrics.Status` distingue coincidencias automáticas de asociaciones verificadas. Hoy ningún endpoint asigna `Verified`.
+- `TrackLyrics.Status` distingue coincidencias automáticas de asociaciones verificadas. Desde la etapa 3 lo asigna la moderación.
 - `LyricsSourceType` ya contempla `Community` y `Official` para la etapa 4.
 - `TrackSource` admite otros proveedores musicales agregando un validador en `TrackSourceProviders`.
 - `ILyricsProvider` admite otros proveedores de letras registrando una implementación.
-- No hay tablas de valoraciones ni contribuciones. Las crea la etapa que las necesita.
+- No hay tablas de contribuciones. Las crea la etapa que las necesita.
 
 ## Qué deja preparado la etapa 2
 
-- `VocaUser.Id` es el identificador estable de cada persona. Las valoraciones, contribuciones, denuncias, preferencias e insignias futuras se vinculan a él; ninguna de esas tablas existe todavía.
-- Roles `User`, `Moderator` y `Administrator`, y políticas de autorización `user`, `moderator` y `administrator` listas para proteger endpoints. Hoy ningún endpoint exige moderación ni administración y no se crea ningún administrador.
+- `VocaUser.Id` es el identificador estable de cada persona. Las valoraciones y los reportes de la etapa 3 ya se vinculan a él; las contribuciones, preferencias e insignias futuras harán lo mismo.
+- Roles `User`, `Moderator` y `Administrator`, y políticas de autorización `user`, `moderator` y `administrator`. La etapa 3 usa `moderator` para verificar asociaciones y leer reportes. No se crea ningún moderador ni administrador.
 - Los endpoints del catálogo siguen siendo anónimos.
 - Abstracción de correo (`IAccountEmailSender`) para conectar Conecta u otro proveedor sin tocar el resto.
+
+## Qué deja preparado la etapa 3
+
+- Una valoración pertenece a una cuenta, una asociación y una versión. Las letras de la comunidad de la etapa 4 tendrán sus propias asociaciones y versiones, y se valoran con las mismas tablas y endpoints.
+- El mismo cálculo de hash en el servidor y en el escritorio (`shared/ContentHash.cs`): el escritorio ya sabe demostrar qué versión tiene guardada sin enviar su texto.
+- Metadatos locales por letra (`<video>.json`) con el origen y la identidad en Voca Cloud. Un archivo vinculado a mano queda marcado como local: es el punto de partida para una publicación explícita.
+- Verificación manual por moderación y reportes con estado `open` o `closed`. La etapa 5 puede sumar la revisión de aportes y el cierre de reportes sobre esto. Hoy ningún endpoint cierra un reporte.
+- Límites de solicitudes por cuenta, además de los límites por IP.
+- El ranking es una consulta agrupada, sin tablas de estadísticas. Si el volumen lo pide, se puede materializar sin cambiar el contrato.
 
 ## Pendientes para abrir el registro al público
 
@@ -39,5 +48,5 @@ Las etapas 1 y 2 están implementadas. La etapa 3 tiene nombre y dirección acor
 | Contrato de Conecta (endpoint, credenciales, formato). No existe en el repositorio y no se inventó. | Sin proveedor de correo real, el registro y la recuperación de contraseña quedan cerrados fuera de Development. |
 | Términos y política de privacidad definitivos (`Accounts:TermsUrl`, `Accounts:PrivacyUrl`, `Accounts:TermsVersion`). | En Production el registro permanece cerrado. No se simula una aceptación. |
 | Certificados de firma y cifrado de tokens en el servidor. | En Production la API no inicia sin ellos. Ver [docs/deployment/voca-api.md](docs/deployment/voca-api.md). |
-| Designación del primer administrador. | No hay credenciales predeterminadas: se asigna el rol a mano en la base cuando haga falta. |
-| Qué pasa con los aportes de una cuenta eliminada. | Hoy eliminar la cuenta borra todo. Cuando existan valoraciones o contribuciones, cada etapa decide si se borran o se desvinculan. |
+| Designación del primer moderador o administrador. | No hay credenciales predeterminadas: se asigna el rol a mano en la base. El procedimiento está en [docs/deployment/voca-api.md](docs/deployment/voca-api.md). |
+| Qué pasa con los aportes de una cuenta eliminada. | Resuelto para la etapa 3: las valoraciones se borran, los reportes quedan sin autor ni texto y las verificaciones quedan sin el dato de quién las hizo. Las contribuciones de la etapa 4 lo deciden cuando existan. |
