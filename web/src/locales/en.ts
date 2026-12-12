@@ -1,0 +1,208 @@
+import type { Dictionary } from './es';
+
+export const en: Dictionary = {
+  meta: {
+    title: 'Voca · Synced lyrics for your music',
+    description:
+      'Voca shows synced lyrics in a floating Windows window while your music plays in YouTube Music. Every word. Every beat.',
+  },
+  slogan: 'Every word. Every beat.',
+  common: {
+    comingSoon: 'Coming soon',
+    skipToContent: 'Skip to content',
+    opensInNewTab: 'opens in a new tab',
+  },
+  nav: {
+    label: 'Main navigation',
+    features: 'Features',
+    customization: 'Customization',
+    community: 'Community',
+    download: 'Download',
+    home: 'Voca, go to home',
+    openMenu: 'Open menu',
+    closeMenu: 'Close menu',
+    language: 'Language',
+    languages: { es: 'Español', en: 'English' },
+  },
+  hero: {
+    eyebrow: 'Your music, every word.',
+    title: 'Feel every lyric.',
+    description:
+      'Enjoy your favorite songs with lyrics synced in real time. A music experience that adapts to you, whatever you happen to be doing.',
+    primaryCta: 'Download Voca',
+    secondaryCta: 'See how it works',
+    facts: 'For Windows · Works with YouTube Music in Chrome and Edge',
+    previewHint: 'This is a demo: try pausing, seeking or switching the theme.',
+  },
+  preview: {
+    label: 'Interactive Voca demo',
+    demoTag: 'Demo',
+    simulated: 'Simulated playback, no audio',
+    play: 'Play',
+    pause: 'Pause',
+    restart: 'Restart the demo',
+    seek: 'Song position',
+    minimalOn: 'Show lyrics only',
+    minimalOff: 'Show the window controls',
+    earlier: 'Move the lyrics half a second earlier',
+    later: 'Move the lyrics half a second later',
+    delay: 'Lyrics offset',
+    statusPlaying: 'Playing',
+    statusPaused: 'Paused',
+    findLyrics: 'Find lyrics',
+    linkLrc: 'Link .lrc',
+    lyrics: 'Lyrics of the demo song',
+    theme: 'Demo theme',
+    fictional: 'Fictional song and artist, written for this demo.',
+  },
+  themes: {
+    appTag: 'Current look',
+    conceptTag: 'Concept',
+    classic: { name: 'Classic', description: 'How Voca looks on your desktop today.' },
+    midnight: { name: 'Midnight', description: 'Deep blue and soft contrast for late hours.' },
+    lavender: { name: 'Lavender', description: 'A light window, inked in Voca violet.' },
+    ocean: { name: 'Ocean', description: 'Sea greens over a deep-water backdrop.' },
+    karaoke: { name: 'Karaoke', description: 'Centered lines that fill in as they play.' },
+    floating: { name: 'Floating', description: 'A translucent window that almost disappears.' },
+  },
+  features: {
+    title: 'Made to keep the music company',
+    intro: 'Everything here already works in Voca. Anything that does not exist yet is labeled.',
+    synced: {
+      title: 'Synced lyrics',
+      body: 'The line being sung stays up front, the next one is ready, and the rest scrolls like a teleprompter. Pause the song and the lyrics wait with you.',
+      sample: [
+        'better than any goodbye',
+        'Every word arrives on time',
+        'every silence finds its place',
+        'If the night comes asking for you',
+      ],
+    },
+    floating: {
+      title: 'Floating window',
+      body: 'Always on top of whatever you are doing. Move it, resize it from any edge, and Voca remembers where you left it.',
+    },
+    search: {
+      title: 'LRCLIB search',
+      body: 'When the match is clear, Voca picks the lyrics for you. Otherwise, compare versions by album and length and keep the right one.',
+      useThis: 'Use these lyrics',
+      versions: [
+        { album: 'Lit Windows', length: '3:42', match: true },
+        { album: 'Live at the Harbor', length: '4:05', match: false },
+        { album: 'Winter Sessions', length: '3:39', match: false },
+      ],
+      matchLabel: 'Match',
+    },
+    sync: {
+      title: 'Sync adjustment',
+      body: 'Nudge the timing half a second at a time. The offset is saved for each song.',
+    },
+    minimal: {
+      title: 'Lyrics-only mode',
+      body: 'Hide the panel and keep the current and next lines over a transparent background.',
+      sample: ['Let it play, let it play again', 'let the lyrics find me awake'],
+    },
+    lrc: {
+      title: 'Your .lrc files',
+      body: 'Link a file of your own to any song. Voca keeps a copy on your PC and never publishes it.',
+    },
+    player: {
+      title: 'YouTube Music',
+      body: 'An extension for Chrome and Edge reads the player. The audio keeps coming from your browser.',
+    },
+    themes: {
+      title: 'Visual themes',
+      body: 'Voca has a single look today. We are exploring themes so the window can feel like yours.',
+      link: 'Try the concepts',
+    },
+  },
+  how: {
+    title: 'How it works',
+    steps: [
+      {
+        title: 'Install Voca',
+        body: 'Set up the desktop app, register it for your Windows user and load the extension in Chrome or Edge.',
+      },
+      {
+        title: 'Play your music',
+        body: 'Open YouTube Music in the browser and start a song. The Voca window shows up on its own.',
+      },
+      {
+        title: 'Enjoy the lyrics',
+        body: 'Voca finds the lyrics on LRCLIB and follows them line by line. If there are several versions, you choose.',
+      },
+    ],
+    more: 'See the installation steps',
+  },
+  customization: {
+    title: 'A window in your style',
+    body: 'Pick a theme and watch the colors, the backdrop, the transparency and the way each line is highlighted change.',
+    note: 'Classic is the real look of Voca. The others are visual concepts for this website: they are not available in the app yet.',
+    pickerLabel: 'Themes available in the demo',
+  },
+  community: {
+    title: 'Music connects us. So do lyrics.',
+    body: 'Let’s build a community where every song can have its best synced version.',
+    listLabel: 'What you will be able to do',
+    items: [
+      { title: 'Create an account', body: 'Optional: Voca will keep working without signing in.' },
+      {
+        title: 'Share authorized lyrics',
+        body: 'Your own, public domain, or shared with permission.',
+      },
+      { title: 'Create LRC files', body: 'An editor to sync lyrics line by line.' },
+      { title: 'Fix timings', body: 'Improve the sync of a song together.' },
+      { title: 'Rate versions', body: 'So the best sync is easy to find.' },
+      { title: 'Recognize contributions', body: 'Give credit to the people who contribute.' },
+    ],
+    status:
+      'None of this is available yet. The first step already exists: Voca Cloud, an optional shared catalog of references to lyrics.',
+    roadmap: 'See the roadmap',
+  },
+  download: {
+    title: 'Downloads',
+    statusTitle: 'There is no public installer yet',
+    statusBody:
+      'Voca is in development. Today it is installed from source, following the steps below. When an installer exists, it will be here.',
+    sourceCta: 'View the code on GitHub',
+    downloadCta: 'Download Voca',
+    version: 'Version',
+    versionNote: 'in development',
+    platform: 'Platform',
+    requirementsTitle: 'Requirements',
+    requirements: {
+      runtime: 'to run Voca',
+      browsers: 'with YouTube Music',
+      build: 'to build from source',
+      browserJoin: ' or ',
+      minVersion: 'or later',
+    },
+    installTitle: 'Installing from source',
+    steps: [
+      'Get the code and, in PowerShell, run {prepare} from the project folder.',
+      'Run {register} to register Voca for your Windows user.',
+      'In chrome://extensions or edge://extensions turn on Developer mode, choose Load unpacked and select the {extension} folder.',
+      'Open or reload YouTube Music and play a song.',
+    ],
+    installNote:
+      'Keep the folder in its final location: the browser stores the path to the executable.',
+    extensionTitle: 'Browser extension',
+    extensionBody:
+      'The extension for Chrome and Edge is not published in the stores yet. For now it is loaded by hand, in developer mode.',
+  },
+  footer: {
+    navLabel: 'Secondary navigation',
+    product: 'Product',
+    project: 'Project',
+    repository: 'Repository on GitHub',
+    roadmap: 'Roadmap',
+    docsSoon: 'Documentation',
+    independence:
+      'Voca is an independent project. It is not affiliated with or endorsed by YouTube Music, Google or LRCLIB. Trademarks belong to their owners.',
+  },
+  notFound: {
+    title: 'This page does not exist',
+    body: 'The link may be mistyped, or the section may not be published yet.',
+    back: 'Back to home',
+  },
+};

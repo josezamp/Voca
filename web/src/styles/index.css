@@ -1,0 +1,228 @@
+@import 'tailwindcss';
+
+/*
+ * Identidad de la landing. Los colores parten de la paleta de Voca y de la ventana
+ * de escritorio (desktop/LyricsWindow.xaml): lila #CDB8FA para las acciones y
+ * #F5EEFF para el foco, igual que en la app.
+ */
+@theme {
+  --color-ink: #0b0b10;
+  --color-surface: #16161f;
+  --color-raised: #1f1f2b;
+  --color-line: #2b2b3a;
+  --color-fg: #f5f5f7;
+  --color-muted: #92929f;
+  --color-soft: #c4c0d0;
+  --color-accent: #a78bfa;
+  --color-accent-strong: #7c3aed;
+  --color-lilac: #cdb8fa;
+  --color-lilac-ink: #261d37;
+  --color-focus: #f5eeff;
+
+  --font-sans: 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    background: var(--color-ink);
+    color: var(--color-fg);
+    color-scheme: dark;
+    scroll-padding-top: 5rem;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv11', 'ss03';
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  ::selection {
+    background: var(--color-accent-strong);
+    color: #fff;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+    }
+  }
+}
+
+/* ---------- Live Preview ---------- */
+/* Todo depende de variables --pv-* definidas por el tema en el contenedor. */
+
+.pv-stage {
+  background: var(--pv-stage);
+  transition: background-color 0.4s var(--ease-soft);
+}
+
+.pv-window {
+  container-type: inline-size;
+  color: var(--pv-text);
+  font-family: var(--pv-font);
+}
+
+.pv-window[data-minimal='true'] {
+  --pv-text: var(--pv-bare-text, #faf8ff);
+  --pv-unsung: #f5f0fa;
+  --pv-dim: #d6d0e2;
+}
+
+.pv-panel {
+  background: var(--pv-window);
+  border: 1px solid var(--pv-border);
+  border-radius: var(--pv-radius);
+  box-shadow: var(--pv-shadow);
+  backdrop-filter: var(--pv-blur);
+  transition:
+    opacity 0.3s var(--ease-soft),
+    border-radius 0.4s var(--ease-soft);
+}
+
+.pv-chrome {
+  transition:
+    opacity 0.3s var(--ease-soft),
+    visibility 0.3s;
+}
+
+.pv-window[data-minimal='true'] :is(.pv-panel, .pv-chrome) {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* Los versos entran y salen del rollo desvaneciéndose, sin cortes secos. */
+.pv-fade {
+  mask-image: linear-gradient(transparent, #000 20%, #000 80%, transparent);
+}
+
+.pv-lyrics {
+  font-size: min(var(--pv-size), 7cqw);
+  line-height: 1.18;
+  text-align: var(--pv-align);
+  will-change: transform;
+  transition: transform 0.6s var(--ease-soft);
+}
+
+.pv-line {
+  padding-block: 0.22em;
+  color: var(--pv-dim);
+  font-weight: var(--pv-weight);
+  /* Más ancho que la caja para que, ya reducido, el verso corte donde termina la ventana. */
+  width: calc(100% / 0.7);
+  margin-left: var(--pv-line-shift, 0);
+  opacity: 0.38;
+  transform: scale(0.7);
+  transform-origin: var(--pv-origin);
+  transition:
+    opacity 0.45s var(--ease-soft),
+    transform 0.45s var(--ease-soft),
+    color 0.45s var(--ease-soft);
+}
+
+.pv-line[data-state='next'] {
+  opacity: 0.85;
+}
+
+.pv-line[data-state='active'] {
+  width: 100%;
+  margin-left: 0;
+  color: var(--pv-text);
+  opacity: 1;
+  transform: none;
+}
+
+.pv-window[data-minimal='true'] .pv-line {
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.7);
+}
+
+.pv-window[data-minimal='true'] .pv-line:not([data-state='active'], [data-state='next']) {
+  opacity: 0;
+}
+
+/* Resaltado progresivo: el verso se llena de izquierda a derecha según su avance. */
+.pv-wipe {
+  background-image: linear-gradient(
+    90deg,
+    var(--pv-text) calc(var(--pv-progress, 0) * 100%),
+    var(--pv-unsung, var(--pv-text)) calc(var(--pv-progress, 0) * 100%)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Barra de progreso: input range nativo, accesible por teclado. */
+.pv-range {
+  appearance: none;
+  height: 1.5rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+.pv-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--color-lilac) var(--fill, 0%),
+    var(--color-line) var(--fill, 0%)
+  );
+}
+
+.pv-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-line);
+}
+
+.pv-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-lilac);
+}
+
+.pv-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--color-fg);
+  transition: transform 0.15s var(--ease-soft);
+}
+
+.pv-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-fg);
+}
+
+.pv-range:hover::-webkit-slider-thumb {
+  transform: scale(1.2);
+}

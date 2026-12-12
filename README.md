@@ -49,3 +49,7 @@ Después de compilar, `.\tests\Check-Window.ps1` abre el ejecutable real con una
 `dotnet run --project tests/wpf/SearchChecks.csproj` prueba en la ventana la selección de versiones, la elección automática de coincidencias confiables, los ajustes, la recuperación sin conexión, el menú, las preferencias de apariencia y la consulta a Voca Cloud con su respaldo en LRCLIB, usando catálogos de prueba.
 
 `dotnet run --project tests/api/Voca.Api.Tests.csproj` prueba la API con SQLite temporal y un LRCLIB simulado: registro, duplicados, concurrencia, versiones, fallas del proveedor, validación y límites. Con `VOCA_TEST_SQLSERVER` (una cadena de conexión a LocalDB, sin base) las mismas pruebas corren sobre SQL Server con las migraciones reales. `dotnet build Voca.slnx` compila todos los proyectos.
+
+### Voca.Web
+
+La web oficial (landing y demostración interactiva) vive en `web/`. Es un sitio estático independiente del resto de los proyectos. Para ejecutarla: `cd web`, `npm install` y `npm run dev`. Ver [web/README.md](web/README.md).
