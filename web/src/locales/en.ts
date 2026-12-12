@@ -173,13 +173,13 @@ export const en: Dictionary = {
     requirements: {
       runtime: 'to run Voca',
       browsers: 'with YouTube Music',
-      build: 'to build from source',
+      build: 'only to build from source',
       browserJoin: ' or ',
       minVersion: 'or later',
     },
-    installTitle: 'Installing from source',
+    installTitle: 'Installation',
     steps: [
-      'Get the code and, in PowerShell, run {prepare} from the project folder.',
+      'Download the package, extract it to its permanent location and open PowerShell in that folder.',
       'Run {register} to register Voca for your Windows user.',
       'In chrome://extensions or edge://extensions turn on Developer mode, choose Load unpacked and select the {extension} folder.',
       'Open or reload YouTube Music and play a song.',

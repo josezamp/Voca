@@ -182,13 +182,13 @@ export const es = {
     requirements: {
       runtime: 'para ejecutar Voca',
       browsers: 'con YouTube Music',
-      build: 'para compilar desde el código',
+      build: 'solo para compilar desde el código',
       browserJoin: ' o ',
       minVersion: 'o posterior',
     },
-    installTitle: 'Instalación desde el código',
+    installTitle: 'Instalación',
     steps: [
-      'Descargá el código y, en PowerShell, ejecutá {prepare} desde la carpeta del proyecto.',
+      'Descargá el paquete, extraelo en su ubicación definitiva y abrí PowerShell en esa carpeta.',
       'Ejecutá {register} para registrar Voca en tu usuario de Windows.',
       'En chrome://extensions o edge://extensions activá el Modo desarrollador, elegí Cargar descomprimida y seleccioná la carpeta {extension}.',
       'Abrí o recargá YouTube Music y reproducí un tema.',
