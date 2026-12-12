@@ -407,7 +407,7 @@ internal class Program
             Check(menu.Items.Select(i => i.Title).SequenceEqual(new[] { "Apariencia", "Solo letra", "Buscar letra", "Vincular .lrc", "Acerca de Voca", "Salir" }) &&
                 menu.Rows.Items.OfType<VocaMenuSeparator>().Count() == 3,
                 "el menú muestra solo las opciones con función real, separadas por grupo");
-            Check(menu.Items[4].Hint == "0.2.0" && LyricsWindow.AppVersion == typeof(LyricsWindow).Assembly.GetName().Version!.ToString(3),
+            Check(menu.Items[4].Hint == "0.3.0" && LyricsWindow.AppVersion == typeof(LyricsWindow).Assembly.GetName().Version!.ToString(3),
                 "Acerca de Voca informa la versión del ensamblado");
             Button Row(string title) => menu.RowButtons().Single(b => ((VocaMenuItem)b.DataContext).Title == title);
 

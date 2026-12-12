@@ -32,7 +32,7 @@ Para actualizar sobre una instalación en uso, cerrá la ventana de Voca antes d
 
 Para usar una carpeta de letras portable o aislada, definí `VOCA_LYRICS_DIRECTORY` antes de iniciar el navegador. Los archivos de esa carpeta se identifican por su ID de video.
 
-El cliente identifica sus solicitudes a LRCLIB con `Voca/0.2.0`. Para incluir un contacto real en el User-Agent, configurá `VOCA_LRCLIB_CONTACT` con la URL de tu proyecto o un correo antes de iniciar el navegador.
+El cliente identifica sus solicitudes a LRCLIB con `Voca/0.3.0`. Para incluir un contacto real en el User-Agent, configurá `VOCA_LRCLIB_CONTACT` con la URL de tu proyecto o un correo antes de iniciar el navegador.
 
 ### Voca Cloud (opcional)
 

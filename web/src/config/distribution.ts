@@ -12,7 +12,7 @@ export interface DistributionChannel {
 }
 
 export const distribution = {
-  version: '0.2.0',
+  version: '0.3.0',
   /** Instalador o paquete compilado de Voca Desktop. */
   desktop: { url: null } as DistributionChannel,
   /** Publicación de la extensión en las tiendas. Hoy se carga descomprimida. */

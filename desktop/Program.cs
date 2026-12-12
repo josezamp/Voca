@@ -21,7 +21,7 @@ internal static class Program
             BaseAddress = new Uri("https://lrclib.net/api/"), Timeout = TimeSpan.FromSeconds(12),
             MaxResponseContentBufferSize = 8 * 1024 * 1024
         };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("Voca/0.2.0");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Voca/0.3.0");
         if (Environment.GetEnvironmentVariable("VOCA_LRCLIB_CONTACT") is { Length: > 0 } contact &&
             System.Net.Http.Headers.ProductInfoHeaderValue.TryParse($"({contact})", out var info))
             http.DefaultRequestHeaders.UserAgent.Add(info);
@@ -30,7 +30,7 @@ internal static class Program
         using var cloudHttp = settings.Enabled ? new HttpClient {
             BaseAddress = settings.BaseAddress, Timeout = TimeSpan.FromSeconds(4), MaxResponseContentBufferSize = 1024 * 1024
         } : null;
-        cloudHttp?.DefaultRequestHeaders.UserAgent.ParseAdd("Voca/0.2.0");
+        cloudHttp?.DefaultRequestHeaders.UserAgent.ParseAdd("Voca/0.3.0");
         // Las preferencias de apariencia son globales y viven junto a window.txt, aparte de las letras y sus desfases.
         var appearance = new AppearanceService(
             new AppearanceStore(Path.Combine(custom ?? appData, "appearance.json"), AppearanceFonts.Exists), AppearanceFonts.Exists);
@@ -39,7 +39,7 @@ internal static class Program
         using var accountHttp = settings.Enabled ? new HttpClient {
             BaseAddress = settings.BaseAddress, Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 1024 * 1024
         } : null;
-        accountHttp?.DefaultRequestHeaders.UserAgent.ParseAdd("Voca/0.2.0");
+        accountHttp?.DefaultRequestHeaders.UserAgent.ParseAdd("Voca/0.3.0");
         static void Open(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
         using var account = accountHttp is null ? null : new AccountSession(
             new VocaAccountBackend(settings.BaseAddress!, accountHttp, Open),

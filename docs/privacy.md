@@ -17,7 +17,7 @@ Voca Cloud viene activado con la dirección de `appsettings.json`, junto a `Voca
 | `provider` (`youtube`) e ID del video | Identificar la grabación |
 | Título, artista, duración | Buscar candidatas |
 
-No envía archivos locales, desfases, posición de reproducción, historial, identificadores de instalación ni datos de la cuenta del navegador. La consulta de letras es anónima también con la sesión iniciada: no lleva el token de la cuenta. El User-Agent es `Voca/0.2.0`.
+No envía archivos locales, desfases, posición de reproducción, historial, identificadores de instalación ni datos de la cuenta del navegador. La consulta de letras es anónima también con la sesión iniciada: no lleva el token de la cuenta. El User-Agent es `Voca/0.3.0`.
 
 A LRCLIB, el escritorio le envía como hasta ahora el título y el artista al buscar, y el ID del registro elegido (por la persona o por la elección automática) al descargar una letra de Voca Cloud.
 
