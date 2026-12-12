@@ -156,7 +156,7 @@ export const es = {
     items: [
       {
         title: 'Crear una cuenta',
-        body: 'Opcional: Voca va a seguir funcionando sin iniciar sesión.',
+        body: 'Opcional: Voca funciona igual sin iniciar sesión.',
       },
       { title: 'Compartir letras autorizadas', body: 'Propias, de dominio público o con permiso.' },
       { title: 'Crear archivos LRC', body: 'Un editor para sincronizar línea por línea.' },
@@ -171,7 +171,7 @@ export const es = {
       { title: 'Reconocer aportes', body: 'Darle crédito a quienes contribuyen.' },
     ],
     status:
-      'Nada de esto está disponible todavía. El primer paso ya existe: Voca Cloud, un catálogo compartido y opcional de referencias a letras.',
+      'Los dos primeros pasos ya están hechos: Voca Cloud, un catálogo compartido y opcional de referencias a letras, y las cuentas, que ya forman parte de la aplicación aunque el registro todavía no está abierto. Compartir, corregir y valorar letras viene después.',
     roadmap: 'Ver el roadmap',
   },
   download: {

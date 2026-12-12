@@ -155,7 +155,7 @@ export const en: Dictionary = {
     body: 'Let’s build a community where every song can have its best synced version.',
     listLabel: 'What you will be able to do',
     items: [
-      { title: 'Create an account', body: 'Optional: Voca will keep working without signing in.' },
+      { title: 'Create an account', body: 'Optional: Voca works the same without signing in.' },
       {
         title: 'Share authorized lyrics',
         body: 'Your own, public domain, or shared with permission.',
@@ -166,7 +166,7 @@ export const en: Dictionary = {
       { title: 'Recognize contributions', body: 'Give credit to the people who contribute.' },
     ],
     status:
-      'None of this is available yet. The first step already exists: Voca Cloud, an optional shared catalog of references to lyrics.',
+      'The first two steps are done: Voca Cloud, an optional shared catalog of references to lyrics, and accounts, which are already part of the app although sign-up is not open yet. Sharing, fixing and rating lyrics come later.',
     roadmap: 'See the roadmap',
   },
   download: {
