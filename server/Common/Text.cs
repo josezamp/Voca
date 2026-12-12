@@ -46,3 +46,26 @@ public static class ContentHash
         return "sha256:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)));
     }
 }
+
+// Consultas a probar en orden contra un proveedor que exige que el artista coincida con el suyo: la literal,
+// con el artista principal («A, B y C» → «A») y con el título sin agregados entre paréntesis o corchetes.
+// Es la misma regla que usa el escritorio en su búsqueda directa.
+public static partial class SearchVariants
+{
+    public static (string Title, string Artist)[] For(string title, string artist)
+    {
+        title = title.Trim();
+        artist = artist.Trim();
+        var primary = Separators().Split(artist).FirstOrDefault(part => part.Trim().Length > 0)?.Trim() ?? artist;
+        var clean = Extras().Replace(title, " ").Trim();
+        if (clean.Length == 0) clean = title;
+        return new[] { (title, artist), (title, primary), (clean, primary) }.Distinct().ToArray();
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\s*[,;/&+]\s*|\s+(?:feat\.?|ft\.?|featuring|y|and|x|con|with)\s+",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex Separators();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\s*[\(\[][^\)\]]*[\)\]]")]
+    private static partial System.Text.RegularExpressions.Regex Extras();
+}

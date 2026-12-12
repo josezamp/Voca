@@ -59,7 +59,7 @@ tests/api/                          Voca.Api.Tests
 2. Buscar `TrackSource (Provider, ExternalId)`. Si no existe, crear `Track` + `TrackSource`. Ante una carrera, la restricción única decide y la solicitud perdedora relee la fila ganadora.
 3. Si el título o el artista recibidos no coinciden con los de la pista registrada, sumar uno a `MetadataConflictCount` y responder `metadataMismatch` sin candidatas ni llamadas externas.
 4. Si la última consulta a proveedores sigue vigente (14 días con candidatas, 24 h sin ellas), devolver lo guardado sin llamadas externas (`lyricsLookup: cached`).
-5. Si venció, consultar cada `ILyricsProvider` a través de `ProviderSearch`, que une búsquedas iguales en curso y recuerda el resultado 30 minutos por título y artista normalizados.
+5. Si venció, consultar cada `ILyricsProvider` a través de `ProviderSearch`, que une búsquedas iguales en curso y recuerda el resultado 30 minutos por título y artista normalizados. Si la consulta literal no trae nada, se reintenta con el artista principal («A, B y C» → «A») y luego con el título sin agregados entre paréntesis (`SearchVariants`), igual que el escritorio.
 6. Registrar cada candidata de forma idempotente: `Lyrics` por `(SourceType, Provider, ExternalId)`, `LyricsVersion` por hash y `TrackLyrics` por `(TrackId, LyricsId)`.
 7. Si un proveedor falla, la pista no queda marcada como consultada y la respuesta informa `deferred` o `unavailable`.
 

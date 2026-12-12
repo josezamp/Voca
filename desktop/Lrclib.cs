@@ -19,7 +19,19 @@ internal sealed class LrclibClient(HttpClient http)
 {
     private DateTimeOffset retryAfter;
 
+    // LRCLIB no encuentra nada si el artista no coincide con el suyo, por ejemplo «A, B y C» frente a «A».
+    // Si la búsqueda literal queda vacía se reintenta con el artista principal y luego sin los agregados del título.
     public async Task<LrclibTrack[]> FindAsync(string title, string artist, double? duration, CancellationToken token)
+    {
+        foreach (var (t, a) in AutoMatch.SearchVariants(title, artist))
+        {
+            var found = await SearchAsync(t, a, duration, token);
+            if (found.Length > 0) return found;
+        }
+        return [];
+    }
+
+    private async Task<LrclibTrack[]> SearchAsync(string title, string artist, double? duration, CancellationToken token)
     {
         if (DateTimeOffset.UtcNow < retryAfter) throw BackoffMessage();
         string query = "search?track_name=" + Uri.EscapeDataString(title.Trim());
@@ -76,13 +88,39 @@ internal static class AutoMatch
         // MinBy conserva el orden de la búsqueda cuando dos candidatas quedan a la misma distancia.
         return candidates
             .Where(c => c.Duration is > 0 && Math.Abs(c.Duration.Value - duration.Value) <= ToleranceSeconds &&
-                Normalize(c.TrackName) == wantedTitle && SameArtist(Normalize(c.ArtistName), wantedArtist))
+                Normalize(c.TrackName) == wantedTitle && SameArtist(c.ArtistName ?? "", artist))
             .MinBy(c => Math.Abs(c.Duration!.Value - duration.Value));
     }
 
-    // «Banda» coincide con «Banda, Invitada»: alcanza con que un nombre contenga al otro en palabras completas.
-    private static bool SameArtist(string a, string b) =>
-        a.Length > 0 && ($" {a} ".Contains($" {b} ", StringComparison.Ordinal) || $" {b} ".Contains($" {a} ", StringComparison.Ordinal));
+    // Consultas a probar en orden: la literal, con el artista principal y sin los agregados del título.
+    public static (string Title, string Artist)[] SearchVariants(string title, string artist)
+    {
+        title = title.Trim();
+        artist = artist.Trim();
+        string primary = PrimaryArtist(artist), clean = Extras.Replace(title, " ").Trim();
+        if (clean.Length == 0) clean = title;
+        return new[] { (title, artist), (title, primary), (clean, primary) }.Distinct().ToArray();
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex
+        Separators = new(@"\s*[,;/&+]\s*|\s+(?:feat\.?|ft\.?|featuring|y|and|x|con|with)\s+",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant),
+        Extras = new(@"\s*[\(\[][^\)\]]*[\)\]]");
+
+    // «Maria Becerra, El Alfa y XROSS» → «Maria Becerra».
+    private static string PrimaryArtist(string artist) =>
+        Separators.Split(artist).FirstOrDefault(part => part.Trim().Length > 0)?.Trim() ?? artist;
+
+    // «Banda» coincide con «Banda, Invitada»: alcanza con que un nombre contenga al otro en palabras completas
+    // o con que el artista principal sea el mismo, porque cada fuente escribe distinto a los invitados.
+    private static bool SameArtist(string candidate, string wanted)
+    {
+        string a = Normalize(candidate), b = Normalize(wanted);
+        if (a.Length == 0 || b.Length == 0) return false;
+        string first = Normalize(PrimaryArtist(candidate));
+        return $" {a} ".Contains($" {b} ", StringComparison.Ordinal) || $" {b} ".Contains($" {a} ", StringComparison.Ordinal) ||
+            (first.Length > 0 && first == Normalize(PrimaryArtist(wanted)));
+    }
 
     // Minúsculas, sin diacríticos y con los signos convertidos en espacios simples.
     private static string Normalize(string? value)
