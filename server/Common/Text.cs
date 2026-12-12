@@ -51,6 +51,30 @@ public static class ContentHash
     }
 }
 
+// Identificadores UUID v7 estrictamente crecientes dentro del proceso. Guid.CreateVersion7 solo ordena por
+// milisegundo: dos creados en el mismo instante quedan en orden aleatorio. Sirve cuando el orden de creación
+// tiene significado, como el de las candidatas que devuelve un proveedor.
+public static class SequentialIds
+{
+    private static readonly Lock Gate = new();
+    private static long last;
+
+    public static Guid Next()
+    {
+        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        lock (Gate) now = last = Math.Max(now, last + 1);
+        return Guid.CreateVersion7(DateTimeOffset.FromUnixTimeMilliseconds(now));
+    }
+
+    // Milisegundos del identificador: los primeros 48 bits de un UUID v7.
+    public static long Timestamp(Guid id)
+    {
+        Span<byte> bytes = stackalloc byte[16];
+        id.TryWriteBytes(bytes, bigEndian: true, out _);
+        return (long)(System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(bytes) >> 16);
+    }
+}
+
 // Consultas a probar en orden contra un proveedor que exige que el artista coincida con el suyo: la literal,
 // con el artista principal («A, B y C» → «A») y con el título sin agregados entre paréntesis o corchetes.
 // Es la misma regla que usa el escritorio en su búsqueda directa.

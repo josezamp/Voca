@@ -109,6 +109,9 @@ public sealed class CatalogQueries(VocaDbContext db)
             .ThenByDescending(l => l.LyricsVersion?.IsSynchronized == true)
             .ThenBy(l => l.DurationDifferenceMs ?? int.MaxValue)
             .ThenBy(l => l.CreatedAtUtc)
+            // Las candidatas de una misma búsqueda empatan en todo lo anterior: sin este desempate el orden dependía
+            // de cómo la base devolviera las filas. El identificador conserva el orden del proveedor.
+            .ThenBy(l => SequentialIds.Timestamp(l.Id)).ThenBy(l => l.Id)
             .Select(l => new LyricsCandidateResponse(l.LyricsId, l.LyricsVersionId, l.LyricsVersion?.VersionNumber,
                 l.Lyrics!.SourceType, l.Lyrics.Provider, l.Lyrics.ExternalId, l.LyricsVersion?.Format,
                 l.LyricsVersion?.IsSynchronized == true, l.LyricsVersion?.RevisionStatus, l.Lyrics.Title, l.Lyrics.Artist,

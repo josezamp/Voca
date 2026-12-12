@@ -155,7 +155,8 @@ public sealed class CatalogService(VocaDbContext db, IEnumerable<ILyricsProvider
         }
         await InsertOnceAsync(new TrackLyrics
         {
-            Id = Guid.CreateVersion7(), TrackId = track.Id, LyricsId = lyrics.Id, LyricsVersionId = version.Id,
+            // Creciente: conserva el orden en que el proveedor devolvió las candidatas (ver GetCandidatesAsync).
+            Id = SequentialIds.Next(), TrackId = track.Id, LyricsId = lyrics.Id, LyricsVersionId = version.Id,
             Status = AssociationStatus.AutomaticMatch, MatchMethod = TitleArtistSearch, DurationDifferenceMs = difference,
             CreatedAtUtc = now, UpdatedAtUtc = now
         }, () => db.TrackLyrics.FirstOrDefaultAsync(l => l.TrackId == track.Id && l.LyricsId == lyrics.Id, cancellationToken),

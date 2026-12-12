@@ -213,6 +213,18 @@ internal static class Checks
 
     private static async Task VersionChanges()
     {
+        await using (var ties = new Api())
+        {
+            long[] order = [9, 3, 7, 1, 8, 2, 6, 4];
+            ties.Lrclib.Respond = _ => Ok(Rows(order.Select(id => Row(id, "Tema", "Banda", "Disco " + id, 185, synced: "[00:00.00]Letra " + id)).ToArray()));
+            var client = ties.CreateClient();
+            string[] Ids(JsonObject response) => response["candidates"]!.AsArray().Select(c => c!["externalId"]!.GetValue<string>()).ToArray();
+            var fresh = Ids(await Resolve(client, "empates0001", "Tema", "Banda", 185_000));
+            var cached = Ids(await Resolve(client, "empates0001", "Tema", "Banda", 185_000));
+            var expected = order.Select(id => id.ToString()).ToArray();
+            Check(fresh.SequenceEqual(expected) && cached.SequenceEqual(expected),
+                "las candidatas empatadas conservan el orden del proveedor en cada consulta");
+        }
         await using var api = new Api();
         string content = Uno;
         api.Lrclib.Respond = _ => Ok(Rows(Row(2, "Tema", "Banda", "Estudio", 185, synced: content),
