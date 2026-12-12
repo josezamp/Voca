@@ -25,7 +25,11 @@ El sitio queda en `http://localhost:5273`.
 | `npm run build`     | Verifica tipos y genera `dist/`.         |
 | `npm run preview`   | Sirve `dist/` para revisarlo.            |
 
-`BrowserRouter` necesita que el servidor devuelva `index.html` para cualquier ruta. Hay que configurarlo en el hosting cuando se publique.
+`BrowserRouter` necesita que el servidor devuelva `index.html` para cualquier ruta. En IIS lo resuelve `public/web.config`, que también redirige a HTTPS.
+
+## Despliegue
+
+El sitio está publicado en `https://voca.lacasadelplan.com.ar`, en IIS detrás de Cloudflare. Los pasos están en [docs/deployment/voca-web.md](../docs/deployment/voca-web.md).
 
 ## Dependencias
 
