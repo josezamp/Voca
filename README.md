@@ -30,6 +30,8 @@ Para actualizar sobre una instalación en uso, cerrá la ventana de Voca antes d
 
 ## Desarrollo
 
+Para generar el ZIP de Chrome Web Store ejecutá `.\scripts\Empaquetar-Chrome.ps1`. El borrador de Voca ya tiene un ID propio. La [guía de distribución](docs/chrome-web-store.md) explica cómo comprobarlo y cómo registrar la versión de tienda con `.\scripts\Registrar-Voca.ps1 -ChromeWebStore`. Ese comando cambia el host de Chrome para el usuario de Windows. Para desarrollo seguí usando la instalación anterior con `artifacts\extension` y su clave local.
+
 Para usar una carpeta de letras portable o aislada, definí `VOCA_LYRICS_DIRECTORY` antes de iniciar el navegador. Los archivos de esa carpeta se identifican por su ID de video.
 
 El cliente identifica sus solicitudes a LRCLIB con `Voca/0.3.0`. Para incluir un contacto real en el User-Agent, configurá `VOCA_LRCLIB_CONTACT` con la URL de tu proyecto o un correo antes de iniciar el navegador.

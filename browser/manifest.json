@@ -1,15 +1,26 @@
 {
   "manifest_version": 3,
-  "name": "Voca · YouTube Music",
+  "name": "Voca",
+  "short_name": "Voca",
   "version": "0.3.0",
-  "description": "Muestra tus letras locales en una ventana flotante de Windows.",
+  "description": "Enjoy synchronized lyrics for your favorite songs on YouTube Music with Voca Desktop.",
   "minimum_chrome_version": "111",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAukYBnTHM5FlroqxSrTk/Q0/7zBWrDll8GlFlvVC5QysurpD9KTO/+y3F6FpWI3ZQrPg1s8cwASslqyUtQq5yOXXzzsQ5nZP7iXhmb8phD3G0O9b33dfRRBneSB+78X7h9vDFFwTLEWcw6LltpRrl6dKcG3Jyn3v6+OSvsCg2UKEQQtwrUoXlLgfxeckwY+GOLGqM+tDE2iODHcRDLvVbiuXMxl0QTyfJZei/zJgMj5bjU9gkf3fiU4OSeaohtMWBqsjzl3+Dvsz210r+M5w9qhVFA8ljkZIqoBMrLSyDFdsIyQ5Hbyn5zMdpd5uFv9KWvtL917NQ01FEtVvCYeQC+QIDAQAB",
   "permissions": [
     "nativeMessaging"
   ],
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
   "action": {
-    "default_title": "Abrir Voca"
+    "default_title": "Abrir Voca",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    }
   },
   "background": {
     "service_worker": "background.js"

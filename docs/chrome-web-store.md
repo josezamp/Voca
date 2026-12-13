@@ -1,0 +1,106 @@
+# Voca en Chrome Web Store
+
+## Estado del borrador
+
+El borrador de Voca tiene el Item ID **`hjgmcgedhgcahdnnefepliobgclidfif`**. La clave pública y el ID se conservan en [scripts/chrome-web-store.json](../scripts/chrome-web-store.json). Reutilizá este elemento para futuras versiones. La integración con el registro de Windows no requiere volver a subir el ZIP de la extensión. Sigue pendiente probar la instalación completa antes de enviar a revisión.
+
+## Generar y comprobar el ZIP
+
+Desde la raíz del repositorio, en Windows con PowerShell y Node.js 24 o posterior, ejecutá lo siguiente.
+
+```powershell
+node --test tests/browser.test.mjs tests/chrome-store.test.mjs tests/chrome-registration.test.mjs
+.\scripts\Empaquetar-Chrome.ps1
+```
+
+El script devuelve la ruta y el SHA-256 de **`artifacts/chrome/voca-chrome-extension.zip`**. Si falla, no uses una copia de una ejecución anterior. No hace falta compilar el escritorio, instalar paquetes de npm ni registrar el host.
+
+- `browser/build.mjs` genera el JavaScript de `youtube-music.ts` con Node y normaliza los saltos de línea. Usa una lista cerrada de fuentes. La opción interna `--store` omite la clave pública local solo en memoria. No lee ni modifica la carpeta de desarrollo.
+- `browser/store.mjs` comprueba el perfil MV3 de Voca, la versión de tres componentes, el permiso, los scripts, los sitios, los iconos PNG (tamaño, formato, CRC y datos comprimidos) y la sintaxis de los scripts. Rechaza archivos extra, rutas faltantes e indicadores comunes de credenciales y código remoto. Revisá los cambios de código y del perfil en cada entrega. Los patrones de búsqueda no detectan todos los secretos ni sustituyen la revisión de Google.
+- PowerShell genera el ZIP con orden y fechas fijos, lo vuelve a abrir y compara nombres y bytes antes de reemplazar la salida. Para reproducir el hash usá las mismas versiones de Node, PowerShell y .NET. Windows PowerShell 5.1 y PowerShell 7 pueden escribir distintas cabeceras ZIP con el mismo contenido.
+
+El ZIP contiene ocho archivos, con `manifest.json` en la raíz según la [guía de preparación de Chrome](https://developer.chrome.com/docs/webstore/prepare).
+
+```text
+manifest.json
+background.js
+relay.js
+youtube-music.js
+icons/16.png
+icons/32.png
+icons/48.png
+icons/128.png
+```
+
+Quedan fuera TypeScript, pruebas, herramientas de build, ejecutables, scripts de instalación, configuraciones, registros, secretos y archivos temporales. Los PNG provienen de [favicon.svg](../web/public/favicon.svg). El de 128 px tiene 96 px de dibujo centrado con 16 px de margen transparente por lado, según la [guía de imágenes](https://developer.chrome.com/docs/webstore/images).
+
+## Auditoría de la extensión
+
+Nombre y nombre corto **Voca**. Descripción **Enjoy synchronized lyrics for your favorite songs on YouTube Music with Voca Desktop.** Se conserva el mínimo de Chrome 111. El escritorio WPF, la API de `server/` y el sitio de `web/` se distribuyen por separado.
+
+| Declaración | Uso y justificación |
+| --- | --- |
+| `permissions: ["nativeMessaging"]` | Único permiso de API. El worker conecta con `ar.voca.desktop` para sincronizar la ventana nativa y reabrirla desde el icono. |
+| `host_permissions` | Ausente. La extensión no necesita solicitudes de red, lectura de pestañas ni inyección programática. |
+| `content_scripts.matches` | Ambos scripts solo en `https://music.youtube.com/*`, documento principal. Se necesita acceso continuo al reproductor, incluso con la pestaña en segundo plano. El patrón puede generar una advertencia de acceso al sitio. |
+| `relay.js` | Mundo aislado, `document_start`. Escucha eventos de reproducción, limita el JSON a 4096 caracteres y abre el puerto de la extensión. Pide el estado al reconectar. |
+| `youtube-music.js` | Mundo `MAIN`, `document_idle`. Lee los métodos del reproductor y eventos multimedia para detectar la pista y su tiempo incluso con reproducción continua. |
+
+No se encontraron permisos sobrantes. No se usan `tabs`, `storage`, `scripting`, `<all_urls>`, recursos web accesibles ni excepciones a la política de seguridad predeterminada. Los tres scripts están incluidos en el paquete. No se encontró descarga o ejecución de JavaScript o WASM externo, evaluación dinámica ni instrucciones remotas. Las consultas de letras son operaciones de datos del escritorio. Ver [scripts de contenido](https://developer.chrome.com/docs/extensions/reference/manifest/content-scripts) y [código alojado remotamente](https://developer.chrome.com/docs/extensions/develop/migrate/remote-hosted-code).
+
+### Worker y mensajes nativos
+
+`background.js` registra los eventos al iniciar, filtra nombre del puerto, URL y marco, valida los campos de reproducción y prioriza la pestaña que empezó a reproducir más recientemente entre las activas. Al cerrarla recupera otra pestaña o emite `idle`. El estado vive en memoria. La [conexión nativa mantiene activo el worker](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle). Si se corta, suspende los reintentos en esa instancia hasta un clic. Un error muestra `!`. El clic vuelve a conectar y solicita el estado a cada pestaña.
+
+El proceso recibe JSON UTF-8 por entrada estándar con longitud de 4 bytes. `desktop/NativeInput.cs` limita el mensaje a 16 KiB. `desktop/Playback.cs` verifica el protocolo v1, el origen lógico `youtube-music` y los valores de la pista. `desktop/Program.cs` gestiona el cierre del canal. El ID del video de 11 caracteres no es el ID de la extensión.
+
+## Primera carga manual como borrador (ya realizada)
+
+1. Entrá al [panel de desarrolladores](https://chrome.google.com/webstore/devconsole) con la cuenta habilitada y revisá el editor seleccionado. Si ya existe un borrador de Voca, abrilo para conservar su ID.
+2. Solo para la primera carga, elegí **Add new item**, seleccioná `artifacts/chrome/voca-chrome-extension.zip` y pulsá **Upload**. Esperá la validación del paquete. La [carga y el envío a revisión son pasos separados](https://developer.chrome.com/docs/webstore/publish).
+3. Copiá el **Item ID** del elemento recién creado. Es el ID oficial que se debe conservar para futuras versiones. No uses el ID de una extracción local del ZIP.
+4. En **Package → View public key**, copiá el contenido Base64 entre las líneas de inicio y fin de la clave pública, sin encabezados, espacios ni saltos de línea. Guardalo junto al Item ID para la siguiente etapa. Seguí la [guía de Chrome para la clave pública](https://developer.chrome.com/docs/extensions/reference/manifest/key).
+5. Dejá el elemento como borrador. **Detenete antes de Submit for Review**. Desactivar la publicación automática tampoco autoriza el envío a revisión. En futuras cargas del mismo elemento aumentá la versión según la estrategia de Voca.
+
+## Registro de Voca Desktop
+
+Para distribuir Desktop con la extensión de tienda, incluí en el paquete de Windows `scripts/Registrar-Voca.ps1` y `scripts/chrome-web-store.json` junto a la carpeta `artifacts/desktop` con Voca.exe y sus dependencias. El modo tienda no necesita Node ni la carpeta de la extensión local. Estos dos archivos de registro no se incluyen en el ZIP de Chrome.
+
+Desde la raíz del paquete, verificá primero el destino sin modificar el registro.
+
+```powershell
+.\scripts\Registrar-Voca.ps1 -ChromeWebStore -WhatIf
+```
+
+En un usuario de Windows de prueba con Desktop instalado, ejecutá `.\scripts\Registrar-Voca.ps1 -ChromeWebStore` para activar la tienda. Chrome admite una ruta por nombre de host para ese usuario, compartida por sus perfiles. El modo tienda reemplaza la referencia de Chrome al host local. No modifica la clave de Edge. Para volver al modo descomprimido de Chrome ejecutá `.\scripts\Registrar-Voca.ps1 -Browser Chrome` con `artifacts/extension` disponible. Sin parámetros, el script registra el modo local en ambos navegadores.
+
+| Ubicación | Estado actual |
+| --- | --- |
+| `browser/manifest.json` y `artifacts/extension/manifest.json` | La clave pública de desarrollo fija el ID local `jpopblnfnakijaigpjeleoibppebpegi`. El ZIP de tienda omite `key`. |
+| `scripts/Preparar-Voca.ps1` | Ejecuta el build de desarrollo y publica Desktop localmente. No contiene un ID fijo. |
+| `scripts/Registrar-Voca.ps1` | Calcula SHA-256 de la clave pública DER, toma los primeros 16 bytes y convierte cada dígito hexadecimal a las letras de `a` a `p`. En modo tienda verifica que coincida con el Item ID antes de escribir. |
+| `artifacts/desktop/ar.voca.desktop.json` | Manifiesto generado con `allowed_origins` limitado al origen exacto de desarrollo, incluida la barra final. Volver a ejecutar el registro lo sobrescribe. |
+| `artifacts/desktop/ar.voca.desktop.chrome-store.json` | Manifiesto generado solo con `-ChromeWebStore`. El único origen permitido es `chrome-extension://hjgmcgedhgcahdnnefepliobgclidfif/`. |
+| Registro del usuario | `HKCU\Software\Google\Chrome\NativeMessagingHosts\ar.voca.desktop` apunta al manifiesto del modo seleccionado. `HKCU\Software\Microsoft\Edge\NativeMessagingHosts\ar.voca.desktop` se configura solo en modo local. |
+| Worker y ejecutable | El worker conoce el nombre del host. El navegador aplica la lista de orígenes. No hay ID de extensión incrustado en el C# ni en los scripts de contenido. |
+| Instalación, web y documentación | No hay instalador definitivo. El [README](../README.md) documenta la carga local. `web/src/config/distribution.ts` tiene los enlaces de las tiendas en `null`. No hay otro ID configurado en el proyecto. |
+
+**Pendiente para distribución.** Verificar el registro en Windows, la conexión real, las actualizaciones y la desinstalación. Incorporar estos pasos al instalador futuro. Activar el enlace web solamente cuando haya una ficha pública. Ver [Native Messaging en Windows](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging).
+
+## Validación local de 0.3.0
+
+- Pasaron siete pruebas de Node, incluidas la correspondencia de la clave pública con el ID y la simulación del registro de Windows en ambos modos. Un lector ZIP independiente verificó los CRC y comparó los ocho archivos con el build local, descontando únicamente `key`.
+- En un perfil aislado de Chromium se cargó una copia del ZIP descomprimido con la clave pública de tienda en `manifest.key`. El identificador de ejecución del worker coincidió con el del borrador. El ZIP de tienda y el manifiesto de desarrollo siguen intactos.
+- Con Node 24.22.1, dos ejecuciones por versión de PowerShell dieron el mismo hash en cada entorno. Los archivos extraídos coincidieron byte por byte entre 5.1 y 7.7. El ZIP generado con 7.7 ocupó 17 183 bytes y su SHA-256 fue `1d63a9f267a509cfa131008c760f32c1f3e64ede349e32ac186f214269491e8c`.
+- Chromium 156 cargó el ZIP extraído y el build de desarrollo en perfiles aislados. Con un reproductor simulado en el origen de YouTube Music, ambos informaron la pausa a 1250 ms. En otro dominio no se abrió sesión. El build local conectó con Desktop y el ZIP mostró el aviso de host no autorizado. Falta probar con YouTube Music real y la identidad de tienda.
+- Compilaron los seis proyectos, con una advertencia CS8602 en `tests/api/RatingChecks.cs`. Pasaron CoreChecks, SearchChecks y la prueba de ventana con mensajes nativos. Se comprobó la correspondencia entre la clave local y el origen registrado sin modificar el registro.
+
+## Pruebas y riesgos antes de revisión
+
+Para verificar hoy el canal usá la instalación de desarrollo del [README](../README.md). Cargar el ZIP extraído permite comprobar el manifiesto y los scripts, pero el navegador puede asignar un ID dependiente de la ruta que el host actual rechazará. No cambies el registro para autorizar ese ID.
+
+- Ejecutá `dotnet build Voca.slnx`, `dotnet run --project tests/CoreChecks.csproj` y `dotnet run --project tests/wpf/SearchChecks.csproj`. Con Desktop ya compilado en `artifacts/desktop`, ejecutá `.\tests\Check-Window.ps1` en Windows PowerShell para probar la ventana real por entrada nativa.
+- **Dependencia de Desktop y funcionalidad mínima.** Antes de enviar, probar en un equipo limpio con el origen oficial y YouTube Music real. Incluir en la ficha los requisitos de Windows x64, .NET Desktop Runtime 10 y Voca Desktop, un medio de instalación verificable y pasos para el revisor. Mostrar la sincronización, la pausa, los saltos, el cambio de pestaña, el cierre y la recuperación. Probar también sin el host. Un icono con `!` sin instrucciones puede parecer una extensión rota.
+- **Datos de reproducción.** Alinear la ficha, la interfaz y el formulario de privacidad con [los flujos de datos](privacy.md). Explicar el propósito único, los datos de la pista y su transferencia local, las búsquedas de Desktop en Voca Cloud (activo por defecto) y LRCLIB. Publicar una política accesible, declarar el uso limitado y verificar la información destacada y el consentimiento previo a la instalación. No declarar que todo permanece en el equipo.
+- **Integridad de la página.** El sitio puede alterar el mundo `MAIN` o emitir eventos sintéticos. Mantener los límites y validaciones del puente. Probar cambios de reproductor, navegación interna, anuncios y pausas largas. El DOM de YouTube Music puede cambiar.
+- **Ficha, marca y contenido.** Preparar capturas reales con material autorizado, imágenes promocionales, soporte, distribución y justificaciones de permisos. Evitar sugerir afiliación con YouTube o Google. Revisar los derechos de uso de las letras y las [políticas del programa](https://developer.chrome.com/docs/webstore/program-policies/policies) antes de solicitar revisión.

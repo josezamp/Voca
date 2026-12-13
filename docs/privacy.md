@@ -1,5 +1,11 @@
 # Privacidad y almacenamiento de letras
 
+## Qué lee la extensión
+
+Solo en el documento principal de `https://music.youtube.com/`, Voca observa el reproductor para sincronizar la letra. Lee el ID del video, título, artista, duración, posición, velocidad y estado de reproducción. Si falta el ID en los metadatos puede extraerlo del enlace del reproductor. Selecciona una pestaña en memoria y envía esos datos al proceso local de Voca Desktop mediante Native Messaging. Cuando no hay una pista activa le indica que está inactivo.
+
+La extensión no guarda un historial ni envía el audio, la URL completa, cookies o credenciales. No realiza solicitudes de red propias. Las búsquedas de letras que puede iniciar el escritorio se detallan más abajo.
+
 ## Lo que queda en tu PC
 
 - Letras vinculadas (`.lrc`) y desfases (`.offset`) en `%LOCALAPPDATA%\Voca\Lyrics\youtube-music`, o en `VOCA_LYRICS_DIRECTORY`.
