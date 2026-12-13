@@ -44,11 +44,18 @@ internal partial class LyricsWindow : Window
     private AppearanceWindow? appearancePanel;
     private readonly AccountSession? account;
     private readonly Action<Uri> openPage;
+    private readonly Action<string> openFolder;
     private readonly VocaMenuItem[] fixedItems;
     private AccountWindow? accountPanel;
     // Voca Ratings es opcional: sin Voca Cloud no hay cliente y el menú queda como siempre.
     private readonly VocaRatingsClient? ratings;
     private RatingWindow? ratingPanel;
+    private readonly PrivacyService privacy;
+    private readonly LyricsStorage storage;
+    private PrivacyWindow? privacyPanel;
+    private VocaMenuItem[] ratingItems = [];
+    // Tema cuya letra se borró desde Privacidad: no se vuelve a buscar sola hasta que cambie la canción.
+    private string? cleared;
     internal const string StarIcon = "M8,1.5 L10,6 L15,6.5 L11.2,9.8 L12.4,14.5 L8,12 L3.6,14.5 L4.8,9.8 L1,6.5 L6,6 Z",
         FlagIcon = "M3,15 V2 H12 L10,5 L12,8 H3";
 
@@ -58,9 +65,12 @@ internal partial class LyricsWindow : Window
 
     public LyricsWindow(LocalLyrics library, LrclibClient client, string? boundsFile = null, VocaCloudClient? cloud = null,
         AppearanceService? appearance = null, AccountSession? account = null, Action<Uri>? openPage = null,
-        VocaRatingsClient? ratings = null)
+        VocaRatingsClient? ratings = null, PrivacyService? privacy = null, Action<string>? openFolder = null)
     {
         InitializeComponent();
+        this.privacy = privacy ?? new PrivacyService();
+        this.openFolder = openFolder ?? (path => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose());
+        storage = new LyricsStorage(library.Folder);
         this.account = account;
         this.ratings = ratings;
         this.openPage = openPage ?? (uri => Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose());
@@ -79,9 +89,10 @@ internal partial class LyricsWindow : Window
         lyricsOnlyItem = new(VocaMenuGroup.Apariencia, "Solo letra",
             "M1,9 Q9,-3 17,9 Q9,21 1,9 Z M11.5,9 A2.5,2.5 0 1 1 6.5,9 A2.5,2.5 0 1 1 11.5,9 Z", new RelayCommand(ToggleLyricsOnly));
         bool hasTrack() => clock.Frame.Id is not null;
+        bool canSearch() => clock.Frame.Id is not null && this.privacy.Lrclib;
         // Valorar y reportar solo tienen sentido con una letra en uso. Nunca se ofrecen solos: están en el menú.
         bool hasLyrics() => clock.Frame.Id is not null && lyrics.Count > 0;
-        VocaMenuItem[] ratingItems = ratings is null ? [] :
+        ratingItems = ratings is null ? [] :
         [
             new(VocaMenuGroup.Letras, "Valorar letra actual", StarIcon, new RelayCommand(() => ShowRating(RatingMode.Rate), hasLyrics)),
             new(VocaMenuGroup.Letras, "Reportar un problema", FlagIcon, new RelayCommand(() => ShowRating(RatingMode.Report), hasLyrics))
@@ -92,10 +103,13 @@ internal partial class LyricsWindow : Window
                 "M8,1.5 C8,1.5 3,7 3,10.2 A5,5 0 0 0 13,10.2 C13,7 8,1.5 8,1.5 Z", new RelayCommand(ShowAppearance)),
             lyricsOnlyItem,
             new(VocaMenuGroup.Letras, "Buscar letra", "M10,5.5 A4.5,4.5 0 1 1 1,5.5 A4.5,4.5 0 1 1 10,5.5 M9,9 L13,13",
-                new RelayCommand(FindLyrics, hasTrack)),
+                new RelayCommand(FindLyrics, canSearch)),
             new(VocaMenuGroup.Letras, "Vincular .lrc", "M3,1 H9 L13,5 V15 H3 Z M9,1 V5 H13 M6,9 H10 M6,12 H10",
                 new RelayCommand(ImportLyrics, hasTrack)),
             .. ratingItems,
+            new(VocaMenuGroup.Configuracion, "Privacidad",
+                "M8,1.5 L13.5,3.5 V8 C13.5,11.4 11,13.6 8,14.6 C5,13.6 2.5,11.4 2.5,8 V3.5 Z M5.8,8 L7.4,9.6 L10.3,6.5",
+                new RelayCommand(ShowPrivacy)),
             new(VocaMenuGroup.Aplicacion, "Acerca de Voca", "M8,1 A7,7 0 1 1 7.99,1 Z M8,7.2 V11.5 M8,4.5 V4.6",
                 new RelayCommand(ShowAbout)) { Hint = AppVersion },
             // Cerrar la ventana principal termina el proceso (ShutdownMode.OnMainWindowClose): Salir hace lo mismo.
@@ -103,6 +117,7 @@ internal partial class LyricsWindow : Window
         ];
         BuildMenu();
         if (account is not null) account.Changed += BuildMenu;
+        this.privacy.Changed += PrivacyChanged;
         SetLyricsOnly(lyricsOnly);
         for (int i = 0; i < PastCount; i++) PastLines.Children.Add(RollLine());
         for (int i = 0; i < LaterCount; i++) LaterLines.Children.Add(RollLine());
@@ -111,6 +126,7 @@ internal partial class LyricsWindow : Window
         LocationChanged += (_, _) => QueueSaveBounds();
         Closing += (_, _) => { boundsSaver.Stop(); SaveBounds(); };
         Closed += (_, _) => { Follow(false); ReleaseSearch(); this.appearance.Changed -= ApplyAppearance;
+            this.privacy.Changed -= PrivacyChanged;
             if (this.account is not null) this.account.Changed -= BuildMenu;
         };
         Receive(PlaybackFrame.Idle);
@@ -121,6 +137,7 @@ internal partial class LyricsWindow : Window
         if (clock.Frame.Id != frame.Id)
         {
             ReleaseSearch();
+            cleared = null;
             loadError = null;
             lyrics = Lyrics.Empty;
             delayMs = 0;
@@ -137,22 +154,78 @@ internal partial class LyricsWindow : Window
             CommandManager.InvalidateRequerySuggested();
         }
         clock.Update(frame);
-        if (frame.Id is not null && lyrics.Count == 0 && loadError is null &&
-            search is null && frame.Title.Length > 0 && frame.Title != frame.Id)
-        {
-            var session = GetSearch();
-            autoPick = true;
-            _ = session.RunAsync(frame.Title, frame.Artist, frame.DurationSeconds, debounce: true, track: frame, latest: () => clock.Frame);
-        }
+        StartAutoSearch();
         // La duración puede llegar después que los resultados: se reintenta con cada cuadro hasta decidir.
         AutoSelect();
         Track.Text = frame.Id is null ? "YouTube Music" : string.Join(" · ", new[] { frame.Title, frame.Artist }.Where(s => s.Length > 0));
-        FindButton.IsEnabled = ImportButton.IsEnabled = frame.Id is not null;
+        ImportButton.IsEnabled = frame.Id is not null;
+        FindButton.IsEnabled = frame.Id is not null && privacy.Lrclib;
         Footer.DataContext = frame;
         Status.Text = frame.State switch
         {
             "playing" => "En reproducción", "paused" => "En pausa", "waiting" => "Cargando audio", _ => "En espera"
         };
+        Refresh();
+    }
+
+    // Busca sola la letra de un tema que no tiene una guardada. Solo si la persona lo permite en Privacidad.
+    private void StartAutoSearch()
+    {
+        var frame = clock.Frame;
+        if (!privacy.AutoSearch || frame.Id is null || frame.Id == cleared || lyrics.Count > 0 || loadError is not null ||
+            search is not null || frame.Title.Length == 0 || frame.Title == frame.Id) return;
+        var session = GetSearch();
+        autoPick = true;
+        _ = session.RunAsync(frame.Title, frame.Artist, frame.DurationSeconds, debounce: true, track: frame, latest: () => clock.Frame);
+    }
+
+    // Un cambio en Privacidad vale en el acto: se cancela lo que ya no está permitido y se retoma lo que sí.
+    private void PrivacyChanged()
+    {
+        // Sin LRCLIB no queda búsqueda posible; sin búsqueda automática se suelta la que nadie pidió.
+        if (search is not null && (!privacy.Lrclib || (!privacy.AutoSearch && picker is null && lyrics.Count == 0)))
+            ReleaseSearch();
+        if (!privacy.Community) ratingPanel?.Close();
+        BuildMenu();
+        FindButton.IsEnabled = clock.Frame.Id is not null && privacy.Lrclib;
+        CommandManager.InvalidateRequerySuggested();
+        StartAutoSearch();
+        RenderLyrics();
+    }
+
+    private void ShowPrivacy()
+    {
+        if (privacyPanel is not null) { privacyPanel.Activate(); return; }
+        var model = new PrivacyViewModel(privacy, storage, appearance, account, openPage, openFolder, ShowAccount, ReloadLyrics);
+        privacyPanel = new PrivacyWindow(model) { Owner = this };
+        privacyPanel.Closed += (_, _) => privacyPanel = null;
+        privacyPanel.Show();
+    }
+
+    // Tras borrar archivos desde Privacidad: vuelve a leer del disco la letra y el desfase del tema que suena.
+    internal void ReloadLyrics()
+    {
+        if (clock.Frame.Id is not { } id) return;
+        bool had = lyrics.Count > 0;
+        loadError = null;
+        try
+        {
+            lyrics = library.Load(id);
+            delayMs = library.ReadDelay(id);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            lyrics = Lyrics.Empty;
+            delayMs = 0;
+            loadError = "No se pudo leer el .lrc vinculado.";
+        }
+        if (had && lyrics.Count == 0)
+        {
+            // La persona acaba de borrarla: no se la vuelve a descargar por su cuenta.
+            cleared = id;
+            ReleaseSearch();
+        }
+        CommandManager.InvalidateRequerySuggested();
         Refresh();
     }
 
@@ -191,8 +264,9 @@ internal partial class LyricsWindow : Window
         else
         {
             current = loadError ?? (search is not null && ReferenceEquals(autoLoading, search) ? "Cargando la letra…" :
-                search?.Results.Length > 0 ? "Elegí una versión en Buscar letra" : "Buscá una letra o vinculá un .lrc");
-            next = search?.Message ?? "";
+                search?.Results.Length > 0 ? "Elegí una versión en Buscar letra" :
+                privacy.Lrclib ? "Buscá una letra o vinculá un .lrc" : "Vinculá un .lrc para ver la letra");
+            next = search?.Message ?? (privacy.Lrclib ? "" : LyricsSearch.Disabled);
         }
         if (rolled is null && Current.Text == current && NextLine.Text == next) return;
         if (rolled is not null) ShowMessageLayout();
@@ -318,7 +392,9 @@ internal partial class LyricsWindow : Window
     private void BuildMenu()
     {
         const string person = "M8,8 A3.5,3.5 0 1 1 8.01,8 Z M1.5,15 C1.5,11 4.5,10 8,10 C11.5,10 14.5,11 14.5,15";
-        if (account is null) { MainMenu.Items = fixedItems; return; }
+        // Valorar y reportar dependen de Voca Cloud: desactivado en Privacidad, no se ofrecen.
+        var shown = privacy.Community ? fixedItems : fixedItems.Except(ratingItems).ToArray();
+        if (account is null || !privacy.Account) { MainMenu.Items = shown; return; }
         VocaMenuItem[] items = account.State switch
         {
             AccountState.Authenticating =>
@@ -345,7 +421,7 @@ internal partial class LyricsWindow : Window
                 }
             ]
         };
-        MainMenu.Items = [.. fixedItems, .. items];
+        MainMenu.Items = [.. shown, .. items];
     }
 
     private void ShowAccount()
@@ -360,7 +436,7 @@ internal partial class LyricsWindow : Window
     private void ShowRating(RatingMode mode)
     {
         var track = clock.Frame;
-        if (ratings is null || track.Id is null || lyrics.Count == 0) return;
+        if (ratings is null || !privacy.Community || track.Id is null || lyrics.Count == 0) return;
         ratingPanel?.Close();
         // Si la ventana actualiza la letra guardada, se muestra la nueva sin cambiar de tema ni de desfase.
         var panel = new RatingWindow(mode, track, library, ratings, cloud, client, updated =>
@@ -369,7 +445,7 @@ internal partial class LyricsWindow : Window
             lyrics = updated;
             loadError = null;
             Refresh();
-        }) { Owner = this };
+        }, privacy) { Owner = this };
         ratingPanel = panel;
         panel.Closed += (_, _) => { if (ReferenceEquals(ratingPanel, panel)) ratingPanel = null; };
         panel.Show();
@@ -473,7 +549,7 @@ internal partial class LyricsWindow : Window
     {
         if (search is null)
         {
-            search = new LyricsSearch(client, cloud);
+            search = new LyricsSearch(client, cloud, privacy);
             search.Changed += SearchChanged;
         }
         return search;
@@ -490,7 +566,8 @@ internal partial class LyricsWindow : Window
     private async void AutoSelect()
     {
         var track = clock.Frame;
-        if (!autoPick || search is not { Results.Length: > 0 } session || track.Id is null || track.DurationSeconds is null) return;
+        if (!autoPick || !privacy.AutoSearch || search is not { Results.Length: > 0 } session || track.Id is null ||
+            track.DurationSeconds is null) return;
         autoPick = false;
         if (AutoMatch.Pick(session.Results, track.Title, track.Artist, track.DurationSeconds) is not { } best) return;
         autoLoading = session;
@@ -533,7 +610,7 @@ internal partial class LyricsWindow : Window
     private void FindLyrics()
     {
         var track = clock.Frame;
-        if (track.Id is null) return;
+        if (track.Id is null || !privacy.Lrclib) return;
         if (picker is not null) { picker.Activate(); return; }
         // Al abrir el selector la persona toma la decisión: ya no se elige sola.
         autoPick = false;

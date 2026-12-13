@@ -25,6 +25,7 @@ internal partial class RatingWindow : Window
     private readonly VocaCloudClient? cloud;
     private readonly LrclibClient lrclib;
     private readonly Action<Lyrics>? replaced;
+    private readonly PrivacyService? privacy;
     private readonly CancellationTokenSource life = new();
     private readonly Button[] stars = new Button[5];
     private LyricsOrigin origin;
@@ -37,9 +38,10 @@ internal partial class RatingWindow : Window
     private int epoch;
 
     public RatingWindow(RatingMode mode, PlaybackFrame track, LocalLyrics library, VocaRatingsClient ratings,
-        VocaCloudClient? cloud, LrclibClient lrclib, Action<Lyrics>? replaced = null)
+        VocaCloudClient? cloud, LrclibClient lrclib, Action<Lyrics>? replaced = null, PrivacyService? privacy = null)
     {
         InitializeComponent();
+        this.privacy = privacy;
         (this.mode, this.track, this.library, this.ratings, this.cloud, this.lrclib, this.replaced) =
             (mode, track, library, ratings, cloud, lrclib, replaced);
         bool rate = mode == RatingMode.Rate;
@@ -251,6 +253,13 @@ internal partial class RatingWindow : Window
         {
             // Invitado: el inicio de sesión sigue en el navegador y la ventana se actualiza sola al terminar.
             if (ratings.Account is { State: AccountState.Guest or AccountState.SessionExpired } account) _ = account.SignInAsync();
+            return;
+        }
+        // Identificar y actualizar consultan el catálogo, que a su vez busca en LRCLIB, y descargan de LRCLIB.
+        if (privacy is { Catalog: false })
+        {
+            notice = "Para identificar o actualizar esta letra activá Voca Cloud y LRCLIB en Privacidad.";
+            Render();
             return;
         }
         await RunAsync(_ => outdated ? UpdateAsync() : IdentifyAsync());

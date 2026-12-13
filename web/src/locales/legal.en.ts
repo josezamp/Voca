@@ -20,7 +20,7 @@ export const legalEn: typeof legalEs = {
   privacy: {
     title: 'Privacy Policy',
     description:
-      'Learn what data Voca uses to sync lyrics, what stays on your PC, how to disable Voca Cloud and how to exercise your rights.',
+      'Learn what data Voca uses to sync lyrics, what stays on your PC, how to disable Voca Cloud and LRCLIB and how to exercise your rights.',
     intro:
       'You can view lyrics without creating an account. Syncing happens on your PC. To find lyrics, Voca Desktop may contact Voca Cloud and LRCLIB.',
     sections: {
@@ -43,8 +43,8 @@ export const legalEn: typeof legalEs = {
         title: 'Files on your PC',
         paragraphs: [
           'The %LOCALAPPDATA%\\Voca\\Lyrics\\youtube-music folder holds downloaded lyrics and copies of imported files (.lrc), timing offsets (.offset) and, for downloads, provider references, identifiers and content fingerprints or hashes (.json). File names can reveal the associated video.',
-          'In %LOCALAPPDATA%\\Voca, appearance.json stores your theme, font, colors and other settings. The window.txt file stores window size, position and mode. If you sign in, account.bin holds your refresh token, username and display name, protected with DPAPI for your Windows user. The access token stays in memory.',
-          'If you set VOCA_LYRICS_DIRECTORY, look for all these files in that folder. To remove them, sign out and quit Voca. Back up anything you want to keep and delete only the Voca files you choose. The imported original stays in its original location. Deleting local files does not delete your account or revoke a remote session by itself.',
+          'In %LOCALAPPDATA%\\Voca, appearance.json stores your theme, font, colors and other settings. The window.txt file stores window size, position and mode. If you sign in, account.bin holds your refresh token, username and display name, protected with DPAPI for your Windows user. The access token stays in memory. The privacy.json file records whether you turned Voca Cloud, automatic search and LRCLIB on or off, whether the installation predates that control and when you confirmed your choices. It is not sent to any service.',
+          'If you set VOCA_LYRICS_DIRECTORY, look for all these files in that folder. Under Privacy (Privacidad) in the Voca Desktop menu you can see how many lyrics and offsets are stored and delete downloaded lyrics, imported copies and offsets separately, or reset the appearance. Each deletion asks for confirmation and cannot be undone. To remove the rest, sign out, quit Voca and delete only the Voca files you choose. The imported original stays in its original location. Deleting local files does not delete your account or revoke a remote session by itself.',
         ],
       },
       cloud: {
@@ -54,13 +54,13 @@ export const legalEn: typeof legalEs = {
           'These catalog lookups carry no session tokens and are not linked to your account, even when you are signed in. The connection can reveal your IP address. Data from the first lookup may remain in the catalog and be shown to others.',
           'The catalog stores identifiers, recording and lyrics metadata such as title, artist, album and duration, external references, versions, hashes, creation and provider lookup dates and a mismatch counter. It processes external lyrics to compute their hash and discards the text.',
           'To avoid repeated searches, the API caches results by title and artist in memory for 30 minutes by default. Catalog records are kept independently of accounts, with no confirmed deletion schedule.',
-          'To disable it, set "Enabled": false under "VocaCloud" in appsettings.json next to Voca.exe, or set VOCA_CLOUD=off before opening the browser. Restart your browser and Voca. Direct LRCLIB searches may continue.',
+          'To disable it, open Privacy (Privacidad) in the Voca Desktop menu and turn Voca Cloud off. The change applies immediately, cancels lookups in progress and deletes nothing. While it is off, Desktop does not query the catalog or let you view ratings, rate or report. It does not sign you out: use Cerrar sesión for that. Direct LRCLIB searches may continue while LRCLIB remains on. You can also restrict it for the whole machine by setting "Enabled": false under "VocaCloud" in appsettings.json next to Voca.exe, or VOCA_CLOUD=off before opening the browser, and restarting your browser and Voca.',
         ],
       },
       providers: {
         title: 'External services',
         paragraphs: [
-          'Desktop and Voca.Api query LRCLIB by title and, when available, artist. Desktop may send variants or what you type in a search, and the lyrics ID to download a version selected manually or automatically. LRCLIB receives the requesting machine’s IP address, the client identifier and, if configured, the contact included in the user agent (VOCA_LRCLIB_CONTACT on Desktop).',
+          'Desktop and Voca.Api query LRCLIB by title and, when available, artist. Desktop may send variants or what you type in a search, and the lyrics ID to download a version selected manually or automatically. LRCLIB receives the requesting machine’s IP address, the client identifier and, if configured, the contact included in the user agent (VOCA_LRCLIB_CONTACT on Desktop). Under Privacy (Privacidad) you can turn off automatic search, so Desktop searches only when you choose Buscar letra, or turn off LRCLIB. With LRCLIB off, Desktop sends it no searches or downloads and does not query the Voca Cloud catalog either, because that lookup makes Voca.Api search LRCLIB. Stored lyrics and files you import keep working.',
           'Cloudflare helps deliver and protect the website and API. It may process IP addresses, requested URLs and headers. The public website also uses its performance measurement service, described below. If you follow links to the repository or downloads, GitHub receives your request.',
           'YouTube Music handles playback and your Google account under its own terms. Voca is independent of Google, YouTube and LRCLIB. External services may process data outside Argentina. Destinations, safeguards and applicable retention periods still need confirmation.',
           'No production email provider has been confirmed. Once delivery is enabled, the provider will receive your email address, username and the message containing the relevant security notice, verification link or recovery link.',

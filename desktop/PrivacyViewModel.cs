@@ -1,0 +1,298 @@
+using System.ComponentModel;
+using System.Globalization;
+using System.IO;
+using System.Windows.Input;
+
+namespace Voca;
+
+// Un servicio externo en la ventana de privacidad: interruptor, explicación y de dónde sale su valor.
+internal sealed class PrivacyToggle(PrivacyService privacy, PrivacyFeature feature, string title, string description,
+    Func<string?> dependency) : INotifyPropertyChanged
+{
+    public PrivacyFeature Feature => feature;
+    public string Title => title;
+    public string Description => description;
+
+    // Lo que el equipo no permite se muestra apagado y no se puede cambiar desde acá.
+    public bool IsLocked => !privacy.Limits[feature];
+
+    public bool IsOn
+    {
+        get => !IsLocked && privacy.Preference(feature);
+        set { if (!IsLocked) privacy.Set(feature, value); }
+    }
+
+    public string Status
+    {
+        get
+        {
+            if (IsLocked) return "Desactivado por la configuración de este equipo. No se puede cambiar desde acá.";
+            if (dependency() is { } note) return note;
+            return privacy.StateOf(feature) switch
+            {
+                PrivacyChoiceState.Explicit => "Elegido por vos.",
+                PrivacyChoiceState.Legacy => "Sin elegir: sigue como en tu instalación anterior.",
+                _ => privacy.Limits.RequireConsent ? "Sin elegir: queda desactivado hasta que lo decidas." : "Sin elegir: valor predeterminado."
+            };
+        }
+    }
+
+    public void Refresh() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+}
+
+// Estado de la ventana de privacidad. Los interruptores escriben directo en PrivacyService, que los guarda y
+// avisa al resto de Voca en el acto. Cada borrado pide antes una confirmación propia, dentro de la ventana.
+internal sealed class PrivacyViewModel : INotifyPropertyChanged, IDisposable
+{
+    public const string PrivacyUrl = "https://voca.lacasadelplan.com.ar/privacy", TermsUrl = "https://voca.lacasadelplan.com.ar/terms";
+    private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("es-AR");
+    private readonly PrivacyService privacy;
+    private readonly LyricsStorage storage;
+    private readonly AppearanceService appearance;
+    private readonly AccountSession? account;
+    private readonly Action<Uri> openPage;
+    private readonly Action<string> openFolder;
+    private readonly Action? libraryChanged;
+    private StorageSummary summary;
+    private Func<string>? pending;
+    private string confirmText = "", confirmAction = "", storageNotice = "", accountNotice = "", legalNotice = "";
+    private bool disposed;
+
+    public PrivacyViewModel(PrivacyService privacy, LyricsStorage storage, AppearanceService appearance, AccountSession? account,
+        Action<Uri> openPage, Action<string> openFolder, Action? showAccount = null, Action? libraryChanged = null)
+    {
+        (this.privacy, this.storage, this.appearance, this.account, this.openPage, this.openFolder, this.libraryChanged) =
+            (privacy, storage, appearance, account, openPage, openFolder, libraryChanged);
+        summary = storage.Summarize();
+        VocaCloud = new(privacy, PrivacyFeature.VocaCloud, "Voca Cloud",
+            "Catálogo compartido de Voca. Cuando una canción no tiene letra guardada, Voca le envía el ID del video, el título, " +
+            "el artista y la duración para recibir versiones candidatas y sus valoraciones. No envía tus archivos, tus ajustes ni " +
+            "datos de tu cuenta. Desactivado, no se consulta el catálogo y no se puede ver valoraciones, valorar ni reportar. " +
+            "Las letras guardadas siguen funcionando y no se borra nada.",
+            () => privacy.Preference(PrivacyFeature.VocaCloud) && !privacy.Lrclib
+                ? "Con LRCLIB desactivado no se consulta el catálogo: el servidor le pasaría la búsqueda a LRCLIB. Podés seguir valorando y reportando letras ya guardadas."
+                : null);
+        AutoSearch = new(privacy, PrivacyFeature.AutoSearch, "Búsqueda automática de letras",
+            "Busca la letra apenas empieza una canción que no tiene una guardada. Desactivada, Voca solo busca cuando elegís «Buscar letra».",
+            () => privacy.Lrclib ? null : "No se usa mientras LRCLIB esté desactivado.");
+        Lrclib = new(privacy, PrivacyFeature.Lrclib, "LRCLIB",
+            "Proveedor externo de letras. Recibe el título y el artista de cada búsqueda y el identificador de la letra que se descarga, " +
+            "además de tu dirección IP. Desactivado, Voca no busca ni descarga letras, ni directamente ni a través de Voca Cloud. " +
+            "Podés seguir usando las letras guardadas y vincular archivos .lrc.",
+            () => null);
+        Services = [VocaCloud, AutoSearch, Lrclib];
+        ConfirmChoicesCommand = new RelayCommand(() => privacy.Confirm(), () => privacy.NeedsReview);
+        OpenFolderCommand = new RelayCommand(OpenFolder);
+        DeleteDownloadedCommand = new RelayCommand(() => Ask(
+            $"Se {Plural(summary.Downloaded, "va a eliminar 1 letra descargada", "van a eliminar {0} letras descargadas")} de LRCLIB, con sus datos de origen. " +
+            "Los ajustes de sincronización se conservan. No se puede deshacer.", "Eliminar descargadas",
+            () => Deleted(storage.DeleteDownloaded(), "letra descargada", "letras descargadas")), () => summary.Downloaded > 0);
+        DeleteImportedCommand = new RelayCommand(() => Ask(
+            $"Se {Plural(summary.Imported, "va a eliminar 1 copia", "van a eliminar {0} copias")} que Voca guardó al vincular archivos .lrc. " +
+            "Los archivos originales que importaste quedan donde estaban. No se puede deshacer.", "Eliminar copias",
+            () => Deleted(storage.DeleteImported(), "copia de letra importada", "copias de letras importadas")), () => summary.Imported > 0);
+        DeleteOffsetsCommand = new RelayCommand(() => Ask(
+            $"Se {Plural(summary.Offsets, "va a eliminar 1 ajuste de sincronización", "van a eliminar {0} ajustes de sincronización")}. " +
+            "Las letras quedan guardadas y vuelven a su tiempo original. No se puede deshacer.", "Eliminar ajustes",
+            () => Deleted(storage.DeleteOffsets(), "ajuste de sincronización", "ajustes de sincronización")), () => summary.Offsets > 0);
+        ResetAppearanceCommand = new RelayCommand(() => Ask(
+            "Se va a volver a Voca Classic: tema, fuente, tamaño, colores y transparencia. Las letras y sus ajustes no cambian.",
+            "Restablecer apariencia", ResetAppearance), () => appearance.Saved != AppearanceThemes.Classic.Settings ||
+                appearance.Current != AppearanceThemes.Classic.Settings);
+        ConfirmCommand = new RelayCommand(RunPending, () => pending is not null);
+        CancelCommand = new RelayCommand(() => SetPending(null, "", ""), () => pending is not null);
+        bool signedIn() => account?.State is AccountState.Authenticated or AccountState.Offline;
+        ViewAccountCommand = new RelayCommand(() => showAccount?.Invoke(), () => showAccount is not null && signedIn());
+        SignOutCommand = new RelayCommand(() => { _ = account?.SignOutAsync(); }, signedIn);
+        DeleteAccountCommand = new RelayCommand(() =>
+        {
+            if (account is not null) AccountNotice = Open(account.PageUri("account/delete")) ? "Continuá en tu navegador." : "No se pudo abrir el navegador.";
+        }, signedIn);
+        OpenPrivacyCommand = new RelayCommand(() => LegalNotice = Open(new Uri(PrivacyUrl)) ? "" : "No se pudo abrir el navegador.");
+        OpenTermsCommand = new RelayCommand(() => LegalNotice = Open(new Uri(TermsUrl)) ? "" : "No se pudo abrir el navegador.");
+        privacy.Changed += Refresh;
+        appearance.Changed += Refresh;
+        if (account is not null) account.Changed += Refresh;
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public PrivacyToggle VocaCloud { get; }
+    public PrivacyToggle AutoSearch { get; }
+    public PrivacyToggle Lrclib { get; }
+    public IReadOnlyList<PrivacyToggle> Services { get; }
+    public ICommand ConfirmChoicesCommand { get; }
+    public ICommand OpenFolderCommand { get; }
+    public ICommand DeleteDownloadedCommand { get; }
+    public ICommand DeleteImportedCommand { get; }
+    public ICommand DeleteOffsetsCommand { get; }
+    public ICommand ResetAppearanceCommand { get; }
+    public ICommand ConfirmCommand { get; }
+    public ICommand CancelCommand { get; }
+    public ICommand ViewAccountCommand { get; }
+    public ICommand SignOutCommand { get; }
+    public ICommand DeleteAccountCommand { get; }
+    public ICommand OpenPrivacyCommand { get; }
+    public ICommand OpenTermsCommand { get; }
+
+    // Aviso sobre el estado de las elecciones. Vacío cuando la persona ya eligió todo.
+    public string ReviewNotice =>
+        privacy.Recovered ? "No se pudieron leer tus preferencias de privacidad. Lo que no se pudo leer quedó desactivado: revisalo y activá lo que quieras usar."
+        : privacy.ConsentPending ? "Todavía no elegiste qué servicios externos usar. Lo que no elijas queda desactivado."
+        : !privacy.NeedsReview ? ""
+        : privacy.Settings.Origin == PrivacyOrigin.Legacy
+            ? "Estos servicios siguen como en tu instalación anterior. Todavía no los elegiste: revisalos y confirmá, o cambiá lo que quieras."
+            : "Estos son los valores predeterminados. Todavía no los elegiste: revisalos y confirmá, o cambiá lo que quieras.";
+    public bool ReviewVisible => ReviewNotice.Length > 0;
+    public bool CanConfirmChoices => privacy.NeedsReview;
+    public string SaveNotice => privacy.Unsaved ? "No se pudo guardar el cambio en disco. Vale hasta que cierres Voca." : "";
+
+    public string LyricsCount => summary.Lyrics.ToString("N0", Culture);
+    public string LyricsDetail => summary.Lyrics == 0 ? "" :
+        $"{summary.Downloaded.ToString("N0", Culture)} {(summary.Downloaded == 1 ? "descargada" : "descargadas")} · " +
+        $"{summary.Imported.ToString("N0", Culture)} {(summary.Imported == 1 ? "importada" : "importadas")}";
+    public string SpaceUsed => FormatBytes(summary.Bytes);
+    public string OffsetCount => summary.Offsets.ToString("N0", Culture);
+    public string Folder => storage.Folder;
+
+    public bool ConfirmVisible => pending is not null;
+    public string ConfirmText => confirmText;
+    public string ConfirmAction => confirmAction;
+
+    public string StorageNotice
+    {
+        get => storageNotice;
+        private set { storageNotice = value; Raise(nameof(StorageNotice)); }
+    }
+
+    public bool AccountAvailable => account is not null && privacy.Account;
+    public string AccountStatus => account is null || !privacy.Limits.VocaCloud ? "Las cuentas de Voca no están disponibles en este equipo."
+        : !privacy.Account ? "La cuenta queda en pausa hasta que elijas si querés usar Voca Cloud."
+        : account.State switch
+        {
+            AccountState.Authenticated => account.Profile is { } profile ? $"Sesión iniciada como @{profile.Username}." : "Sesión iniciada.",
+            AccountState.Offline => "Hay una sesión guardada, pero no hay conexión con Voca.",
+            AccountState.Authenticating => "Terminá de iniciar sesión en tu navegador.",
+            AccountState.SessionExpired => "La sesión venció. No hay ninguna sesión guardada en este equipo.",
+            _ => "No iniciaste sesión. Voca funciona igual sin cuenta."
+        };
+    public string AccountExplanation =>
+        "Mientras la sesión esté iniciada, Voca la renueva con el servidor al abrirse; cerrarla lo detiene y borra el token de este equipo. " +
+        "Borrar letras, ajustes o preferencias de este equipo no cambia nada en el servidor. Eliminar la cuenta borra del servidor tu perfil, " +
+        "tus sesiones y tus valoraciones, y no borra los archivos de este equipo.";
+
+    public string AccountNotice
+    {
+        get => accountNotice;
+        private set { accountNotice = value; Raise(nameof(AccountNotice)); }
+    }
+
+    public string LegalNotice
+    {
+        get => legalNotice;
+        private set { legalNotice = value; Raise(nameof(LegalNotice)); }
+    }
+
+    // Vuelve a contar los archivos: otra ventana pudo guardar o reemplazar una letra mientras tanto.
+    public void RefreshStorage()
+    {
+        summary = storage.Summarize();
+        Refresh();
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        privacy.Changed -= Refresh;
+        appearance.Changed -= Refresh;
+        if (account is not null) account.Changed -= Refresh;
+    }
+
+    private void Ask(string text, string action, Func<string> work)
+    {
+        StorageNotice = "";
+        SetPending(work, text, action);
+    }
+
+    private void SetPending(Func<string>? work, string text, string action)
+    {
+        (pending, confirmText, confirmAction) = (work, text, action);
+        Refresh();
+    }
+
+    private void RunPending()
+    {
+        if (pending is not { } work) return;
+        SetPending(null, "", "");
+        string result = work();
+        summary = storage.Summarize();
+        StorageNotice = result;
+        Refresh();
+    }
+
+    private string Deleted(int count, string one, string many)
+    {
+        libraryChanged?.Invoke();
+        return count == 0 ? "No se eliminó ningún archivo." : count == 1 ? $"Se eliminó 1 {one}." : $"Se eliminaron {count.ToString("N0", Culture)} {many}.";
+    }
+
+    private string ResetAppearance()
+    {
+        try
+        {
+            appearance.Preview(AppearanceThemes.Classic.Settings);
+            appearance.Commit();
+            return "La apariencia volvió a Voca Classic.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return "No se pudieron guardar las preferencias. Revisá el acceso a la carpeta de Voca.";
+        }
+    }
+
+    private void OpenFolder()
+    {
+        try
+        {
+            Directory.CreateDirectory(storage.Folder);
+            openFolder(storage.Folder);
+            StorageNotice = "";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception or InvalidOperationException)
+        {
+            StorageNotice = "No se pudo abrir la carpeta.";
+        }
+    }
+
+    private bool Open(Uri page)
+    {
+        try
+        {
+            openPage(page);
+            return true;
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException) { return false; }
+    }
+
+    private void Refresh()
+    {
+        foreach (var service in Services) service.Refresh();
+        Raise(string.Empty);
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+    private static string Plural(int count, string one, string many) =>
+        count == 1 ? one : string.Format(Culture, many, count.ToString("N0", Culture));
+
+    internal static string FormatBytes(long bytes) => bytes switch
+    {
+        < 1024 => $"{bytes.ToString("N0", Culture)} bytes",
+        < 1024 * 1024 => (bytes / 1024d).ToString("0.#", Culture) + " KB",
+        _ => (bytes / (1024d * 1024)).ToString("0.#", Culture) + " MB"
+    };
+}

@@ -18,7 +18,7 @@ export const legalEs = {
   privacy: {
     title: 'Política de Privacidad',
     description:
-      'Conocé qué datos usa Voca para sincronizar letras, qué se guarda en tu PC, cómo desactivar Voca Cloud y cómo ejercer tus derechos.',
+      'Conocé qué datos usa Voca para sincronizar letras, qué se guarda en tu PC, cómo desactivar Voca Cloud y LRCLIB y cómo ejercer tus derechos.',
     intro:
       'Podés ver letras sin crear una cuenta. La sincronización ocurre en tu PC. Para encontrar letras, Voca Desktop puede consultar a Voca Cloud y a LRCLIB.',
     sections: {
@@ -41,8 +41,8 @@ export const legalEs = {
         title: 'Archivos en tu PC',
         paragraphs: [
           'En %LOCALAPPDATA%\\Voca\\Lyrics\\youtube-music se guardan letras descargadas y copias de archivos importados (.lrc), desfases (.offset) y, para descargas, referencias al proveedor, identificadores y huellas del contenido o hashes (.json). Los nombres de archivo permiten reconocer el video asociado.',
-          'En %LOCALAPPDATA%\\Voca se guardan el tema, la fuente, los colores y otros ajustes en appearance.json, y el tamaño, la posición y el modo de ventana en window.txt. Si iniciás sesión, account.bin conserva el token de renovación y los nombres de usuario y visible, protegidos con DPAPI para tu usuario de Windows. El token de acceso queda en memoria.',
-          'Si definiste VOCA_LYRICS_DIRECTORY, buscá todos estos archivos en esa carpeta. Para quitarlos, cerrá sesión y salí de Voca. Guardá una copia de lo que quieras conservar y borrá solo los archivos de Voca que elijas. El original importado sigue en su ubicación. Borrar archivos locales no elimina la cuenta ni revoca por sí solo una sesión remota.',
+          'En %LOCALAPPDATA%\\Voca se guardan el tema, la fuente, los colores y otros ajustes en appearance.json, y el tamaño, la posición y el modo de ventana en window.txt. Si iniciás sesión, account.bin conserva el token de renovación y los nombres de usuario y visible, protegidos con DPAPI para tu usuario de Windows. El token de acceso queda en memoria. El archivo privacy.json guarda si activaste o desactivaste Voca Cloud, la búsqueda automática y LRCLIB, si la instalación ya existía antes de ese control y cuándo confirmaste tus elecciones. No se envía a ningún servicio.',
+          'Si definiste VOCA_LYRICS_DIRECTORY, buscá todos estos archivos en esa carpeta. Desde Privacidad, en el menú de Voca Desktop, podés ver cuántas letras y ajustes hay guardados y borrar por separado las letras descargadas, las copias importadas y los desfases, o restablecer la apariencia. Cada borrado pide confirmación y no se puede deshacer. Para quitar el resto, cerrá sesión, salí de Voca y borrá solo los archivos de Voca que elijas. El original importado sigue en su ubicación. Borrar archivos locales no elimina la cuenta ni revoca por sí solo una sesión remota.',
         ],
       },
       cloud: {
@@ -52,13 +52,13 @@ export const legalEs = {
           'Estas consultas al catálogo no llevan tokens de sesión ni se vinculan a tu cuenta, incluso si iniciaste sesión. La conexión puede revelar tu dirección IP. Los datos de la primera consulta pueden quedar en el catálogo y mostrarse a otras personas.',
           'El catálogo guarda identificadores, metadatos de grabaciones y letras como título, artista, álbum y duración, referencias externas, versiones, hashes, fechas de alta y consulta al proveedor y un contador de discrepancias. Procesa las letras externas para calcular su hash y descarta el texto.',
           'Para evitar búsquedas repetidas, la API mantiene en memoria resultados por título y artista durante 30 minutos por defecto. Los registros del catálogo se conservan independientemente de las cuentas, sin un plazo de eliminación confirmado.',
-          'Para desactivarlo, poné "Enabled": false dentro de "VocaCloud" en el archivo appsettings.json junto a Voca.exe, o definí VOCA_CLOUD=off antes de abrir el navegador. Reiniciá el navegador y Voca. Las búsquedas directas en LRCLIB pueden continuar.',
+          'Para desactivarlo, abrí Privacidad en el menú de Voca Desktop y apagá Voca Cloud. El cambio vale en el acto, cancela las consultas en curso y no borra nada. Desactivado, Desktop no consulta el catálogo ni permite ver valoraciones, valorar o reportar. No cierra tu sesión: para eso usá Cerrar sesión. Las búsquedas directas en LRCLIB pueden continuar mientras LRCLIB siga activado. También podés restringirlo en todo el equipo con "Enabled": false dentro de "VocaCloud" en el archivo appsettings.json junto a Voca.exe, o con VOCA_CLOUD=off antes de abrir el navegador, y reiniciando el navegador y Voca.',
         ],
       },
       providers: {
         title: 'Servicios externos',
         paragraphs: [
-          'Desktop y Voca.Api consultan a LRCLIB por título y, si está disponible, artista. Desktop puede enviar variantes o lo que escribas al buscar, y el ID de la letra para descargar una versión elegida manual o automáticamente. LRCLIB recibe la IP del equipo que consulta, la identificación del cliente y, si se configuró, el contacto incluido en el agente de usuario (VOCA_LRCLIB_CONTACT en Desktop).',
+          'Desktop y Voca.Api consultan a LRCLIB por título y, si está disponible, artista. Desktop puede enviar variantes o lo que escribas al buscar, y el ID de la letra para descargar una versión elegida manual o automáticamente. LRCLIB recibe la IP del equipo que consulta, la identificación del cliente y, si se configuró, el contacto incluido en el agente de usuario (VOCA_LRCLIB_CONTACT en Desktop). Desde Privacidad podés desactivar la búsqueda automática, y Desktop solo busca cuando elegís Buscar letra, o desactivar LRCLIB. Con LRCLIB desactivado, Desktop no le envía búsquedas ni descargas y tampoco consulta el catálogo de Voca Cloud, porque esa consulta hace que Voca.Api busque en LRCLIB. Las letras guardadas y los archivos que importes siguen funcionando.',
           'Cloudflare interviene en la distribución y protección de la web y la API. Puede procesar direcciones IP, direcciones solicitadas y cabeceras. La web pública también usa su medición de rendimiento, detallada más adelante. Si seguís enlaces al repositorio o a las descargas, GitHub recibe tu solicitud.',
           'YouTube Music gestiona tu reproducción y tu cuenta de Google conforme a sus propias condiciones. Voca es independiente de Google, YouTube y LRCLIB. Los servicios externos pueden tratar datos fuera de Argentina. Falta confirmar los destinos, las garantías y los plazos aplicables.',
           'No hay un proveedor de correo de producción confirmado. Al habilitar el envío, el proveedor recibirá tu dirección, usuario y el mensaje con el aviso de seguridad o el enlace de verificación o recuperación que corresponda.',

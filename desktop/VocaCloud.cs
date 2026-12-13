@@ -97,6 +97,8 @@ internal sealed class VocaCloudClient(HttpClient http)
             return found;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+        // Desactivado en Privacidad: no es una falla del servidor y no hay nada que esperar al reactivarlo.
+        catch (PrivacyBlockedException) { return null; }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or IOException or OperationCanceledException or NotSupportedException)
         {
             pausedUntil = DateTimeOffset.UtcNow + Pause;

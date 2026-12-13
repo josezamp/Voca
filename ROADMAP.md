@@ -46,6 +46,12 @@ Las etapas 1 y 2 están implementadas. La etapa 3 está implementada en el códi
 - **Etapa 1 implementada en la web, pendiente de aprobación y publicación.** Borradores bilingües independientes 1.0.0 en `/privacy` y `/terms`, archivo de textos aprobados, [matriz de datos](docs/legal/data-matrix.md) y [controles de lanzamiento](docs/legal/release-checklist.md). No habilita cuentas ni publica la extensión.
 - **Siguiente etapa.** Probar el correo del responsable, revisar el domicilio declarado y confirmar licencia, infraestructura, medición de Cloudflare, retención y prácticas de uso limitado. Aprobar, archivar y validar las URL públicas. Separar aviso de privacidad y aceptación en el registro, exigir una versión, definir reaceptación, resolver la validación de Ratings y probar divulgación y consentimiento de la extensión antes de solicitar revisión.
 
+## Voca Privacy Controls
+
+- **Punto de partida.** Solo Voca Cloud se podía desactivar, editando `appsettings.json` o con `VOCA_CLOUD=off`.
+- **Etapa 2 implementada, pendiente de validación en el binario distribuido.** Ventana **Privacidad** en Voca Desktop: interruptores de Voca Cloud, búsqueda automática y LRCLIB con efecto inmediato, restricciones administrativas que la preferencia no puede levantar, compuerta en todas las solicitudes del escritorio, resumen y borrado selectivo del almacenamiento local, accesos a la cuenta y a los documentos legales. `privacy.json` distingue lo elegido de lo que viene por defecto o de una instalación previa. Ver [docs/architecture/privacy-controls.md](docs/architecture/privacy-controls.md).
+- **Siguiente etapa: First Run Experience.** Asistente de primera ejecución que pide la elección antes de la primera consulta, con el consentimiento requerido activado en la distribución, tratamiento de las instalaciones previas y divulgación dentro de la extensión si Chrome Web Store la exige. Actualizar los borradores legales con estos controles antes de aprobarlos.
+
 ## Pendientes para abrir el registro al público
 
 | Pendiente | Efecto hasta resolverlo |

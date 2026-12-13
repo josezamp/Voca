@@ -103,6 +103,8 @@ internal sealed class LocalLyrics(string folder)
     private const int MetadataSchema = 1, MetadataLimit = 16 * 1024;
     private static readonly JsonSerializerOptions MetadataJson = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
+    public string Folder => folder;
+
     // Metadatos junto al .lrc, en <hex>.json. El .lrc sigue siendo legible por sí solo y conserva [voca-lrclib-id:N];
     // este archivo agrega la identidad de Voca Cloud y el hash del contenido original descargado.
     private sealed record Metadata(int SchemaVersion, string? Source, string? ExternalId, Guid? TrackId, Guid? TrackLyricsId,

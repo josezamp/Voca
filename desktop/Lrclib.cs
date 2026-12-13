@@ -158,8 +158,11 @@ internal static class AutoMatch
 
 // One session per video. A new query supersedes the preceding request even if the transport finishes late.
 // Con Voca Cloud activo, la búsqueda automática consulta primero el catálogo y recurre a LRCLIB si no hay respuesta útil.
-internal sealed class LyricsSearch(LrclibClient client, VocaCloudClient? cloud = null) : IDisposable
+// La configuración de privacidad decide en cada búsqueda qué servicios se consultan.
+internal sealed class LyricsSearch(LrclibClient client, VocaCloudClient? cloud = null, PrivacyService? privacy = null) : IDisposable
 {
+    public const string Disabled = "Las búsquedas en línea están desactivadas en Privacidad.";
+
     private CancellationTokenSource? pending;
     public event Action? Changed;
     public LrclibTrack[] Results { get; private set; } = [];
@@ -180,10 +183,13 @@ internal sealed class LyricsSearch(LrclibClient client, VocaCloudClient? cloud =
         pending = request;
         Started = true;
         Results = [];
-        Message = "Buscando en LRCLIB…";
+        // Sin LRCLIB no hay búsqueda posible: ni directa ni a través del catálogo.
+        bool lrclib = privacy?.Lrclib ?? true;
+        Message = lrclib ? "Buscando en LRCLIB…" : Disabled;
         Changed?.Invoke();
         try
         {
+            if (!lrclib) return;
             if (debounce) await Task.Delay(700, request.Token);
             if (latest is not null && track is not null)
             {
@@ -195,7 +201,8 @@ internal sealed class LyricsSearch(LrclibClient client, VocaCloudClient? cloud =
                     (track, title, artist, duration) = (now, now.Title, now.Artist, now.DurationSeconds ?? duration);
             }
             LrclibTrack[]? found = null;
-            if (cloud is not null && track is not null)
+            bool community = cloud is not null && (privacy?.Community ?? true);
+            if (cloud is not null && track is not null && (privacy?.Catalog ?? true))
             {
                 found = await cloud.FindAsync(track, request.Token);
                 if (found is { Length: 0 }) found = null;
@@ -204,7 +211,7 @@ internal sealed class LyricsSearch(LrclibClient client, VocaCloudClient? cloud =
             found ??= await client.FindAsync(title, artist, duration, request.Token);
             request.Token.ThrowIfCancellationRequested();
             // Los resultados directos de LRCLIB no tienen asociación ni versión en Voca Cloud: no llevan valoraciones.
-            if (!fromCloud && cloud is not null) found = Array.ConvertAll(found, r => r with { RatingsExpected = true });
+            if (!fromCloud && community) found = Array.ConvertAll(found, r => r with { RatingsExpected = true });
             Results = found;
             Message = found.Length switch {
                 0 => "Sin letras sincronizadas. Probá con otro título o artista.",
@@ -215,7 +222,8 @@ internal sealed class LyricsSearch(LrclibClient client, VocaCloudClient? cloud =
         catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException or OperationCanceledException)
         {
             if (!request.IsCancellationRequested)
-                Message = ex is HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests } ? ex.Message :
+                Message = ex is PrivacyBlockedException ? Disabled :
+                    ex is HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests } ? ex.Message :
                     "No se pudo consultar LRCLIB. Revisá la conexión y reintentá.";
         }
         finally

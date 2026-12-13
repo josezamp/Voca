@@ -11,13 +11,32 @@ La extensión no guarda un historial ni envía el audio, la URL completa, cookie
 - Letras vinculadas (`.lrc`) y desfases (`.offset`) en `%LOCALAPPDATA%\Voca\Lyrics\youtube-music`, o en `VOCA_LYRICS_DIRECTORY`.
 - Junto a cada letra descargada, un archivo `.json` con su origen: proveedor, identificador en LRCLIB, identificadores de Voca Cloud y el hash del contenido. No guarda nada sobre vos ni sobre cuándo la escuchaste.
 - Tamaño, posición y modo de la ventana en `window.txt`.
+- Tus elecciones de privacidad en `privacy.json`: qué servicios externos activaste o desactivaste, si la instalación ya existía antes de este control y cuándo confirmaste. No guarda nada sobre vos ni sobre lo que escuchás.
 - Si iniciaste sesión, `account.bin`: el token de renovación, tu nombre de usuario y tu nombre visible, cifrados con DPAPI para tu usuario de Windows. Se borra al cerrar sesión. El token de acceso vive solo en memoria.
 
-Las letras, los desfases y la ventana no se envían a Voca Cloud. Importar un `.lrc` solo lo copia a esa carpeta: no existe ninguna acción que lo publique.
+Las letras, los desfases, la ventana y las elecciones de privacidad no se envían a Voca Cloud ni a ningún otro servicio. Importar un `.lrc` solo lo copia a esa carpeta: no existe ninguna acción que lo publique.
+
+## Controles de privacidad
+
+El menú del logo abre **Privacidad**. Desde ahí, sin editar archivos:
+
+| Opción | Desactivada |
+| --- | --- |
+| Voca Cloud | No se consulta el catálogo y no se pueden ver valoraciones, valorar ni reportar. |
+| Búsqueda automática de letras | Voca no busca al empezar una canción. **Buscar letra** sigue disponible. |
+| LRCLIB | Voca no busca ni descarga letras, ni directamente ni a través de Voca Cloud. |
+
+Los cambios valen en el acto: se cancelan las búsquedas en curso y no se borra nada. Las letras guardadas, **Vincular .lrc** y los ajustes de sincronización funcionan con todo desactivado. Desactivar Voca Cloud no cierra la sesión de la cuenta: para eso está **Cerrar sesión**.
+
+Las tres opciones vienen activadas hasta que elijas. Voca no registra ese valor inicial como una elección tuya: la ventana muestra qué opciones todavía no confirmaste.
+
+La misma ventana muestra cuántas letras y ajustes hay guardados, cuánto ocupan y dónde están, y permite borrar por separado las letras descargadas, las copias de archivos importados y los ajustes de sincronización, o restablecer la apariencia. Cada borrado pide confirmación. Nunca se borra el archivo original que vinculaste, ni archivos que no sean de Voca, ni la cuenta o la sesión.
+
+Quien administra el equipo puede restringir los servicios con `appsettings.json`, junto a `Voca.exe` (`"VocaCloud": { "Enabled": false }`, `"Lrclib": { "Enabled": false }`, `"Privacy": { "AutoSearch": false }`), o con las variables `VOCA_CLOUD=off`, `VOCA_LRCLIB=off` y `VOCA_AUTO_SEARCH=off`. Una restricción así no se puede levantar desde la ventana. Detalle en [architecture/privacy-controls.md](architecture/privacy-controls.md).
 
 ## Lo que envía el escritorio
 
-Voca Cloud viene activado con la dirección de `appsettings.json`, junto a `Voca.exe`. Se desactiva con `"Enabled": false` en ese archivo o con la variable `VOCA_CLOUD=off`. Activo, el escritorio envía una solicitud por canción, solo cuando no hay letra local:
+Voca Cloud viene activado con la dirección de `appsettings.json`, junto a `Voca.exe`. Se desactiva desde **Privacidad**, con `"Enabled": false` en ese archivo o con la variable `VOCA_CLOUD=off`. Activo, y con LRCLIB también activo, el escritorio envía una solicitud por canción, solo cuando no hay letra local:
 
 | Dato | Motivo |
 | --- | --- |
@@ -28,7 +47,7 @@ No envía archivos locales, desfases, posición de reproducción, historial, ide
 
 Valorar o reportar son acciones que iniciás vos desde el menú. Al abrir esa ventana el escritorio consulta las valoraciones públicas de la versión (sin token). Si valorás, envía los identificadores de la asociación y de la versión, las estrellas y el hash del contenido guardado; si reportás, la categoría y el texto que escribas. Esas dos operaciones llevan el token de tu cuenta. El texto de la letra no se envía nunca, tampoco al pedir que se actualice una versión: en ese caso es el servidor quien consulta al proveedor. No hay cola sin conexión ni envíos automáticos por reproducción.
 
-A LRCLIB, el escritorio le envía como hasta ahora el título y el artista al buscar, y el ID del registro elegido (por la persona o por la elección automática) al descargar una letra de Voca Cloud.
+A LRCLIB, el escritorio le envía como hasta ahora el título y el artista al buscar, y el ID del registro elegido (por la persona o por la elección automática) al descargar una letra de Voca Cloud. Con LRCLIB desactivado en **Privacidad** no le envía nada, y tampoco consulta el catálogo de Voca Cloud, porque esa consulta hace que el servidor busque en LRCLIB.
 
 ## Cuentas
 

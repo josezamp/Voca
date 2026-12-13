@@ -9,7 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Voca;
 
-internal class Program
+internal partial class Program
 {
     [STAThread]
     public static int Main()
@@ -18,7 +18,7 @@ internal class Program
         int exit = 1;
         app.Startup += async (_, _) =>
         {
-            try { await Verify(); await VerifyAutoSelect(); await VerifyCloud(); VerifyMenu(); VerifyAppearance(); await VerifyAccount(); VerifyAccountStore(); exit = 0; }
+            try { await Verify(); await VerifyAutoSelect(); await VerifyCloud(); VerifyMenu(); VerifyAppearance(); await VerifyAccount(); VerifyAccountStore(); await VerifyPrivacy(); exit = 0; }
             catch (Exception ex) { Console.Error.WriteLine(ex); }
             finally { app.Shutdown(); }
         };
@@ -404,16 +404,16 @@ internal class Program
             window.Show();
             var menu = window.MainMenu;
             var size = new Size(window.Width, window.Height);
-            Check(menu.Items.Select(i => i.Title).SequenceEqual(new[] { "Apariencia", "Solo letra", "Buscar letra", "Vincular .lrc", "Acerca de Voca", "Salir" }) &&
-                menu.Rows.Items.OfType<VocaMenuSeparator>().Count() == 3,
+            Check(menu.Items.Select(i => i.Title).SequenceEqual(new[] { "Apariencia", "Solo letra", "Buscar letra", "Vincular .lrc", "Privacidad", "Acerca de Voca", "Salir" }) &&
+                menu.Rows.Items.OfType<VocaMenuSeparator>().Count() == 4,
                 "el menú muestra solo las opciones con función real, separadas por grupo");
-            Check(menu.Items[4].Hint == "0.3.0" && LyricsWindow.AppVersion == typeof(LyricsWindow).Assembly.GetName().Version!.ToString(3),
+            Check(menu.Items[5].Hint == "0.3.0" && LyricsWindow.AppVersion == typeof(LyricsWindow).Assembly.GetName().Version!.ToString(3),
                 "Acerca de Voca informa la versión del ensamblado");
             Button Row(string title) => menu.RowButtons().Single(b => ((VocaMenuItem)b.DataContext).Title == title);
 
             Click(menu.MenuButton);
             window.UpdateLayout();
-            Check(menu.IsOpen && menu.MenuPopup.IsOpen && menu.RowButtons().Count() == 6 &&
+            Check(menu.IsOpen && menu.MenuPopup.IsOpen && menu.RowButtons().Count() == 7 &&
                 !Row("Buscar letra").IsEnabled && !Row("Vincular .lrc").IsEnabled && Row("Solo letra").IsEnabled,
                 "el logo abre el menú y sin tema no se puede buscar ni vincular");
             Click(menu.MenuButton);
@@ -747,8 +747,8 @@ internal class Program
             var menu = window.MainMenu;
             string[] Shown() => menu.Rows.Items.OfType<VocaMenuItem>().Select(i => i.Title).ToArray();
             VocaMenuItem Item(string title) => menu.Items.Single(i => i.Title == title);
-            Check(Shown().SequenceEqual(new[] { "Apariencia", "Solo letra", "Buscar letra", "Vincular .lrc", "Iniciar sesión", "Acerca de Voca", "Salir" }) &&
-                menu.Rows.Items.OfType<VocaMenuSeparator>().Count() == 4 && Item("Iniciar sesión").Hint is null,
+            Check(Shown().SequenceEqual(new[] { "Apariencia", "Solo letra", "Buscar letra", "Vincular .lrc", "Privacidad", "Iniciar sesión", "Acerca de Voca", "Salir" }) &&
+                menu.Rows.Items.OfType<VocaMenuSeparator>().Count() == 5 && Item("Iniciar sesión").Hint is null,
                 "como invitado el menú suma un grupo con «Iniciar sesión»");
 
             Item("Iniciar sesión").Command.Execute(null);
@@ -772,7 +772,7 @@ internal class Program
             Item("Iniciar sesión").Command.Execute(null);
             backend.SignIn.SetResult(AuthOutcome.Ok);
             await Until(() => session.State == AccountState.Authenticated);
-            Check(Shown().SequenceEqual(new[] { "Apariencia", "Solo letra", "Buscar letra", "Vincular .lrc", "Mi cuenta", "Cerrar sesión", "Acerca de Voca", "Salir" }) &&
+            Check(Shown().SequenceEqual(new[] { "Apariencia", "Solo letra", "Buscar letra", "Vincular .lrc", "Privacidad", "Mi cuenta", "Cerrar sesión", "Acerca de Voca", "Salir" }) &&
                 Item("Mi cuenta").Hint == "@lucia_m" && store.Read() is { RefreshToken.Length: > 0, Username: "lucia_m" },
                 "con sesión el menú muestra «Mi cuenta» con el usuario y «Cerrar sesión»");
 
