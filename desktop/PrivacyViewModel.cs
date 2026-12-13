@@ -155,6 +155,7 @@ internal sealed class PrivacyViewModel : INotifyPropertyChanged, IDisposable
     // Aviso sobre el estado de las elecciones. Vacío cuando la persona ya eligió todo.
     public string ReviewNotice =>
         privacy.Recovered ? "No se pudieron leer tus preferencias de privacidad. Lo que no se pudo leer quedó desactivado: revisalo y activá lo que quieras usar."
+        : privacy.DisclosureChanged ? "Cambió la información sobre los datos que usa Voca. Tus elecciones anteriores quedaron sin efecto: volvé a elegir qué servicios usar."
         : privacy.ConsentPending ? "Todavía no elegiste qué servicios externos usar. Lo que no elijas queda desactivado."
         : !privacy.NeedsReview ? ""
         : privacy.Settings.Origin == PrivacyOrigin.Legacy

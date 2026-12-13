@@ -44,7 +44,7 @@ internal partial class Program
             var moment = new DateTimeOffset(2026, 12, 12, 15, 0, 0, TimeSpan.Zero);
             reopened.Confirm(moment);
             var confirmed = new PrivacyService(new PrivacyStore(file));
-            Check(!confirmed.NeedsReview && confirmed.Settings == new PrivacySettings(false, true, true, PrivacyOrigin.New, moment),
+            Check(!confirmed.NeedsReview && confirmed.Settings == new PrivacySettings(false, true, true, PrivacyOrigin.New, moment, PrivacyService.DisclosureVersion),
                 "confirmar deja todo como elección explícita, con su fecha");
 
             File.Delete(file);

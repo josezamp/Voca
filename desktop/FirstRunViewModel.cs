@@ -76,11 +76,13 @@ internal sealed class FirstRunViewModel : INotifyPropertyChanged, IDisposable
     public ICommand OpenPrivacyCommand { get; }
     public ICommand OpenTermsCommand { get; }
 
-    public string Title => privacy.Recovered ? "Revisá tu privacidad"
+    public string Title => privacy.Recovered ? "Revisá tu privacidad" : privacy.DisclosureChanged ? "Volvé a revisar tu privacidad"
         : privacy.Settings.Origin == PrivacyOrigin.Legacy ? "Voca ahora te pregunta antes" : "Te damos la bienvenida a Voca";
 
     public string Intro =>
-        privacy.Recovered
+        privacy.DisclosureChanged && !privacy.Recovered
+            ? "Cambió la información sobre los datos que usa Voca, así que dejó de consultar servicios externos hasta que vuelvas a elegir. Leé de nuevo qué recibe cada servicio. Tus letras guardadas siguen funcionando."
+        : privacy.Recovered
             ? "No se pudieron leer tus preferencias de privacidad, así que Voca dejó de consultar servicios externos. Elegí de nuevo qué puede usar. Tus letras guardadas siguen funcionando."
         : privacy.Settings.Origin == PrivacyOrigin.Legacy
             ? "Hasta ahora Voca consultaba estos servicios sin preguntarte. Desde esta versión no consulta nada hasta que elijas. Tus letras guardadas y tus ajustes siguen como estaban."

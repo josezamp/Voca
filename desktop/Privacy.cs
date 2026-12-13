@@ -17,9 +17,10 @@ internal enum PrivacyOrigin { New, Legacy }
 internal enum PrivacyChoiceState { Unset, Legacy, Explicit }
 
 // Preferencias de privacidad. null: sin elegir. Un valor predeterminado o heredado no es consentimiento,
-// por eso no se guarda como si lo fuera.
+// por eso no se guarda como si lo fuera. Disclosure: versión de la divulgación que la persona tenía delante
+// cuando terminó de elegir (PrivacyService.DisclosureVersion); null mientras falte alguna elección.
 internal sealed record PrivacySettings(bool? VocaCloud, bool? AutoSearch, bool? Lrclib, PrivacyOrigin Origin,
-    DateTimeOffset? ConfirmedAtUtc = null)
+    DateTimeOffset? ConfirmedAtUtc = null, int? Disclosure = null)
 {
     public bool? this[PrivacyFeature feature] => feature switch
     {
@@ -107,7 +108,13 @@ internal sealed class PrivacyStore(string file)
                 recovered = true;
             DateTimeOffset? confirmed = DateTimeOffset.TryParse(Text("confirmedAtUtc"), CultureInfo.InvariantCulture,
                 DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var when) ? when : null;
-            return (new(Choice("vocaCloud"), Choice("autoSearch"), Choice("lrclib"), origin ?? PrivacyOrigin.Legacy, confirmed), recovered);
+            var settings = new PrivacySettings(Choice("vocaCloud"), Choice("autoSearch"), Choice("lrclib"), origin ?? PrivacyOrigin.Legacy, confirmed);
+            // Los archivos anteriores a este campo se eligieron con la primera divulgación. Un valor ilegible no
+            // corresponde a ninguna versión conocida, así que obliga a preguntar de nuevo.
+            int? disclosure = !root.ContainsKey("disclosure") ? (settings.Complete ? 1 : null)
+                : root["disclosure"] is null ? null
+                : root["disclosure"] is JsonValue shown && shown.TryGetValue(out int accepted) && accepted > 0 ? accepted : 0;
+            return (settings with { Disclosure = disclosure }, recovered);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -126,7 +133,8 @@ internal sealed class PrivacyStore(string file)
             ["vocaCloud"] = settings.VocaCloud,
             ["autoSearch"] = settings.AutoSearch,
             ["lrclib"] = settings.Lrclib,
-            ["confirmedAtUtc"] = settings.ConfirmedAtUtc?.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)
+            ["confirmedAtUtc"] = settings.ConfirmedAtUtc?.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
+            ["disclosure"] = settings.Disclosure
         };
         var folder = Path.GetDirectoryName(file)!;
         Directory.CreateDirectory(folder);
@@ -145,6 +153,11 @@ internal sealed class PrivacyStore(string file)
 // Los cambios valen en el acto y se guardan enseguida: apagar un servicio no espera a un botón «Aplicar».
 internal sealed class PrivacyService
 {
+    // Versión de lo que Voca informa antes de pedir una elección: qué lee la extensión y qué recibe cada
+    // servicio (PrivacyCopy y el asistente de primera ejecución). Subirla cuando cambien esas prácticas:
+    // las elecciones hechas con una versión anterior dejan de valer y se vuelve a preguntar.
+    public const int DisclosureVersion = 1;
+
     private readonly PrivacyStore? store;
 
     // previousInstall: si ya había datos de Voca en el equipo antes de crear privacy.json.
@@ -154,7 +167,14 @@ internal sealed class PrivacyService
         Limits = limits ?? PrivacyLimits.None;
         var (saved, recovered) = store?.Load() ?? (null, false);
         Recovered = recovered;
-        if (saved is not null) { Settings = saved; return; }
+        if (saved is not null)
+        {
+            // Elegido con otra divulgación: esas respuestas no cubren lo que Voca informa ahora. Se descartan
+            // en memoria (el archivo no se toca hasta una nueva elección) y todo queda como sin elegir.
+            DisclosureChanged = saved.Disclosure is int shown && shown != DisclosureVersion;
+            Settings = DisclosureChanged ? new(null, null, null, saved.Origin) : saved;
+            return;
+        }
         Settings = new(null, null, null, previousInstall?.Invoke() == true ? PrivacyOrigin.Legacy : PrivacyOrigin.New);
         // Se deja constancia del origen ahora: después de este arranque ya habría archivos de Voca y no se
         // podría distinguir una instalación nueva de una anterior.
@@ -165,6 +185,8 @@ internal sealed class PrivacyService
     public PrivacyLimits Limits { get; }
     // privacy.json estaba dañado: lo ilegible quedó apagado hasta que la persona lo revise.
     public bool Recovered { get; private set; }
+    // Las elecciones guardadas se hicieron con otra versión de la divulgación y hay que volver a elegir.
+    public bool DisclosureChanged { get; private set; }
     // El último cambio vale en esta sesión pero no se pudo escribir en disco.
     public bool Unsaved { get; private set; }
     public event Action? Changed;
@@ -180,7 +202,7 @@ internal sealed class PrivacyService
 
     // Lo que la persona quiere, sin contar las restricciones del equipo. Sin elegir vale el comportamiento
     // de siempre, salvo que el equipo exija una elección previa.
-    public bool Preference(PrivacyFeature feature) => Settings[feature] ?? !Limits.RequireConsent;
+    public bool Preference(PrivacyFeature feature) => Settings[feature] ?? !(Limits.RequireConsent || DisclosureChanged);
 
     // Búsquedas y descargas directas en LRCLIB.
     public bool Lrclib => Limits.Lrclib && Preference(PrivacyFeature.Lrclib);
@@ -223,8 +245,9 @@ internal sealed class PrivacyService
 
     private void Apply(PrivacySettings settings)
     {
-        Settings = settings;
-        if (settings.Complete) Recovered = false;
+        // Quien termina de elegir lo hace con la divulgación vigente delante, en el asistente o en Privacidad.
+        Settings = settings with { Disclosure = settings.Complete ? DisclosureVersion : null };
+        if (settings.Complete) Recovered = DisclosureChanged = false;
         Persist();
         Changed?.Invoke();
     }

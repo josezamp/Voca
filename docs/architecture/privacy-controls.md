@@ -32,7 +32,8 @@ Se guarda en `%LOCALAPPDATA%\Voca\privacy.json`. Si está definida `VOCA_LYRICS_
   "vocaCloud": true,
   "autoSearch": null,
   "lrclib": false,
-  "confirmedAtUtc": "2026-12-12T15:04:05Z"
+  "confirmedAtUtc": "2026-12-12T15:04:05Z",
+  "disclosure": 1
 }
 ```
 
@@ -40,6 +41,7 @@ Se guarda en `%LOCALAPPDATA%\Voca\privacy.json`. Si está definida `VOCA_LYRICS_
 - `origin`: `new` si la primera ejecución con este archivo fue una instalación limpia, `legacy` si ya había datos de Voca (ventana, apariencia, sesión o letras). Se escribe una sola vez.
 - `vocaCloud`, `autoSearch`, `lrclib`: `true`, `false` o `null`. `null` es «sin elegir».
 - `confirmedAtUtc`: cuándo la persona terminó el asistente o confirmó sus elecciones en la ventana. Falta si nunca lo hizo.
+- `disclosure`: versión de la divulgación que la persona tenía delante cuando terminó de elegir. `null` mientras falte alguna elección. Ver [versión de la divulgación](#versión-de-la-divulgación).
 
 El archivo no contiene identificadores de la persona, de la instalación ni de las canciones.
 
@@ -47,6 +49,7 @@ Reglas de lectura y escritura:
 
 - Sin archivo: se crea en el acto con el origen detectado y las tres opciones en `null`, y se abre el asistente.
 - Campo ausente: `null`. Campo con un tipo inválido: `false`.
+- Sin el campo `disclosure` (archivos anteriores a ese campo): vale 1 si las tres opciones estaban elegidas, `null` si no. Con un valor ilegible: ninguna versión conocida, se vuelve a preguntar.
 - Archivo ilegible, versión desconocida u origen inválido: recuperación restrictiva. Los tres servicios quedan apagados, la ventana lo avisa y el archivo dañado no se pisa hasta que la persona cambie algo.
 - La escritura va a un archivo temporal en la misma carpeta y se mueve sobre el definitivo. Si falla, la preferencia vale para la sesión y la ventana avisa que no se pudo guardar.
 
@@ -189,10 +192,17 @@ Instalaciones anteriores: ven el mismo asistente con otro encabezado («Voca aho
 
 ![Ventana principal en espera](../images/privacy/primera-ejecucion-04-ventana-en-espera.png)
 
-Límites:
+Relación con la extensión:
 
 - La extensión tiene su propia pantalla de divulgación: no lee el reproductor ni abre Voca Desktop hasta que la persona acepta ahí. Son dos decisiones separadas: la extensión pregunta por la lectura y el paso local al escritorio, y el asistente pregunta por las consultas a servicios externos. Ver [la auditoría de la extensión](../chrome-web-store.md#divulgación-y-consentimiento).
-- `privacy.json` no guarda qué versión de la divulgación se aceptó, solo cuándo. Si cambian las prácticas de datos, hay que subir `version` y volver a preguntar.
+
+### Versión de la divulgación
+
+`PrivacyService.DisclosureVersion` (hoy 1) identifica lo que Voca informa antes de pedir una elección: qué lee la extensión y qué recibe cada servicio, es decir los textos de `PrivacyCopy` y del asistente. Es un número interno del escritorio. No es la versión de la Política de Privacidad ni la de la divulgación de la extensión (`DISCLOSURE` en `browser/background.js`), que se llevan por separado.
+
+- Se guarda en `privacy.json` recién cuando la persona termina de elegir las tres opciones, en el asistente o en **Privacidad**. Los dos muestran los mismos textos.
+- Al abrir, si la versión guardada es distinta de la vigente, esas elecciones dejan de valer: todo queda como sin elegir, no sale ninguna consulta y el asistente vuelve a preguntar con el encabezado «Volvé a revisar tu privacidad» y las opciones sin marcar. El archivo no se modifica hasta la nueva elección, que guarda la versión vigente.
+- Cuándo subirla: cuando cambie qué datos se leen o se envían, a quién, o para qué. Un cambio de redacción que no altera las prácticas no la sube.
 
 ## Pruebas
 
@@ -206,5 +216,6 @@ Límites:
 - Sin servicios externos, las letras guardadas, la importación de `.lrc` y los ajustes siguen funcionando.
 - Borrado selectivo: descargadas, importadas y ajustes por separado; el archivo original y los archivos ajenos quedan intactos.
 - La ventana: interruptores, bloqueo administrativo, confirmaciones, cancelación, cuenta.
+- La versión de la divulgación: se guarda al terminar de elegir, los archivos sin el campo cuentan como la primera, y una versión distinta o ilegible detiene todo y vuelve a preguntar.
 - El asistente (`tests/wpf/FirstRunChecks.cs`): se abre solo en instalaciones nuevas y anteriores, sin opciones premarcadas; cero solicitudes mientras espera; cerrar no autoriza; **Activar todo** no guarda; al continuar se guardan elecciones explícitas y empieza la búsqueda; no reaparece; restricciones del equipo; archivo dañado; cierre al elegir desde Privacidad.
 - El resto de la suite (búsqueda, sincronización, menú, cuenta, valoraciones, apariencia) sigue pasando con el servicio de privacidad conectado.

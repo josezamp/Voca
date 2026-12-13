@@ -49,6 +49,7 @@ foreach ($slug in 'privacy','terms') {
 - [ ] Comprobar con una instalación limpia del paquete real, observando la red, que no sale ninguna solicitud a Voca.Api ni a LRCLIB antes de la elección ni al cerrar el asistente sin elegir. Repetir sobre una instalación previa.
 - [x] Pantalla de divulgación y consentimiento implementada en la extensión, sin permisos nuevos.
 - [ ] Instalar el paquete real en un perfil limpio y comprobar que la pantalla se abre sola, que antes de aceptar no hay mensajes al host nativo ni lectura del reproductor, que rechazar deja la extensión inactiva y que retirar la aceptación la detiene.
+- [ ] Antes de cada entrega, revisar si cambió qué datos se leen o se envían, a quién o para qué. Si cambió, subir `PrivacyService.DisclosureVersion` en el escritorio y `DISCLOSURE` en la extensión para volver a preguntar, y actualizar la política.
 - [ ] Ejecutar `dotnet run --project tests/wpf/SearchChecks.csproj` y comprobar en el binario distribuido que cada opción de **Privacidad** detiene sus consultas.
 - [ ] Obtener autorización separada antes de enviar a revisión o publicar.
 

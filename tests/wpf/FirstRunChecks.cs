@@ -163,6 +163,64 @@ internal partial class Program
                 Check(asks && !broken.FirstRunPending && !broken.Recovered && broken.Lrclib && !broken.Community,
                     "con las preferencias dañadas el asistente vuelve a preguntar y la nueva elección las repara");
             }
+
+            // Versión de la divulgación aceptada.
+            int current = PrivacyService.DisclosureVersion;
+            File.Delete(file);
+            var versioned = new PrivacyService(new PrivacyStore(file), Required, () => false);
+            bool none = versioned.Settings.Disclosure is null && JsonNode.Parse(File.ReadAllText(file))!["disclosure"] is null;
+            versioned.Set(PrivacyFeature.Lrclib, true);
+            versioned.Set(PrivacyFeature.VocaCloud, false);
+            bool partial = versioned.Settings.Disclosure is null && JsonNode.Parse(File.ReadAllText(file))!["disclosure"] is null;
+            versioned.Set(PrivacyFeature.AutoSearch, false);
+            var reread = new PrivacyService(new PrivacyStore(file), Required, () => true);
+            Check(none && partial && versioned.Settings.Disclosure == current && (int)JsonNode.Parse(File.ReadAllText(file))!["disclosure"]! == current &&
+                reread.Settings.Disclosure == current && !reread.DisclosureChanged && !reread.FirstRunPending && reread.Lrclib,
+                "la versión de la divulgación se guarda recién cuando la persona termina de elegir, en el asistente o en Privacidad");
+
+            // Archivo anterior a este campo: se eligió con la primera divulgación.
+            File.WriteAllText(file, "{ \"version\": 1, \"origin\": \"new\", \"vocaCloud\": true, \"autoSearch\": true, \"lrclib\": true, \"confirmedAtUtc\": \"2026-12-12T10:00:00Z\" }");
+            var before = new PrivacyService(new PrivacyStore(file), Required, () => true);
+            File.WriteAllText(file, "{ \"version\": 1, \"origin\": \"new\", \"vocaCloud\": true, \"autoSearch\": null, \"lrclib\": true }");
+            var halfway = new PrivacyService(new PrivacyStore(file), Required, () => true);
+            Check(before.Settings.Disclosure == 1 && before.DisclosureChanged == (current != 1) && halfway.Settings.Disclosure is null &&
+                !halfway.DisclosureChanged && halfway.FirstRunPending && halfway.Lrclib && !halfway.AutoSearch,
+                "un privacy.json sin el campo cuenta como la primera divulgación si estaba completo, y como sin elegir si no");
+
+            // Elegido con otra versión (anterior, posterior o ilegible): se vuelve a preguntar y nada sale mientras tanto.
+            foreach (string other in new[] { (current + 1).ToString(), "0", "\"uno\"" })
+            {
+                string old = "{ \"version\": 1, \"origin\": \"new\", \"vocaCloud\": true, \"autoSearch\": true, \"lrclib\": true, " +
+                    "\"confirmedAtUtc\": \"2026-12-12T10:00:00Z\", \"disclosure\": " + other + " }";
+                File.WriteAllText(file, old);
+                var changed = new PrivacyService(new PrivacyStore(file), Required, () => true);
+                var relaxed = new PrivacyService(new PrivacyStore(file));
+                var requests = new Catalog();
+                using var gate = new HttpClient(new PrivacyGate(changed, _ => changed.Lrclib, requests)) { BaseAddress = new Uri("https://lrclib.test/api/") };
+                var fifth = new LyricsWindow(new LocalLyrics(Path.Combine(root.FullName, "Lyrics")), new LrclibClient(gate), privacy: changed);
+                try
+                {
+                    fifth.Show();
+                    fifth.Receive(song with { Id = "primera0003" });
+                    var panel = fifth.OwnedWindows.OfType<FirstRunWindow>().Single();
+                    var model = (FirstRunViewModel)panel.DataContext;
+                    await Task.Delay(200);
+                    bool held = changed.DisclosureChanged && changed.FirstRunPending && !changed.Lrclib && !changed.Community && !changed.AutoSearch &&
+                        !changed.Account && requests.Requests.Count == 0 && File.ReadAllText(file) == old &&
+                        !relaxed.Lrclib && !relaxed.Community && relaxed.DisclosureChanged;
+                    bool asked = panel.TitleText.Text == "Volvé a revisar tu privacidad" && panel.IntroText.Text.Contains("Cambió la información") &&
+                        model.Choices.All(c => !c.IsOn);
+                    model.Lrclib.IsOn = true;
+                    panel.AcceptButton.Command.Execute(null);
+                    await Task.Delay(100);
+                    var saved = JsonNode.Parse(File.ReadAllText(file))!;
+                    Check(held && asked && !changed.DisclosureChanged && !changed.FirstRunPending && changed.Lrclib && !changed.Community &&
+                        (int)saved["disclosure"]! == current && (bool)saved["vocaCloud"]! == false &&
+                        fifth.OwnedWindows.OfType<FirstRunWindow>().Count() == 0,
+                        $"una elección hecha con otra divulgación ({other}) deja de valer: nada sale hasta volver a elegir, y queda la versión vigente");
+                }
+                finally { fifth.Close(); }
+            }
         }
         finally
         {

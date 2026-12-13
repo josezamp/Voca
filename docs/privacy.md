@@ -13,7 +13,7 @@ La extensión no guarda un historial ni envía el audio, la URL completa, cookie
 - Letras vinculadas (`.lrc`) y desfases (`.offset`) en `%LOCALAPPDATA%\Voca\Lyrics\youtube-music`, o en `VOCA_LYRICS_DIRECTORY`.
 - Junto a cada letra descargada, un archivo `.json` con su origen: proveedor, identificador en LRCLIB, identificadores de Voca Cloud y el hash del contenido. No guarda nada sobre vos ni sobre cuándo la escuchaste.
 - Tamaño, posición y modo de la ventana en `window.txt`.
-- Tus elecciones de privacidad en `privacy.json`: qué servicios externos activaste o desactivaste, si la instalación ya existía antes de este control y cuándo confirmaste. No guarda nada sobre vos ni sobre lo que escuchás.
+- Tus elecciones de privacidad en `privacy.json`: qué servicios externos activaste o desactivaste, si la instalación ya existía antes de este control, cuándo confirmaste y qué versión de la información sobre el uso de datos tenías delante al elegir. No guarda nada sobre vos ni sobre lo que escuchás.
 - Si iniciaste sesión, `account.bin`: el token de renovación, tu nombre de usuario y tu nombre visible, cifrados con DPAPI para tu usuario de Windows. Se borra al cerrar sesión. El token de acceso vive solo en memoria.
 
 Las letras, los desfases, la ventana y las elecciones de privacidad no se envían a Voca Cloud ni a ningún otro servicio. Importar un `.lrc` solo lo copia a esa carpeta: no existe ninguna acción que lo publique.
@@ -30,7 +30,7 @@ El menú del logo abre **Privacidad**. Desde ahí, sin editar archivos:
 
 Los cambios valen en el acto: se cancelan las búsquedas en curso y no se borra nada. Las letras guardadas, **Vincular .lrc** y los ajustes de sincronización funcionan con todo desactivado. Desactivar Voca Cloud no cierra la sesión de la cuenta: para eso está **Cerrar sesión**.
 
-Las tres opciones vienen desactivadas. La primera vez que abrís Voca, un asistente te explica qué lee la extensión y qué enviaría cada servicio, y te deja elegir. Hasta que guardes tu elección, el escritorio no consulta a Voca Cloud ni a LRCLIB y no restaura la sesión de la cuenta. Cerrar el asistente no autoriza nada: vuelve a aparecer la próxima vez. Si ya usabas Voca antes de este control, también te pregunta, y mientras tanto deja de consultar.
+Las tres opciones vienen desactivadas. La primera vez que abrís Voca, un asistente te explica qué lee la extensión y qué enviaría cada servicio, y te deja elegir. Hasta que guardes tu elección, el escritorio no consulta a Voca Cloud ni a LRCLIB y no restaura la sesión de la cuenta. Cerrar el asistente no autoriza nada: vuelve a aparecer la próxima vez. Si ya usabas Voca antes de este control, también te pregunta, y mientras tanto deja de consultar. Si más adelante cambia qué datos usa Voca o a quién se envían, tus elecciones anteriores dejan de valer y el asistente vuelve a preguntarte antes de consultar nada.
 
 La misma ventana muestra cuántas letras y ajustes hay guardados, cuánto ocupan y dónde están, y permite borrar por separado las letras descargadas, las copias de archivos importados y los ajustes de sincronización, o restablecer la apariencia. Cada borrado pide confirmación. Nunca se borra el archivo original que vinculaste, ni archivos que no sean de Voca, ni la cuenta o la sesión.
 
