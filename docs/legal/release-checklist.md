@@ -59,6 +59,17 @@ foreach ($slug in 'privacy','terms') {
 - [ ] Ejecutar `dotnet run --project tests/wpf/SearchChecks.csproj` y comprobar en el binario distribuido que cada opción de **Privacidad** detiene sus consultas.
 - [ ] Obtener autorización separada antes de enviar a revisión o publicar.
 
+## Instalador de Windows
+
+- [x] Instalador por usuario implementado (`installer/Voca.iss`, `scripts/Empaquetar-Instalador.ps1`): Native Messaging para Chrome y Edge con el origen oficial, .NET incluido, actualización, desinstalación con conservación de datos por defecto. Pruebas en `tests/installer.test.mjs` y `tests/installer/Probar-Instalador.ps1`. Ver [Voca Windows Installer](../deployment/windows-installer.md).
+- [ ] Decidir y contratar la firma de código (opción, titular, presupuesto). Compilar con `VOCA_SIGN_*` y comprobar que `Voca.exe`, `Voca.dll`, el instalador y el desinstalador tienen firma válida con sello de tiempo. Hasta entonces, el instalador es solo para pruebas.
+- [ ] Probar en Windows 10 y Windows 11 limpios, con un usuario sin privilegios: instalación, primera ejecución, consentimiento, YouTube Music real (pausa, saltos, cambio de canción, varias pestañas, cierre y recuperación), actualización y desinstalación, en Chrome y en Edge con la extensión de tienda. No usar el usuario habitual de desarrollo: el instalador reemplazaría su registro.
+- [ ] Observando la red durante la instalación y la primera ejecución, comprobar que no sale ninguna solicitud hasta la elección en el asistente de Voca Desktop.
+- [ ] Compilar desde el commit que se publica, ejecutar `node --test tests/installer.test.mjs` y `.\tests\installer\Probar-Instalador.ps1`, y conservar `Voca-Setup-<v>-x64.json` y `SHA256SUMS.txt`.
+- [ ] Solo con autorización: subir el instalador al release de GitHub, descargarlo desde la URL pública y comprobar el SHA-256. Recién entonces completar `installer` en `web/src/config/distribution.ts` y publicar la web.
+- [ ] Revisar cada mes los avisos de seguridad de .NET 10: el runtime va incluido y sus correcciones requieren publicar una versión de Voca.
+- [ ] Completar las URL pendientes de las [instrucciones para revisores](../chrome-web-store-review.md) antes de enviar a revisión.
+
 ## Voca.Api, habilitación posterior
 
 - [ ] Seguir la [guía de cuentas](../deployment/voca-api.md). Validar URL, versión obligatoria y contenido vigente, separar aceptación de consentimiento y prever reaceptaciones.

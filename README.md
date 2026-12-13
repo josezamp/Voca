@@ -4,6 +4,14 @@ Voca muestra la letra de YouTube Music en una ventana flotante de Windows. Mové
 
 ## Instalación
 
+### Con el instalador
+
+`Voca-Setup-<versión>-x64.exe` instala Voca Desktop para tu usuario de Windows (10 1809 o posterior, u 11, x64), sin permisos de administrador ni PowerShell, en `%LOCALAPPDATA%\Programs\Voca`. Incluye .NET, registra Voca en Chrome y Edge para la extensión oficial de Chrome Web Store, se actualiza ejecutando la versión nueva y se desinstala desde Configuración > Aplicaciones, conservando tus letras y preferencias salvo que pidas borrarlas. Después agregá la extensión desde Chrome Web Store, aceptá su pantalla de divulgación y abrí YouTube Music.
+
+> El instalador 0.4.0 todavía no está publicado ni firmado, y la extensión todavía no está en Chrome Web Store. Para generarlo: `.\scripts\Empaquetar-Instalador.ps1` (ver [installer/README.md](installer/README.md) y [docs/deployment/windows-installer.md](docs/deployment/windows-installer.md)).
+
+### Manual, con PowerShell (desarrollo y paquete ZIP)
+
 Usá Windows x64 con .NET Desktop Runtime 10 y Chrome o Edge. Conservá la carpeta del proyecto o del paquete en su ubicación definitiva, porque el navegador guarda la ruta del ejecutable.
 
 1. Si partís del código fuente, instalá .NET SDK 10 y Node.js 24 o posterior y ejecutá `.\scripts\Preparar-Voca.ps1` en PowerShell desde esta carpeta. El paquete compilado ya incluye `artifacts`.
@@ -32,7 +40,7 @@ Para actualizar sobre una instalación en uso, cerrá la ventana de Voca antes d
 
 ## Desarrollo
 
-Para generar el ZIP de Chrome Web Store ejecutá `.\scripts\Empaquetar-Chrome.ps1`. El borrador de Voca ya tiene un ID propio. La [guía de distribución](docs/chrome-web-store.md) explica cómo comprobarlo y cómo registrar la versión de tienda con `.\scripts\Registrar-Voca.ps1 -ChromeWebStore`. Ese comando cambia el host de Chrome para el usuario de Windows. Para desarrollo seguí usando la instalación anterior con `artifacts\extension` y su clave local.
+Para generar el instalador de Windows ejecutá `.\scripts\Empaquetar-Instalador.ps1` (requiere .NET SDK 10 e Inno Setup 6.7); `node --test tests/installer.test.mjs` y `.\tests\installer\Probar-Instalador.ps1` lo prueban, este último con instalaciones reales en un entorno aislado que no toca tu registro ni tus datos. Para generar el ZIP de Chrome Web Store ejecutá `.\scripts\Empaquetar-Chrome.ps1`. El borrador de Voca ya tiene un ID propio. La [guía de distribución](docs/chrome-web-store.md) explica cómo comprobarlo y cómo registrar la versión de tienda con `.\scripts\Registrar-Voca.ps1 -ChromeWebStore`. Ese comando cambia el host de Chrome para el usuario de Windows. Para desarrollo seguí usando la instalación anterior con `artifacts\extension` y su clave local.
 
 Para usar una carpeta de letras portable o aislada, definí `VOCA_LYRICS_DIRECTORY` antes de iniciar el navegador. Los archivos de esa carpeta se identifican por su ID de video.
 

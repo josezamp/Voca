@@ -207,6 +207,28 @@ export const es = {
     extensionTitle: 'Extensión del navegador',
     extensionBody:
       'La extensión para Chrome y Edge todavía no está publicada en las tiendas. Por ahora se carga a mano, en modo desarrollador.',
+    installer: {
+      cta: 'Descargar el instalador',
+      size: 'Tamaño',
+      sha256: 'SHA-256',
+      sha256Note: 'Compará este valor con el del archivo descargado (Get-FileHash en PowerShell).',
+      runtimeIncluded: 'incluido en el instalador',
+      noAdmin: 'Se instala para tu usuario, sin permisos de administrador.',
+      compatibility: 'Compatibilidad',
+      compatibilityBody:
+        'Chrome con la extensión de Chrome Web Store. Edge puede instalar la misma extensión si permitís las extensiones de otras tiendas.',
+      zip: 'Paquete ZIP (avanzado)',
+      zipNote: 'Para instalaciones manuales con PowerShell, siguiendo el README.',
+      instructions: 'Instrucciones completas',
+      steps: [
+        'Descargá Voca Desktop.',
+        'Ejecutá el instalador y seguí el asistente. Registra Voca en Chrome y Edge, sin PowerShell.',
+        'Agregá la extensión de Voca desde Chrome Web Store.',
+        'La extensión explica qué lee del reproductor: aceptá o rechazá su divulgación.',
+        'La primera vez que se abre, Voca Desktop te pregunta qué servicios externos puede consultar.',
+        'Abrí YouTube Music y reproducí un tema.',
+      ],
+    },
   },
   footer: {
     navLabel: 'Navegación secundaria',

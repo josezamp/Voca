@@ -4,7 +4,7 @@ import { ButtonLink } from '../../components/Button';
 import { ExternalLink } from '../../components/ExternalLink';
 import { Reveal } from '../../components/Reveal';
 import { SectionHeading } from '../../components/SectionHeading';
-import { distribution } from '../../config/distribution';
+import { distribution, hasInstaller } from '../../config/distribution';
 import { sections } from '../../config/site';
 import { useI18n } from '../i18n/context';
 
@@ -20,17 +20,29 @@ const code = 'rounded-md bg-raised px-1.5 py-0.5 font-mono text-[0.85em] text-so
 export function Download() {
   const { t } = useI18n();
   const d = t.download;
-  const { desktop, platform, scripts, extension } = distribution;
-
-  const requirements = [
-    { name: `${platform.os} ${platform.arch}`, note: '' },
-    { name: distribution.runtime, note: d.requirements.runtime },
-    {
-      name: `${distribution.browsers.join(d.requirements.browserJoin)} ${extension.minimumChromeVersion} ${d.requirements.minVersion}`,
-      note: d.requirements.browsers,
-    },
-    { name: distribution.buildTools.join(' + '), note: d.requirements.build },
-  ];
+  const { desktop, platform, scripts, extension, installer, installerRequirements } = distribution;
+  const i = d.installer;
+  // Con un instalador publicado: requisitos y pasos del instalador. Sin él, los del paquete ZIP.
+  const requirements = hasInstaller
+    ? [
+        { name: `${installerRequirements.windows} ${platform.arch}`, note: i.noAdmin },
+        { name: installerRequirements.runtime, note: i.runtimeIncluded },
+        {
+          name: `${distribution.browsers.join(d.requirements.browserJoin)} ${extension.minimumChromeVersion} ${d.requirements.minVersion}`,
+          note: d.requirements.browsers,
+        },
+      ]
+    : [
+        { name: `${platform.os} ${platform.arch}`, note: '' },
+        { name: distribution.runtime, note: d.requirements.runtime },
+        {
+          name: `${distribution.browsers.join(d.requirements.browserJoin)} ${extension.minimumChromeVersion} ${d.requirements.minVersion}`,
+          note: d.requirements.browsers,
+        },
+        { name: distribution.buildTools.join(' + '), note: d.requirements.build },
+      ];
+  const steps = hasInstaller ? i.steps : d.steps;
+  const megabytes = (installer.sizeBytes ?? 0) / (1024 * 1024);
 
   return (
     <section
@@ -44,7 +56,19 @@ export function Download() {
 
       <Reveal className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
         <div className="rounded-2xl bg-surface p-6 sm:p-8">
-          {desktop.url ? (
+          {hasInstaller && installer.url ? (
+            <>
+              <ButtonLink href={installer.url}>{i.cta}</ButtonLink>
+              {desktop.url && (
+                <p className="mt-4 text-sm text-muted">
+                  <ExternalLink href={desktop.url} className="text-soft">
+                    {i.zip}
+                  </ExternalLink>{' '}
+                  · {i.zipNote}
+                </p>
+              )}
+            </>
+          ) : desktop.url ? (
             <ButtonLink href={desktop.url}>{d.downloadCta}</ButtonLink>
           ) : (
             <>
@@ -71,7 +95,7 @@ export function Download() {
             <div>
               <dt className="text-sm text-muted">{d.version}</dt>
               <dd className="mt-1 font-display text-2xl font-semibold tabular-nums">
-                {distribution.version}
+                {hasInstaller ? installer.version : distribution.version}
                 <span className="ml-2 font-sans text-sm font-normal text-muted">
                   {d.versionNote}
                 </span>
@@ -83,6 +107,21 @@ export function Download() {
                 {platform.os} {platform.arch}
               </dd>
             </div>
+            {hasInstaller && (
+              <>
+                <div>
+                  <dt className="text-sm text-muted">{i.size}</dt>
+                  <dd className="mt-1 font-display text-2xl font-semibold tabular-nums">
+                    {megabytes.toFixed(1)} MB
+                  </dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className="text-sm text-muted">{i.sha256}</dt>
+                  <dd className="mt-1 font-mono text-sm break-all text-soft">{installer.sha256}</dd>
+                  <dd className="mt-1 text-sm text-muted">{i.sha256Note}</dd>
+                </div>
+              </>
+            )}
           </dl>
         </div>
 
@@ -98,14 +137,27 @@ export function Download() {
           </ul>
 
           <h3 className="mt-8 text-lg font-semibold tracking-tight">{d.extensionTitle}</h3>
-          <p className="mt-2 leading-relaxed text-pretty text-muted">{d.extensionBody}</p>
+          <p className="mt-2 leading-relaxed text-pretty text-muted">
+            {hasInstaller ? i.compatibilityBody : d.extensionBody}
+          </p>
+          {hasInstaller && extension.chromeWebStore.url && (
+            <ButtonLink
+              href={extension.chromeWebStore.url}
+              target="_blank"
+              rel="noreferrer"
+              variant="secondary"
+              className="mt-4"
+            >
+              Chrome Web Store
+            </ButtonLink>
+          )}
         </div>
       </Reveal>
 
       <Reveal className="mt-14 max-w-3xl">
         <h3 className="text-xl font-semibold tracking-tight">{d.installTitle}</h3>
         <ol className="mt-6 space-y-5">
-          {d.steps.map((step, index) => (
+          {steps.map((step, index) => (
             <li key={index} className="flex gap-4">
               <span
                 aria-hidden="true"
@@ -124,7 +176,7 @@ export function Download() {
           ))}
         </ol>
         <p className="mt-6 text-sm leading-relaxed text-muted">
-          {d.installNote}{' '}
+          {hasInstaller ? `${i.instructions}:` : d.installNote}{' '}
           <ExternalLink href={`${distribution.sourceUrl}#readme`} className="text-soft">
             README
           </ExternalLink>

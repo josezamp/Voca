@@ -1,0 +1,19 @@
+﻿Voca muestra la letra sincronizada de YouTube Music en una ventana flotante de Windows. El audio sigue saliendo del navegador.
+
+Voca tiene dos partes que se instalan por separado:
+
+1. Voca Desktop (este instalador). Es la ventana que muestra la letra. Se instala solo para tu usuario de Windows, sin permisos de administrador, en %LOCALAPPDATA%\Programs\Voca.
+
+2. La extensión de Voca para Chrome o Edge. Lee qué canción suena en YouTube Music y se la pasa a Voca Desktop dentro de tu PC. Se agrega desde Chrome Web Store, no desde este instalador.
+
+Qué hace este instalador:
+- Copia Voca Desktop en la carpeta de programas de tu usuario.
+- Registra Voca Desktop para que Chrome y Edge puedan abrirlo (Native Messaging). Solo la extensión oficial de Voca queda autorizada.
+- Agrega Voca a Aplicaciones instaladas de Windows, con su desinstalador.
+
+Qué no hace:
+- No activa el modo desarrollador ni instala extensiones en el navegador.
+- No cambia directivas del navegador ni de Windows, ni pide permisos de administrador.
+- No envía datos a ningún servidor: el instalador no se conecta a internet.
+- No cambia tus elecciones de privacidad. Voca Desktop te pregunta la primera vez que se abre qué servicios externos puede consultar, y hasta que elijas no consulta ninguno.
+- No toca tus letras, preferencias ni sesión guardadas en %LOCALAPPDATA%\Voca.

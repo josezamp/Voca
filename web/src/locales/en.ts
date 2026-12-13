@@ -201,6 +201,28 @@ export const en: Dictionary = {
     extensionTitle: 'Browser extension',
     extensionBody:
       'The extension for Chrome and Edge is not published in the stores yet. For now it is loaded by hand, in developer mode.',
+    installer: {
+      cta: 'Download the installer',
+      size: 'Size',
+      sha256: 'SHA-256',
+      sha256Note: 'Compare this value with the downloaded file (Get-FileHash in PowerShell).',
+      runtimeIncluded: 'included in the installer',
+      noAdmin: 'Installs for your user, without administrator rights.',
+      compatibility: 'Compatibility',
+      compatibilityBody:
+        'Chrome with the extension from the Chrome Web Store. Edge can install the same extension if you allow extensions from other stores.',
+      zip: 'ZIP package (advanced)',
+      zipNote: 'For manual installs with PowerShell, following the README.',
+      instructions: 'Full instructions',
+      steps: [
+        'Download Voca Desktop.',
+        'Run the installer and follow the wizard. It registers Voca in Chrome and Edge, without PowerShell.',
+        'Add the Voca extension from the Chrome Web Store.',
+        'The extension explains what it reads from the player: accept or decline its disclosure.',
+        'The first time it opens, Voca Desktop asks which external services it may query.',
+        'Open YouTube Music and play a song.',
+      ],
+    },
   },
   footer: {
     navLabel: 'Secondary navigation',

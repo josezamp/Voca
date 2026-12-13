@@ -1,0 +1,19 @@
+﻿Voca shows synchronized lyrics from YouTube Music in a floating Windows window. Audio keeps playing in the browser.
+
+Voca has two parts that are installed separately:
+
+1. Voca Desktop (this installer). It is the window that shows the lyrics. It is installed only for your Windows user, without administrator rights, in %LOCALAPPDATA%\Programs\Voca.
+
+2. The Voca extension for Chrome or Edge. It reads which song is playing on YouTube Music and passes it to Voca Desktop on your PC. It is added from the Chrome Web Store, not from this installer.
+
+What this installer does:
+- Copies Voca Desktop to your user's programs folder.
+- Registers Voca Desktop so Chrome and Edge can open it (Native Messaging). Only the official Voca extension is allowed.
+- Adds Voca to Windows Installed apps, with its uninstaller.
+
+What it does not do:
+- It does not turn on developer mode or install extensions in your browser.
+- It does not change browser or Windows policies, and it does not ask for administrator rights.
+- It does not send data to any server: the installer does not connect to the internet.
+- It does not change your privacy choices. Voca Desktop asks you the first time it opens which external services it may query, and it queries none until you choose.
+- It does not touch your lyrics, preferences or saved session in %LOCALAPPDATA%\Voca.

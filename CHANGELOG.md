@@ -27,14 +27,26 @@ Voca Privacy Hardening. Corrige diferencias entre lo que Voca informa y lo que h
 - La lectura se mudó al mundo aislado de la extensión: la página ya no puede activarla con eventos propios.
 - Sin permisos nuevos. Mismo ID de Chrome Web Store (`hjgmcgedhgcahdnnefepliobgclidfif`). La divulgación de la extensión sigue en la versión 1: no vuelve a preguntar a quien ya aceptó.
 
+### Instalador de Windows
+
+- **Nuevo instalador** `Voca-Setup-0.4.0-x64.exe` (Inno Setup): por usuario, sin permisos de administrador ni PowerShell, en `%LOCALAPPDATA%\Programs\Voca`, en español e inglés.
+- Incluye .NET Desktop Runtime 10 (publicación autocontenida, sin trimming).
+- Registra Native Messaging en Chrome y Edge con el único origen `chrome-extension://hjgmcgedhgcahdnnefepliobgclidfif/`. Pregunta antes de reemplazar el registro de otra instalación de Voca y reemplaza solo los registros huérfanos. Restaura el registro si la instalación falla.
+- Actualiza sobre la misma carpeta, cierra Voca de forma ordenada, conserva `appsettings.json` y bloquea versiones anteriores.
+- Desinstalación desde Aplicaciones instaladas: borra solo el registro propio y conserva los datos salvo pedido explícito.
+- No se conecta a internet, no cambia las elecciones de privacidad ni toca `%LOCALAPPDATA%\Voca`.
+- `scripts/Empaquetar-Instalador.ps1` toma la versión de `Voca.Desktop.csproj`, valida identidad y contenido, genera `SHA256SUMS.txt` reproducible y firma si hay certificado configurado. Hoy se genera **sin firma**.
+- Voca.Web preparada para mostrar el instalador (versión, tamaño, SHA-256, requisitos) cuando esté publicado. Hasta entonces la descarga no cambia.
+
 ### Documentación
 
-- Nuevo: [docs/architecture/privacy-hardening.md](docs/architecture/privacy-hardening.md) y la propuesta de instalador en [docs/deployment/windows-installer.md](docs/deployment/windows-installer.md).
+- Nuevo: [docs/architecture/privacy-hardening.md](docs/architecture/privacy-hardening.md), [docs/deployment/windows-installer.md](docs/deployment/windows-installer.md), [installer/README.md](installer/README.md) y [docs/chrome-web-store-review.md](docs/chrome-web-store-review.md).
 - Borradores de la Política de Privacidad actualizados en ambos idiomas, sin aprobar.
 
 ### Pendiente antes de publicar
 
 - Validación con el binario y el paquete reales, y autorización para publicar. Ver [docs/legal/release-checklist.md](docs/legal/release-checklist.md).
+- Firma del instalador y pruebas en Windows 10 y 11 limpios con Chrome y Edge.
 - Al publicar el release en GitHub, actualizar `version` y la URL de descarga en `web/src/config/distribution.ts`, que siguen apuntando a 0.3.0.
 
 ## 0.3.0
