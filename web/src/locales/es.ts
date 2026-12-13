@@ -1,5 +1,8 @@
+import { legalEs } from './legal.es';
+
 /** Textos en español (rioplatense). Es el diccionario de referencia: en.ts debe tener la misma forma. */
 export const es = {
+  legal: legalEs,
   meta: {
     title: 'Voca · Letras sincronizadas para tu música',
     description:

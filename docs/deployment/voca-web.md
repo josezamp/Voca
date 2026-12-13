@@ -22,7 +22,7 @@ npm --prefix web ci
 npm --prefix web run build
 ```
 
-El resultado queda en `web/dist/`: `index.html`, `favicon.svg`, `robots.txt`, `web.config` y `assets/`. Esa carpeta completa es lo que se publica.
+El resultado en `web/dist/` incluye `index.html`, `privacy.html`, `terms.html`, `sitemap.xml`, `favicon.svg`, `robots.txt`, `web.config` y `assets/`. Se publica la carpeta completa. Usar el comando de npm, porque ejecutar Vite solo omite el prerenderizado. Antes de enviar el build a producción, completar la [aprobación y el archivo legal](../legal/README.md) y la [lista de publicación](../legal/release-checklist.md).
 
 Antes de compilar una versión nueva, conviene correr las verificaciones:
 
@@ -40,7 +40,7 @@ El archivo vive en `web/public/web.config` y Vite lo copia a `dist/` sin cambios
 
 | Parte | Para qué |
 | --- | --- |
-| `rewrite` | Redirige HTTP a HTTPS con un 301, conservando ruta y parámetros |
+| `rewrite` | Redirige HTTP a HTTPS con un 301, conservando ruta y parámetros. Después sirve `/privacy` y `/terms` desde su HTML específico con reescritura interna |
 | `httpErrors` | Una ruta desconocida recibe `index.html`: las rutas las resuelve la aplicación en el navegador |
 | `staticContent` | Declara `.woff2` como `font/woff2` |
 | `customHeaders` | `X-Content-Type-Options: nosniff` y `Referrer-Policy: strict-origin-when-cross-origin` |
@@ -103,7 +103,7 @@ curl.exe -s -o NUL -w "%{http_code} %{content_type}\n" https://voca.lacasadelpla
 
 Tiene que responder `200 text/html`.
 
-Después, en el navegador: la portada carga sin errores en la consola, la demostración reproduce, y una dirección interna como `/no-existe` muestra la página de «no encontrado» en lugar de un error de IIS.
+Comprobar la portada, la demo y la vista de «no encontrado» en `/no-existe`. Para los documentos legales verificar HTTP 200, HTML, título, canonical, versión, anclas y contenido tras ejecutar JavaScript en ambos idiomas. Una respuesta 200 sola puede ocultar un soft 404. Repetir tras purgar la caché de Cloudflare. Confirmar también la medición inyectada por el proxy y la configuración de cookies.
 
 Para probar el sitio dentro del servidor sin pasar por Cloudflare, mandá la cabecera `Host`. Por HTTP directo la respuesta esperada es el 301:
 
@@ -113,4 +113,4 @@ Invoke-WebRequest http://localhost/ -Headers @{ Host = 'voca.lacasadelplan.com.a
 
 ## Si cambia el dominio
 
-La dirección pública está escrita en `web/index.html` (`canonical` y `og:url`). Si el sitio cambia de host, actualizá esas dos etiquetas, el binding de IIS y el certificado.
+Si cambia el host, actualizá `web/index.html`, `site.origin`, `public/robots.txt`, las referencias de cuentas y tienda, el binding de IIS y el certificado. Revisá el impacto en las versiones legales publicadas.

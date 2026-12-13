@@ -1,6 +1,8 @@
 import type { Dictionary } from './es';
+import { legalEn } from './legal.en';
 
 export const en: Dictionary = {
+  legal: legalEn,
   meta: {
     title: 'Voca · Synced lyrics for your music',
     description:

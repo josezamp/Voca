@@ -208,3 +208,42 @@
 .pv-range:hover::-webkit-slider-thumb {
   transform: scale(1.2);
 }
+
+@media print {
+  html:has(.legal),
+  .legal * {
+    background: white;
+    color: black;
+    color-scheme: light;
+  }
+  body:has(.legal) #root > :is(header, footer, a),
+  body:has(.legal) noscript {
+    display: none;
+  }
+  .legal,
+  .legal > header,
+  .legal .grid > div {
+    margin: 0;
+    padding: 0;
+    max-width: none;
+  }
+  .legal .grid {
+    display: block;
+  }
+  .legal h1 {
+    font-size: 24pt;
+  }
+  .legal h2 {
+    font-size: 16pt;
+    break-after: avoid;
+  }
+  .legal section {
+    margin-bottom: 18pt;
+  }
+  .legal p {
+    font-size: 11pt;
+    line-height: 1.5;
+    orphans: 3;
+    widows: 3;
+  }
+}

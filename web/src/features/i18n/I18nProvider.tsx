@@ -4,6 +4,7 @@ import { defaultLocale, dictionaries, isLocale, type Locale } from '../../locale
 import { I18nContext, type I18nValue } from './context';
 
 function readStoredLocale(): Locale {
+  if (typeof window === 'undefined') return defaultLocale;
   try {
     const stored = window.localStorage.getItem(site.localeStorageKey);
     return isLocale(stored) ? stored : defaultLocale;
@@ -18,8 +19,6 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = locale;
-    document.title = t.meta.title;
-    document.querySelector('meta[name="description"]')?.setAttribute('content', t.meta.description);
     try {
       window.localStorage.setItem(site.localeStorageKey, locale);
     } catch {

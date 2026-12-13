@@ -62,10 +62,7 @@ export function Header() {
 
         <div className="ml-auto flex items-center gap-2.5 md:ml-2">
           <LanguageSwitch />
-          <ButtonLink
-            href={`/#${sections.download}`}
-            className="hidden min-h-10 px-4 sm:inline-flex"
-          >
+          <ButtonLink href={`/#${sections.download}`} className="min-h-10 px-4 max-sm:hidden">
             {t.nav.download}
           </ButtonLink>
           <button

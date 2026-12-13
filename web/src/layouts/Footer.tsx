@@ -1,3 +1,5 @@
+import { Link } from 'react-router';
+import { routes } from '../config/routes';
 import { ExternalLink } from '../components/ExternalLink';
 import { Logo } from '../components/Logo';
 import { sections, site } from '../config/site';
@@ -10,7 +12,7 @@ export function Footer() {
   return (
     <footer className="border-t border-line">
       <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
-        <div className="grid gap-10 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
             <Logo />
             <p className="mt-4 font-display text-xl font-semibold tracking-tight">{t.slogan}</p>
@@ -57,6 +59,21 @@ export function Footer() {
                 </li>
                 <li className="text-muted">
                   {t.footer.docsSoon} · {t.common.comingSoon.toLowerCase()}
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-fg">{t.legal.label}</h2>
+              <ul className="mt-4 space-y-2.5 text-sm">
+                <li>
+                  <Link className={link} to={routes.privacy}>
+                    {t.legal.privacy.title}
+                  </Link>
+                </li>
+                <li>
+                  <Link className={link} to={routes.terms}>
+                    {t.legal.terms.title}
+                  </Link>
                 </li>
               </ul>
             </div>

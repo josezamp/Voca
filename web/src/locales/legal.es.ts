@@ -1,0 +1,223 @@
+export const legalEs = {
+  label: 'Información legal',
+  home: 'Inicio',
+  breadcrumb: 'Ruta de navegación',
+  contents: 'En esta página',
+  version: 'Versión',
+  updated: 'Última actualización',
+  published: 'Publicación',
+  effective: 'Vigencia',
+  draft: 'Borrador sin vigencia',
+  pending: 'Pendiente',
+  operator: 'Responsable y operador',
+  contact: 'Contacto',
+  unconfirmed:
+    'Falta confirmar la identidad, el domicilio y el canal de contacto del responsable antes de publicar este documento.',
+  authority: 'Derechos y reclamos ante la AAIP',
+  limitedUse: 'Requisitos de uso limitado de Chrome Web Store',
+  privacy: {
+    title: 'Política de Privacidad',
+    description:
+      'Conocé qué datos usa Voca para sincronizar letras, qué se guarda en tu PC, cómo desactivar Voca Cloud y cómo ejercer tus derechos.',
+    intro:
+      'Podés ver letras sin crear una cuenta. La sincronización ocurre en tu PC. Para encontrar letras, Voca Desktop puede consultar a Voca Cloud y a LRCLIB.',
+    sections: {
+      scope: {
+        title: 'Alcance y responsable',
+        paragraphs: [
+          'Esta política abarca Voca.Web, la extensión para Chrome y Edge, Voca Desktop para Windows y los servicios de Voca Cloud, incluidos Voca Accounts y Voca Ratings. El operador de Voca en Argentina es responsable del tratamiento de datos que describe esta política.',
+          'El registro público sigue cerrado. Las cuentas, las valoraciones y los reportes están implementados, pero las acciones que requieren una cuenta verificada todavía no están abiertas al público general. La extensión se instala manualmente.',
+        ],
+      },
+      extension: {
+        title: 'Datos del reproductor',
+        paragraphs: [
+          'Los scripts de la extensión se ejecutan solo en la página principal de cada pestaña de music.youtube.com. Leen el identificador del video, el título, el artista, la duración, la posición, la velocidad y el estado de reproducción. Si falta el identificador, pueden extraerlo del enlace del reproductor.',
+          'La extensión elige una pestaña en memoria y envía esos datos a Voca Desktop mediante Chrome Native Messaging, un canal local del navegador. Así la aplicación identifica la canción, busca la letra y sigue las pausas y los saltos. La posición, la velocidad y el estado quedan en el dispositivo.',
+          'La extensión no hace solicitudes de red propias, no envía audio ni la URL completa y no accede a otros sitios. No obtiene contraseñas ni tokens de Google, no lee correos ni conversaciones privadas y no guarda un historial general de navegación.',
+        ],
+      },
+      local: {
+        title: 'Archivos en tu PC',
+        paragraphs: [
+          'En %LOCALAPPDATA%\\Voca\\Lyrics\\youtube-music se guardan letras descargadas y copias de archivos importados (.lrc), desfases (.offset) y, para descargas, referencias al proveedor, identificadores y huellas del contenido o hashes (.json). Los nombres de archivo permiten reconocer el video asociado.',
+          'En %LOCALAPPDATA%\\Voca se guardan el tema, la fuente, los colores y otros ajustes en appearance.json, y el tamaño, la posición y el modo de ventana en window.txt. Si iniciás sesión, account.bin conserva el token de renovación y los nombres de usuario y visible, protegidos con DPAPI para tu usuario de Windows. El token de acceso queda en memoria.',
+          'Si definiste VOCA_LYRICS_DIRECTORY, buscá todos estos archivos en esa carpeta. Para quitarlos, cerrá sesión y salí de Voca. Guardá una copia de lo que quieras conservar y borrá solo los archivos de Voca que elijas. El original importado sigue en su ubicación. Borrar archivos locales no elimina la cuenta ni revoca por sí solo una sesión remota.',
+        ],
+      },
+      cloud: {
+        title: 'Voca Cloud',
+        paragraphs: [
+          'El catálogo compartido es opcional y viene activado por defecto. Si falta una letra local, Desktop puede buscarla automáticamente. Para resolver la pista o identificar una versión envía a Voca.Api el proveedor, el ID de video, el título, el artista y la duración disponible. No envía archivos locales, ajustes ni desfases.',
+          'Estas consultas al catálogo no llevan tokens de sesión ni se vinculan a tu cuenta, incluso si iniciaste sesión. La conexión puede revelar tu dirección IP. Los datos de la primera consulta pueden quedar en el catálogo y mostrarse a otras personas.',
+          'El catálogo guarda identificadores, metadatos de grabaciones y letras como título, artista, álbum y duración, referencias externas, versiones, hashes, fechas de alta y consulta al proveedor y un contador de discrepancias. Procesa las letras externas para calcular su hash y descarta el texto.',
+          'Para evitar búsquedas repetidas, la API mantiene en memoria resultados por título y artista durante 30 minutos por defecto. Los registros del catálogo se conservan independientemente de las cuentas, sin un plazo de eliminación confirmado.',
+          'Para desactivarlo, poné "Enabled": false dentro de "VocaCloud" en el archivo appsettings.json junto a Voca.exe, o definí VOCA_CLOUD=off antes de abrir el navegador. Reiniciá el navegador y Voca. Las búsquedas directas en LRCLIB pueden continuar.',
+        ],
+      },
+      providers: {
+        title: 'Servicios externos',
+        paragraphs: [
+          'Desktop y Voca.Api consultan a LRCLIB por título y, si está disponible, artista. Desktop puede enviar variantes o lo que escribas al buscar, y el ID de la letra para descargar una versión elegida manual o automáticamente. LRCLIB recibe la IP del equipo que consulta, la identificación del cliente y, si se configuró, el contacto incluido en el agente de usuario (VOCA_LRCLIB_CONTACT en Desktop).',
+          'Cloudflare interviene en la distribución y protección de la web y la API. Puede procesar direcciones IP, direcciones solicitadas y cabeceras. La web pública también usa su medición de rendimiento, detallada más adelante. Si seguís enlaces al repositorio o a las descargas, GitHub recibe tu solicitud.',
+          'YouTube Music gestiona tu reproducción y tu cuenta de Google conforme a sus propias condiciones. Voca es independiente de Google, YouTube y LRCLIB. Los servicios externos pueden tratar datos fuera de Argentina. Falta confirmar los destinos, las garantías y los plazos aplicables.',
+          'No hay un proveedor de correo de producción confirmado. Al habilitar el envío, el proveedor recibirá tu dirección, usuario y el mensaje con el aviso de seguridad o el enlace de verificación o recuperación que corresponda.',
+        ],
+      },
+      accounts: {
+        title: 'Cuentas y seguridad',
+        paragraphs: [
+          'La cuenta es opcional. Para crearla se requieren usuario, correo y contraseña. En una cuenta activa con correo verificado, el identificador interno, el usuario y el nombre visible opcional son públicos.',
+          'Se mantienen privados el correo y su verificación, el hash de la contraseña, el estado, los roles, las fechas de alta y modificación, los intentos fallidos, los bloqueos y los datos de sesiones, autorizaciones y tokens. Al registrarte con términos configurados se guardan la versión aceptada y la fecha de aceptación en la cuenta. Esa aceptación contractual no sustituye un consentimiento específico.',
+          'En el flujo de Desktop escribís la contraseña en las páginas de Voca.Api en el navegador. ASP.NET Core Identity gestiona el hash. El acceso usa HTTPS y OpenID Connect con PKCE, con retorno local a la aplicación. La extensión no recibe credenciales ni tokens. Desktop puede renovar tu sesión al iniciarse y envía los tokens solo a Voca.Api. Estas medidas reducen riesgos, pero ningún sistema es infalible.',
+        ],
+      },
+      ratings: {
+        title: 'Valoraciones y reportes',
+        paragraphs: [
+          'Reproducir una canción no genera votos ni reportes. El promedio, la cantidad y la distribución de votos son públicos. Para consultar tu voto, cambiarlo o quitarlo, reportar un problema o pedir una actualización del catálogo se usa tu sesión. Estas acciones identifican la grabación o la asociación y la versión correspondientes.',
+          'Al valorar, Desktop envía de una a cinco estrellas y el hash para verificar la versión. La API guarda el voto, sus fechas y su vínculo privado con tu cuenta hasta que lo quites o elimines la cuenta. Podés modificarlo desde la ventana de valoración.',
+          'Los reportes guardan autor, categoría, texto opcional, estado, fecha y referencias. Solo moderadores y administradores autorizados pueden consultarlos en la API. Evitá incluir datos sensibles. Si un moderador verifica una asociación, se guarda quién lo hizo y cuándo. Se muestra públicamente la verificación.',
+          'Al eliminar la cuenta se quitan tus votos del cálculo, se borran el autor y el texto de tus reportes y se mantienen la categoría, las referencias, el estado y la fecha. Tus verificaciones permanecen sin identificarte como responsable. No hay un plazo confirmado para eliminar esos registros restantes.',
+        ],
+      },
+      retention: {
+        title: 'Registros y conservación',
+        paragraphs: [
+          'Voca.Api registra eventos operativos, identificadores internos, recuentos, errores y, en ciertos fallos, rutas y excepciones. Para limitar solicitudes usa en memoria la IP o un prefijo IPv6 en ventanas de un minuto. Algunas operaciones usan límites por cuenta de un minuto o una hora. Estas ventanas no determinan cuánto duran los registros.',
+          'La autenticación usa intentos fallidos, bloqueos, fechas y estados de sesión para proteger la cuenta. Por defecto el acceso dura 15 minutos y la sesión permite hasta 30 días de inactividad y 90 días en total. Una tarea diaria solicita la limpieza de tokens y autorizaciones elegibles con un umbral configurable de 14 días. El vencimiento no garantiza el borrado inmediato.',
+          'Los datos de la cuenta se conservan mientras exista. Un registro sin confirmar cuyo plazo venció puede eliminarse al volver a intentar el alta. La baja revoca las sesiones. Los registros de seguridad y de la API, los del servidor IIS y los de Cloudflare se administran por separado. Pueden incluir IP u otros datos de conexión. Faltan confirmar su contenido, acceso y retención y el ciclo de borrado de las copias de seguridad.',
+        ],
+      },
+      web: {
+        title: 'Cookies y medición web',
+        paragraphs: [
+          'Voca.Web guarda el idioma en localStorage con la clave voca.locale. Podés borrar los datos del sitio en el navegador. Si bloqueás ese almacenamiento, podés seguir leyendo y cambiar el idioma durante la visita. El código de Voca.Web no utiliza sessionStorage ni instala cookies de terceros.',
+          'En la web pública, Cloudflare Web Analytics recibe datos de rendimiento como la URL visitada, un identificador de carga, tiempos de navegación y renderizado y datos técnicos del navegador. Esta medición de la web es independiente de la extensión. Debe confirmarse la configuración de cookies de infraestructura y la necesidad de consentimiento en cada territorio.',
+          'Las páginas de Voca.Api usan la cookie temporal voca.signin para completar el acceso y voca.af para proteger formularios contra solicitudes falsificadas. La primera se elimina al emitir el código de autorización. Podés borrar las cookies del sitio de la API desde el navegador. Estas páginas legales no requieren iniciar sesión ni aceptar cookies opcionales.',
+        ],
+      },
+      rights: {
+        title: 'Tus derechos y la baja',
+        paragraphs: [
+          'Según la ley aplicable, incluida la Ley argentina 25.326, podés pedir acceso, rectificación, actualización o supresión de tus datos y retirar tu consentimiento cuando sea la base del tratamiento. También pueden corresponderte derechos adicionales en tu país.',
+          'Desde Mi cuenta podés revisar tu perfil y cambiar el nombre visible. Para darte de baja elegí Eliminar cuenta. En el navegador ingresá usuario o correo y contraseña, marcá la confirmación y enviá el formulario. Esta operación es irreversible y no borra archivos de tu PC.',
+          'Para otros pedidos, indicá al responsable qué derecho querés ejercer y qué datos están involucrados. Puede ser necesario comprobar tu identidad. No envíes contraseñas ni tokens. En Argentina podés presentar un reclamo ante la Agencia de Acceso a la Información Pública (AAIP).',
+        ],
+      },
+      'limited-use': {
+        title: 'Uso limitado en Chrome',
+        paragraphs: [
+          'Voca usará la información obtenida por la extensión de conformidad con la política de datos de usuarios de Chrome Web Store, incluidos los requisitos de uso limitado (Limited Use). Esta regla incluye los datos derivados y agregados.',
+          'El único fin es ofrecer y mejorar la visualización de letras sincronizadas, incluida su búsqueda. Las transferencias y el acceso humano se limitan a los supuestos permitidos por esa política. Voca no vende datos personales ni los usa para publicidad personalizada, préstamos o evaluación de solvencia crediticia.',
+          'Esta política no reemplaza el aviso destacado ni el consentimiento informado previo a instalar la extensión.',
+        ],
+      },
+      contact: {
+        title: 'Cambios y contacto',
+        paragraphs: [
+          'Publicaremos los cambios en esta página con su versión y fechas. Si cambian de forma relevante los usos o destinatarios, lo informaremos de forma destacada antes de aplicar el cambio y pediremos consentimiento cuando corresponda. Para consultas y solicitudes de privacidad usá el contacto del responsable.',
+        ],
+      },
+    },
+  },
+  terms: {
+    title: 'Términos de Uso',
+    description:
+      'Condiciones de uso de Voca, sus letras sincronizadas, las cuentas opcionales, el catálogo compartido y las aportaciones de usuarios.',
+    intro:
+      'Voca te permite seguir la letra de una canción mientras suena. Estos términos explican cómo podés usar el software, qué podés compartir y qué derechos conservás.',
+    sections: {
+      scope: {
+        title: 'Aceptación y alcance',
+        paragraphs: [
+          'Estos términos regulan el uso de Voca.Web, Voca Desktop, la extensión para Chrome y Edge y los servicios de Voca Cloud, incluidos Voca Accounts y Voca Ratings. El operador de Voca se encuentra en Argentina.',
+          'Leé las condiciones vigentes antes de usar Voca. Si no estás de acuerdo, no uses el servicio. Cuando el registro esté abierto, tendrás que aceptar los términos para crear una cuenta. La Política de Privacidad explica el tratamiento de datos. Aceptar el contrato no equivale a consentir usos específicos de datos.',
+        ],
+      },
+      service: {
+        title: 'Qué ofrece Voca',
+        paragraphs: [
+          'La extensión conecta YouTube Music con una ventana de Windows. Podés buscar y ver letras sincronizadas, importar archivos LRC, ajustar el tiempo y personalizar el aspecto. Desktop guarda letras y preferencias en tu PC. La demostración de la web simula la reproducción sin audio.',
+          'El catálogo compartido de Voca Cloud es opcional y viene activado por defecto. Podés desactivarlo como se explica en la Política de Privacidad. Las funciones básicas no requieren cuenta. El registro público sigue cerrado. Las valoraciones y los reportes personales requieren una cuenta verificada y todavía no están abiertos a todos.',
+        ],
+      },
+      license: {
+        title: 'Licencia de uso',
+        paragraphs: [
+          'El operador te concede una licencia limitada, no exclusiva y gratuita para instalar y usar las copias de Voca que distribuye y acceder a sus servicios según estos términos. Conservás los derechos que te otorguen la ley y las licencias específicas aplicables a cada componente.',
+          'El acceso al código no otorga por sí solo permiso para redistribuirlo. Los componentes de terceros conservan sus propias licencias. Esta autorización no transfiere marcas, canciones ni letras.',
+        ],
+      },
+      accounts: {
+        title: 'Cuentas y seguridad',
+        paragraphs: [
+          'Si creás una cuenta, usá datos exactos, un correo propio y un nombre de usuario que puedas mantener. Verificá tu correo y mantené la información actualizada. Protegé tu contraseña y tus sesiones. Usá únicamente cuentas para las que tengas autorización.',
+          'Si sospechás un acceso indebido, cambiá la contraseña, cerrá las sesiones y avisá al operador. Nunca incluyas contraseñas o tokens en un reporte.',
+        ],
+      },
+      conduct: {
+        title: 'Uso aceptable',
+        paragraphs: [
+          'No envíes spam ni contenido malicioso, no suplantes identidades, no acoses y no publiques datos ajenos sin autorización. Respetá los derechos de autor, las marcas y los demás derechos de terceros.',
+          'No manipules votos ni reportes, abuses de la API, eludas los límites de solicitudes, intentes acceder sin autorización a cuentas o sistemas ni ataques la infraestructura o interfieras con el servicio.',
+        ],
+      },
+      copyright: {
+        title: 'Letras y derechos de autor',
+        paragraphs: [
+          'Las canciones y las letras pertenecen a sus respectivos titulares. Voca no adquiere su propiedad ni otorga licencias sobre contenido ajeno. Que una letra esté disponible en LRCLIB no implica que tengas autorización para publicarla, copiarla o redistribuirla.',
+          'Desktop obtiene letras externas de LRCLIB. Un archivo LRC que importás se copia localmente. Usá contenido para el que tengas permiso o cuyo uso permita la ley. El catálogo de Voca Cloud guarda referencias, metadatos y hashes, sin conservar ni redistribuir el texto de las letras externas.',
+          'Si creés que se infringen derechos de propiedad intelectual, escribí al contacto del operador. Identificá la obra, la referencia o URL cuestionada, tu relación con el titular y una forma de responderte. Evitá reproducir la letra completa.',
+        ],
+      },
+      contributions: {
+        title: 'Aportes y moderación',
+        paragraphs: [
+          'El usuario y el nombre visible del perfil son públicos en cuentas activas verificadas. Las valoraciones voluntarias aportan al promedio, al recuento y a la distribución públicos. Los reportes se destinan a la moderación autorizada. Enviá información pertinente y de buena fe.',
+          'Conservás los derechos sobre tus aportes y permitís que Voca los procese y muestre según estas funciones y la Política de Privacidad. El operador podrá revisar, restringir o retirar contenido abusivo o ilícito de manera proporcional. Un reporte no oculta automáticamente una letra.',
+          'Voca todavía no permite publicar letras comunitarias. Antes de habilitar esa función se definirán condiciones específicas sobre permisos, atribución, moderación y retiro. Estos términos no conceden una licencia sobre futuras letras.',
+        ],
+      },
+      providers: {
+        title: 'Servicios de terceros',
+        paragraphs: [
+          'Voca es independiente de Google, YouTube y LRCLIB. No es un producto oficial ni cuenta con su patrocinio. Cuando uses servicios de terceros, se aplican sus propias condiciones. Cambios en YouTube Music, LRCLIB o sus interfaces pueden afectar la sincronización, las búsquedas y las descargas.',
+        ],
+      },
+      availability: {
+        title: 'Disponibilidad y cambios',
+        paragraphs: [
+          'El mantenimiento, las actualizaciones y los cambios en navegadores, Windows o servicios externos pueden causar interrupciones o requerir una versión compatible. El operador podrá ajustar funciones para mantener el servicio y comunicará los cambios importantes.',
+          'No se garantiza disponibilidad continua ni que exista una letra para cada canción. Las versiones, los tiempos y las recomendaciones pueden contener errores. Conservá copias de los archivos locales que quieras preservar.',
+        ],
+      },
+      pricing: {
+        title: 'Gratuidad',
+        paragraphs: [
+          'Voca se ofrece actualmente de forma gratuita. En el futuro podría ofrecer funciones de pago opcionales. Antes de contratar se informarán su alcance, precio y condiciones, y se requerirá tu aceptación. Estos términos no autorizan cobros ni suscripciones automáticas.',
+        ],
+      },
+      closure: {
+        title: 'Suspensión y baja',
+        paragraphs: [
+          'Ante abuso, acceso indebido o incumplimientos graves o reiterados, el operador podrá limitar el acceso, suspender la cuenta o, si resulta necesario y proporcionado, eliminarla. Podés solicitar una revisión por el canal de contacto. Estas medidas respetarán los avisos y derechos exigidos por ley.',
+          'Podés eliminar tu cuenta desde Mi cuenta → Eliminar cuenta. Ingresá usuario o correo y contraseña y confirmá la baja en el navegador. Se revocan las sesiones y se eliminan el perfil y los votos. Los reportes conservan sus datos operativos sin autor ni texto. Las verificaciones quedan sin autor. El catálogo y los archivos de tu PC permanecen.',
+        ],
+      },
+      liability: {
+        title: 'Responsabilidad y ley',
+        paragraphs: [
+          'Cada parte responde por los daños que le sean atribuibles según la ley aplicable. Dentro de los límites legales, el operador no responde por fallas exclusivamente atribuibles a factores fuera de su control razonable. Nada de lo aquí previsto excluye responsabilidades legales obligatorias ni limita derechos irrenunciables de consumidores.',
+          'Se aplicará la legislación argentina en la medida que corresponda, sin desplazar las protecciones obligatorias ni los tribunales competentes que te reconozca la normativa de tu jurisdicción.',
+        ],
+      },
+      contact: {
+        title: 'Cambios y contacto',
+        paragraphs: [
+          'Publicaremos cada actualización en esta dirección con su versión y fechas. Avisaremos de cambios sustanciales antes de su vigencia y solicitaremos nueva aceptación cuando corresponda. Para consultas, revisiones o reclamos de propiedad intelectual, contactá al operador.',
+        ],
+      },
+    },
+  },
+};

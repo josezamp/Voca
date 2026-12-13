@@ -41,12 +41,17 @@ Las etapas 1 y 2 están implementadas. La etapa 3 está implementada en el códi
 - Límites de solicitudes por cuenta, además de los límites por IP.
 - El ranking es una consulta agrupada, sin tablas de estadísticas. Si el volumen lo pide, se puede materializar sin cambiar el contrato.
 
+## Voca Legal
+
+- **Etapa 1 implementada en la web, pendiente de aprobación y publicación.** Borradores bilingües independientes 1.0.0 en `/privacy` y `/terms`, archivo de textos aprobados, [matriz de datos](docs/legal/data-matrix.md) y [controles de lanzamiento](docs/legal/release-checklist.md). No habilita cuentas ni publica la extensión.
+- **Siguiente etapa.** Confirmar operador, canales, licencia, infraestructura, medición de Cloudflare, retención y prácticas de uso limitado. Aprobar, archivar y validar las URL públicas. Separar aviso de privacidad y aceptación en el registro, exigir una versión, definir reaceptación, resolver la validación de Ratings y probar divulgación y consentimiento de la extensión antes de solicitar revisión.
+
 ## Pendientes para abrir el registro al público
 
 | Pendiente | Efecto hasta resolverlo |
 | --- | --- |
 | Contrato de Conecta (endpoint, credenciales, formato). No existe en el repositorio y no se inventó. | Sin proveedor de correo real, el registro y la recuperación de contraseña quedan cerrados fuera de Development. |
-| Términos y política de privacidad definitivos (`Accounts:TermsUrl`, `Accounts:PrivacyUrl`, `Accounts:TermsVersion`). | En Production el registro permanece cerrado. No se simula una aceptación. |
+| [Documentos legales](docs/legal/README.md) vigentes y configuración de URLs y versión. | En Production las URL faltantes bloquean el registro. La versión vacía por sí sola no lo bloquea. Ver [despliegue de la API](docs/deployment/voca-api.md). |
 | Certificados de firma y cifrado de tokens en el servidor. | En Production la API no inicia sin ellos. Ver [docs/deployment/voca-api.md](docs/deployment/voca-api.md). |
 | Designación del primer moderador o administrador. | No hay credenciales predeterminadas: se asigna el rol a mano en la base. El procedimiento está en [docs/deployment/voca-api.md](docs/deployment/voca-api.md). |
 | Qué pasa con los aportes de una cuenta eliminada. | Resuelto para la etapa 3: las valoraciones se borran, los reportes quedan sin autor ni texto y las verificaciones quedan sin el dato de quién las hizo. Las contribuciones de la etapa 4 lo deciden cuando existan. |

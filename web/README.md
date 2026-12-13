@@ -1,6 +1,6 @@
 # Voca.Web
 
-Web oficial de Voca: la landing del producto y una demostración interactiva de la ventana de letras. Es un sitio estático. No usa la API, ni una base de datos, ni cuentas.
+Web oficial de Voca con la landing, una demostración interactiva de la ventana de letras y documentos legales bilingües. Es un sitio estático. No usa la API, ni una base de datos, ni cuentas.
 
 El proyecto vive en `web/` y es independiente del escritorio (`desktop/`), la extensión (`browser/`) y la API (`server/`). No forma parte de `Voca.slnx`.
 
@@ -25,7 +25,7 @@ El sitio queda en `http://localhost:5273`.
 | `npm run build`     | Verifica tipos y genera `dist/`.         |
 | `npm run preview`   | Sirve `dist/` para revisarlo.            |
 
-`BrowserRouter` necesita que el servidor devuelva `index.html` para cualquier ruta. En IIS lo resuelve `public/web.config`, que también redirige a HTTPS.
+`BrowserRouter` resuelve la navegación en el cliente. En IIS, `public/web.config` redirige a HTTPS y reescribe las rutas legales a sus propios archivos HTML. Las rutas desconocidas pasan por el controlador de errores que entrega `index.html`.
 
 ## Despliegue
 
@@ -63,7 +63,7 @@ web/
     styles/             Tailwind, tokens de la landing y estilos de Live Preview
     hooks/              useOnScreen, usePrefersReducedMotion
     components/         Piezas compartidas: Logo, ButtonLink, Reveal, SoonTag...
-    layouts/            Header, Footer, SiteLayout
+    layouts/            Header, Footer, SiteLayout, LegalLayout
     pages/              LandingPage, NotFoundPage
     features/
       i18n/             Proveedor y hook de idioma
@@ -119,20 +119,13 @@ La canción, el artista y la letra de `songs/` son ficticios y se escribieron pa
 
 Los temas están en `src/themes/index.ts`. Cada uno es un conjunto de variables CSS `--pv-*` que se aplica solo al contenedor de la demostración, así que la landing no cambia.
 
-| Tema                                         | Tipo                                                               |
-| -------------------------------------------- | ------------------------------------------------------------------ |
-| Classic                                      | `app`: el aspecto que Voca tiene hoy.                              |
-| Midnight, Lavender, Ocean, Karaoke, Floating | `concept`: exploraciones de esta web. No existen en la aplicación. |
-
-Voca Desktop todavía no tiene temas. Por eso la interfaz marca los conceptos como tales y la tarjeta «Temas visuales» lleva la etiqueta **Próximamente**.
+Classic, Midnight, Lavender, Ocean, Karaoke y Floating también existen en Desktop. La demostración reproduce los valores de `desktop/Appearance.cs`. Ver [Apariencia](../docs/appearance.md).
 
 Para agregar un tema:
 
 1. Sumá su id a `ThemeId` en `src/themes/types.ts`.
-2. Definilo en `src/themes/index.ts` con `kind`, `swatch`, `highlight` (`solid` o `wipe`) y sus variables.
+2. Definilo en `src/themes/index.ts` con la función `theme`, sus colores y su muestra `swatch`.
 3. Agregá nombre y descripción en `themes.<id>` de los dos diccionarios.
-
-Cuando un tema pase a existir en la app, cambiá su `kind` a `app`.
 
 ## Imagen de Open Graph
 
@@ -159,13 +152,21 @@ Para agregar un idioma, creá su diccionario y registralo en `src/locales/index.
 
 `src/config/distribution.ts` es la única fuente de la sección de descargas: versión, plataforma, requisitos, comandos de instalación y enlaces. Los valores salen de `desktop/Voca.Desktop.csproj`, `browser/manifest.json` y `README.md`.
 
-Hoy no hay instalador ni publicación en las tiendas, así que `desktop.url` y los canales de la extensión valen `null` y la sección muestra un estado informativo. Al cargar una URL en `desktop.url` aparece el botón de descarga. Al publicar una versión nueva, actualizá `version`.
+La descarga de Desktop apunta al ZIP de GitHub. Los canales de la extensión siguen en `null` mientras no haya publicación en las tiendas. Al publicar una versión nueva, actualizá `version` y su URL.
 
 Los enlaces generales (repositorio, roadmap) están en `src/config/site.ts`.
 
+## Documentos legales
+
+La [Política de Privacidad](https://voca.lacasadelplan.com.ar/privacy) y los [Términos de Uso](https://voca.lacasadelplan.com.ar/terms) tienen rutas públicas sin autenticación. Mientras figure el aviso de borrador, están disponibles para revisión y carecen de vigencia. `src/layouts/LegalLayout.tsx` usa los diccionarios `legal.es.ts` y `legal.en.ts` mediante `useI18n()`. Para agregar una sección usá la misma clave estable en ambos archivos y actualizá la [matriz](../docs/legal/data-matrix.md).
+
+El build ejecuta `prerender.mjs` después de Vite para producir las dos páginas en español, la comprobación de estructura bilingüe y `sitemap.xml`. El navegador cambia el idioma, los metadatos y el contenido sin cambiar la URL. Las fechas y versiones se administran en `src/config/legal.ts`. Los borradores se muestran sin vigencia, con `noindex` y fuera del sitemap. El build de documentos aprobados exige el archivo histórico correspondiente. Antes de publicar, seguí el [procedimiento de versiones](../docs/legal/README.md) y la [lista de validación](../docs/legal/release-checklist.md).
+
+La única preferencia web persistida por la aplicación es el idioma. En el sitio público se observó medición de rendimiento agregada por Cloudflare, fuera del código de este proyecto.
+
 ## Rutas
 
-Hoy existe `/` y una página para rutas desconocidas. Las siguientes están previstas y todavía no se crearon:
+Están implementadas `/`, `/privacy`, `/terms` y una página para rutas desconocidas. Las siguientes están previstas y todavía no se crearon:
 
 | Ruta                  | Propósito              |
 | --------------------- | ---------------------- |
@@ -189,5 +190,5 @@ Para sumar una: agregá la ruta en `src/config/routes.ts`, creá la página en `
 
 ## Pendientes conocidos
 
-- No hay pruebas automáticas. El motor de `engine/` es puro y es el primer candidato.
+- Falta una suite de navegador integrada al proyecto y pruebas unitarias del motor de `engine/`.
 - El sitio se renderiza en el navegador. Si el SEO lo pide, conviene prerenderizar la landing.

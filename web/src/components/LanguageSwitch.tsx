@@ -17,7 +17,7 @@ export function LanguageSwitch() {
             type="button"
             lang={code}
             aria-pressed={selected}
-            aria-label={t.nav.languages[code]}
+            aria-label={`${code.toUpperCase()} · ${t.nav.languages[code]}`}
             onClick={() => setLocale(code)}
             className={`min-h-8 min-w-9 rounded-md px-2 uppercase transition-colors ${
               selected ? 'bg-raised text-fg' : 'text-muted hover:text-fg'

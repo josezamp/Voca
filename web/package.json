@@ -9,7 +9,8 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node prerender.mjs",
+    "legal:archive": "tsc --noEmit && vite build && node prerender.mjs --archive",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

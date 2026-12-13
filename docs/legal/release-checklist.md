@@ -1,0 +1,51 @@
+# Lista de publicación de Voca Legal
+
+Completar por versión y por ambiente. Guardar responsable, evidencia, fecha y resultado de cada control. No usar como autorización para publicar ni para abrir el registro.
+
+## Antes de aprobar los textos
+
+- [ ] El responsable confirma nombre o razón social, domicilio, país y contacto atendido. Probar recepción y respuesta para privacidad, derechos, moderación e infracciones de autor. No exigir publicar datos personales en GitHub.
+- [ ] Confirmar con asesoría la licencia propuesta, titularidad del software y dependencias, uso de letras y plataformas, derecho del consumo, alcance internacional, menores, transferencias, bases de tratamiento, avisos obligatorios e inscripción de bases si corresponde.
+- [ ] Preparar atención de derechos, acreditación proporcionada de identidad, registro de pedidos y escalamiento. Validar los plazos argentinos de acceso (10 días corridos) y rectificación, actualización y supresión (5 días hábiles) y sus excepciones según la [AAIP](https://www.argentina.gob.ar/aaip/datospersonales/derechos) y la [Ley 25.326](https://www.argentina.gob.ar/normativa/nacional/ley-25326-64790/actualizacion).
+- [ ] Cotejar la [matriz](data-matrix.md) con el binario distribuido y el entorno efectivo. Confirmar LRCLIB, GitHub, alojamiento, subencargados y países. Identificar el proveedor de correo solo al contratarlo y revisar avisos antes de habilitarlo.
+- [ ] Verificar por separado logs de aplicación, autenticación, IIS y Cloudflare, IP, campos, destinos, acceso, exportaciones y borrado. Revisar tratamiento de URLs con tokens o correos y excepciones. Definir retención de catálogo, reportes y respaldos, y probar una restauración sin resucitar bajas.
+- [ ] Revisar en navegador limpio ambos dominios, cookies, almacenamiento, scripts inyectados, desafíos, medición y formularios. Confirmar configuración de [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/data-metrics/data-origin-and-collection/), destinos y retención. Evaluar si exige aviso, consentimiento previo o cambios según territorios antes de continuar. No inferir exención por ausencia de cookies.
+- [ ] Confirmar medidas de seguridad y acceso humano reales, finalidades, ausencia de venta, publicidad personalizada o usos crediticios, y proceso de notificación de cambios. Completar todos los datos pendientes en ambos idiomas.
+- [ ] Revisar párrafo por párrafo y aprobar expresamente las dos traducciones. Asignar fechas reales y versión independiente, actualizar `web/src/config/legal.ts` y [archivar ambas versiones](README.md). Conservar autorización y archivos sin sobrescribir.
+
+## Web e IIS
+
+- [ ] Ejecutar desde la raíz `npm --prefix web ci`, `npm --prefix web run typecheck`, `npm --prefix web run lint`, `npm --prefix web run format:check` y `npm --prefix web run build`. Probar la salida con `npm --prefix web run preview` y en IIS de prueba con URL Rewrite.
+- [ ] Verificar acceso anónimo, enlaces desde portada, pie de página y entre documentos, regreso, recarga con ancla, idioma persistido, almacenamiento bloqueado, teclado, contraste, zoom, impresión, tablet, móvil y controles de la demo.
+- [ ] Comprobar que ya no haya avisos de borrador, campos pendientes ni noindex y que ambas URL estén en sitemap.xml. Distinguir documentos aprobados de las rutas que aún no tienen página.
+- [ ] Solo con autorización, respaldar la publicación anterior y publicar el contenido completo de `web/dist` según la [guía de IIS](../deployment/voca-web.md). Invalidar en Cloudflare la portada, ambas rutas, HTML, robots y sitemap que estén en caché.
+- [ ] Repetir en origen y por Cloudflare las pruebas siguientes. Comparar también la versión y el texto final tras ejecutar JavaScript en ES y EN, sin recursos rotos, login ni intersticiales. Verificar redirección HTTP a HTTPS conservando ruta y consulta.
+- [ ] Si falla, restaurar el build anterior completo e invalidar caché. No activar cuentas ni enviar a tienda. Si ya existieran aceptaciones de la nueva versión, coordinar la reversión con el responsable y preservar evidencias.
+
+```powershell
+$origin = 'https://voca.lacasadelplan.com.ar'
+foreach ($slug in 'privacy','terms') {
+    $url = "$origin/$slug"
+    $page = Invoke-WebRequest -Uri $url -UseBasicParsing -MaximumRedirection 0
+    $title = if ($slug -eq 'privacy') { 'Política de Privacidad' } else { 'Términos de Uso' }
+    $html = [Text.Encoding]::UTF8.GetString($page.RawContentStream.ToArray())
+    if ($page.StatusCode -ne 200 -or !$html.Contains("<title>$title · Voca</title>") -or
+        !$html.Contains('rel="canonical" href="' + $url + '"') -or !$html.Contains('id="contact"') -or
+        $html.Contains('noindex') -or $html.Contains('Borrador sin vigencia')) { throw "Revisar $url" }
+}
+```
+
+## Chrome Web Store
+
+- [ ] Confirmar el propósito único de sincronizar letras y justificar acceso a la actividad del reproductor. Mostrar de forma destacada en ficha e interfaz los datos leídos, origen, destino local, requisitos de Windows y Desktop y consultas automáticas de Desktop a Cloud y LRCLIB. Incluir que Cloud está activo por defecto y cómo desactivarlo.
+- [ ] Demostrar divulgación y consentimiento afirmativo e informado antes de instalar. Revisar el flujo de primera ejecución y los cambios de prácticas. No se identificó una pantalla propia de consentimiento en la extensión actual. El enlace legal, la casilla de registro y la simple advertencia de permisos no prueban por sí solos el cumplimiento de [Disclosure Requirements](https://developer.chrome.com/docs/webstore/program-policies/disclosure-requirements).
+- [ ] Validar [Limited Use](https://developer.chrome.com/docs/webstore/program-policies/limited-use) para datos crudos, derivados, agregados y extraídos de la página. Documentar necesidad de cada transferencia, reutilización de metadatos de la primera búsqueda en el catálogo público, revisión humana, moderación, seguridad y excepciones permitidas. Revisar especialmente el riesgo de asociar datos de reproducción y cuentas mediante registros.
+- [ ] Aprobar la declaración afirmativa de `/privacy#limited-use` solo después de la auditoría operativa. Alinear ficha, interfaz, política enlazada desde el sitio y formulario de prácticas de privacidad, incluidas las categorías de actividad de navegación y contenido de sitios que correspondan. No declarar que todo queda en la PC.
+- [ ] Comprobar permiso mínimo `nativeMessaging`, alcance `https://music.youtube.com/*`, ausencia de código remoto en el paquete, ID oficial, clave y origen permitido por el host. La identidad de desarrollo no garantiza conexión desde el paquete de tienda.
+- [ ] Ejecutar `node --test tests/browser.test.mjs` y las pruebas de empaquetado de la versión de tienda. Probar instalación limpia con y sin host, pestañas, pausa, recuperación, desinstalación y YouTube Music real. Proporcionar al revisor pasos, descarga, soporte y capturas autorizadas. Revisar marca y derechos sobre las letras.
+- [ ] Obtener autorización separada antes de enviar a revisión o publicar.
+
+## Voca.Api, habilitación posterior
+
+- [ ] Seguir la [guía de cuentas](../deployment/voca-api.md). Validar URL, versión obligatoria y contenido vigente, separar aceptación de consentimiento y prever reaceptaciones.
+- [ ] Probar registro con y sin términos, rechazo sin aceptación, guardado y baja en entorno aislado. Resolver el fallo de Ratings en SQLite y repetir en SQL Server de prueba. Validar certificados, proxy, correo, roles, migraciones y mecanismo independiente de cierre del registro antes de activarlo.

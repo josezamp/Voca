@@ -93,13 +93,34 @@ Arquitectura en [docs/architecture/voca-accounts.md](../architecture/voca-accoun
 3. **Claves de Data Protection.** Protegen la cookie de acceso y los enlaces de verificación y recuperación. Definí `Accounts:KeysPath` con una carpeta fuera de la publicación, con escritura solo para la identidad del grupo de aplicaciones. Sin una ubicación persistente, cada reciclado invalida los enlaces enviados.
 4. **`Accounts:PublicUrl`** con la dirección HTTPS pública. En Production OpenIddict rechaza las solicitudes sin HTTPS.
 5. **Correo.** No hay todavía un proveedor de producción: el contrato de Conecta no está definido. Con `Email:Provider=None` el registro responde 503 y no se envían correos de recuperación. `Pickup` no se admite fuera de Development: la API se niega a iniciar. No existe ningún mecanismo para obtener enlaces de confirmación o recuperación en producción sin el correo.
-6. **Términos.** Con `TermsUrl` y `PrivacyUrl` vacíos, el registro permanece cerrado en Production.
+6. **Términos.** En Production, si falta alguna URL, el registro permanece cerrado. Ver el procedimiento de aprobación y el riesgo de apertura al completar las claves más abajo.
 7. **Roles y cliente.** Al iniciar, la API crea si faltan los roles `User`, `Moderator` y `Administrator` y el cliente público `voca-desktop` (sin secreto). No crea usuarios ni administradores. Si la base no está disponible o falta la migración, reintenta cada minuto; hasta lograrlo el registro responde 503 y el catálogo funciona normalmente.
-8. **Limpieza.** Una tarea del mismo proceso borra a diario los tokens y sesiones vencidos o revocados hace más de `PruneAfterDays`.
+8. **Limpieza.** Después de inicializar roles y cliente, una tarea diaria pide a OpenIddict la poda de tokens y autorizaciones elegibles con un umbral de `PruneAfterDays`. Verificar la ejecución y retención efectivas.
 
 Las cookies y los límites por IP de las pantallas de cuenta dependen de que `ApiLimits:TrustedProxies` esté bien configurado si hay un proxy delante.
 
 En Development, `appsettings.Development.json` usa `Email:Provider=Pickup`: cada correo queda como archivo HTML en `%TEMP%\voca-mail` y el registro funciona completo en `http://localhost:5187/account/register`.
+
+### Documentos legales y alta pública
+
+**Configuración futura.** No aplicar en esta etapa. Primero aprobar, archivar y publicar ambos documentos y superar la [lista de publicación](../legal/release-checklist.md). Al entrar en vigencia los términos, comprobar que su versión en [legal.ts](../../web/src/config/legal.ts) coincide exactamente con la que registrará la API. Ejemplo para la primera versión propuesta, a integrar sin reemplazar las demás claves de Accounts.
+
+```json
+{
+  "Accounts": {
+    "PrivacyUrl": "https://voca.lacasadelplan.com.ar/privacy",
+    "TermsUrl": "https://voca.lacasadelplan.com.ar/terms",
+    "TermsVersion": "1.0.0"
+  }
+}
+```
+
+Los nombres equivalentes en IIS son `Accounts__PrivacyUrl`, `Accounts__TermsUrl` y `Accounts__TermsVersion`. No usar la versión de Desktop ni la de privacidad. No cambiar `Accounts:PublicUrl`, que identifica a la API.
+
+- `AccountService.RegistrationOpen` requiere correo operativo y roles/cliente inicializados. En Production también exige `AccountOptions.HasTerms`. Este último solo comprueba dos cadenas no vacías. **No valida HTTPS, disponibilidad ni TermsVersion**. Completar las URL con los demás requisitos satisfechos puede abrir el registro sin otra acción. Mantenerlo cerrado hasta autorización expresa y prever un control de habilitación independiente.
+- En `/account/register`, `Register.cshtml` muestra ambos enlaces en otra pestaña con la casilla `AcceptTerms` cuando el alta está abierta y hay términos. La página y `POST /api/v1/accounts/register` delegan en `RegisterAsync`. Se rechaza la falta de aceptación cuando se requiere y la nueva cuenta recibe `TermsVersion` y `TermsAcceptedAtUtc`. No se almacena una aceptación independiente de privacidad.
+- **Antes de abrir** exigir versión no vacía y URL válidas, distinguir aceptación de términos de la información de privacidad en el texto de la casilla y su error, y tratar por separado todo consentimiento específico. Resolver el caso en que cambie la versión entre mostrar el formulario y enviarlo, y definir reaceptación e historial si corresponde. Hoy solo se envía un booleano y se guarda la versión configurada al procesar el alta. Eliminar el usuario borra esa constancia.
+- Validar primero en pruebas aisladas con correo de desarrollo. `tests/api/AccountChecks.cs` cubre enlaces, rechazo y guardado con configuración completa y ausencia de aceptación sin documentos. Añadir casos de versión vacía y transición de versiones al reforzar la API. Confirmar también el registro cerrado en producción después de actualizar únicamente la web.
 
 ## Voca Ratings
 
