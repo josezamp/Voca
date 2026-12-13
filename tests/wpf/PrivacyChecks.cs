@@ -17,6 +17,7 @@ internal partial class Program
         await VerifyPrivacyServices();
         await VerifyPrivacyWindow();
         await VerifyFirstRun();
+        await VerifyHardening();
     }
 
     private static void VerifyPrivacySettings()
@@ -59,13 +60,15 @@ internal partial class Program
                 File.ReadAllText(file) == "{ dañado";
             File.WriteAllText(file, "{\"version\":1,\"origin\":\"legacy\",\"vocaCloud\":\"sí\",\"lrclib\":true}");
             var partial = new PrivacyService(new PrivacyStore(file));
-            bool kept = partial.Recovered && !partial.Community && partial.Lrclib && partial.Settings.AutoSearch is null && partial.AutoSearch;
+            // Un archivo con un valor ilegible no habilita nada, ni siquiera lo que sí se pudo leer.
+            bool kept = partial.Recovered && !partial.Community && !partial.Lrclib && !partial.AutoSearch && partial.Consent == PrivacyConsent.Invalid;
             File.WriteAllText(file, "[1, 2]");
             var shape = new PrivacyService(new PrivacyStore(file));
             broken.Set(PrivacyFeature.Lrclib, true);
             var repaired = new PrivacyService(new PrivacyStore(file));
             Check(restrictive && kept && shape.Recovered && !shape.Lrclib && !broken.Recovered && repaired.Lrclib && !repaired.Community &&
-                !repaired.Recovered, "un privacy.json dañado no se toma como permiso: lo ilegible queda apagado hasta revisarlo");
+                !repaired.Recovered && File.ReadAllText(Path.Combine(dir.FullName, "privacy.invalid.json")) == "[1, 2]",
+                "un privacy.json dañado no se toma como permiso: queda todo apagado hasta elegir, y el archivo dañado se conserva aparte");
 
             // La carpeta de destino es en realidad un archivo: no se puede escribir.
             var unsaved = new PrivacyService(new PrivacyStore(Path.Combine(file, "privacy.json")));
@@ -102,7 +105,8 @@ internal partial class Program
             consent.Set(PrivacyFeature.Lrclib, true);
             bool some = consent.Lrclib && !consent.Community && !consent.AutoSearch && consent.ConsentPending;
             consent.Confirm();
-            Check(held && some && !consent.ConsentPending && consent.Lrclib && !consent.Community && consent.Settings.VocaCloud == false && consent.Account,
+            Check(held && some && !consent.ConsentPending && consent.Lrclib && !consent.Community && consent.Settings.VocaCloud == false && consent.Account &&
+                !consent.Session,
                 "con elección previa obligatoria, ni un valor predeterminado ni una instalación anterior habilitan un servicio");
 
             var depends = new PrivacyService();

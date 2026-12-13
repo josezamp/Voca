@@ -380,6 +380,7 @@ internal partial class RatingWindow : Window
                 {
                     AccountState.Authenticating => ("Terminá de iniciar sesión en tu navegador.", null),
                     AccountState.Offline => ("Sin conexión con Voca. Probá de nuevo más tarde.", null),
+                    AccountState.Paused => ("Retomando tu sesión guardada.", null),
                     AccountState.SessionExpired => ("La sesión venció. Iniciá sesión de nuevo para continuar.", "Iniciar sesión"),
                     null => ("Las cuentas de Voca no están disponibles.", (string?)null),
                     _ => (mode == RatingMode.Rate ? "Iniciá sesión para valorar esta letra." : "Iniciá sesión para reportar un problema.", "Iniciar sesión")

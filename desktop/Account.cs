@@ -20,7 +20,10 @@ internal enum AccountState
     // Hay una sesión guardada pero el servidor no respondió: no se la da por válida ni por vencida.
     Offline,
     // El servidor rechazó la sesión guardada. Voca sigue como invitado.
-    SessionExpired
+    SessionExpired,
+    // Hay una sesión guardada, pero Voca Cloud está desactivado en Privacidad: no se restaura, no se renueva y
+    // no se consulta el perfil. Las credenciales siguen en el equipo hasta que la persona cierre la sesión.
+    Paused
 }
 
 internal enum AuthOutcome { Ok, Rejected, Unavailable, Canceled, TimedOut }
@@ -56,7 +59,10 @@ internal interface IAccountBackend
 // Administra la sesión: la inicia, la restaura al abrir Voca, renueva los tokens, consulta el perfil y la cierra.
 // Nada de esto bloquea ni interrumpe las letras: cualquier falla deja a Voca funcionando como invitado.
 // El access token vive solo en memoria y se entrega únicamente a IAccountBackend, que habla con Voca.Api.
-internal sealed class AccountSession(IAccountBackend backend, IAccountStore store, Action<Action>? post = null) : IDisposable
+// `allowed` dice si Voca puede hablar sola con Voca.Api (PrivacyService.Session). Sin permiso no hay restauración,
+// renovación, reintentos ni lectura del perfil: la sesión guardada queda en pausa, sin borrarse.
+internal sealed class AccountSession(IAccountBackend backend, IAccountStore store, Action<Action>? post = null,
+    Func<bool>? allowed = null) : IDisposable
 {
     private static readonly TimeSpan[] RetryDelays =
         [TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15)];
@@ -66,6 +72,7 @@ internal sealed class AccountSession(IAccountBackend backend, IAccountStore stor
     private readonly CancellationTokenSource lifetime = new();
     private AccountTokens? tokens;
     private CancellationTokenSource? signIn, retry;
+    private bool restored;
 
     public AccountState State { get; private set; } = AccountState.Guest;
     public AccountProfile? Profile { get; private set; }
@@ -82,15 +89,62 @@ internal sealed class AccountSession(IAccountBackend backend, IAccountStore stor
     public async Task RestoreAsync()
     {
         if (State == AccountState.Authenticating || lifetime.IsCancellationRequested) return;
+        restored = true;
         await gate.WaitAsync();
         try { await RenewAsync(lifetime.Token); }
         catch (OperationCanceledException) { }
         finally { gate.Release(); }
     }
 
+    // Cambió lo que la persona permite en Privacidad (o Voca acaba de abrir). Sin permiso, todo lo automático se
+    // detiene en el acto; al recuperarlo, la sesión guardada se restaura una vez.
+    public void PolicyChanged()
+    {
+        if (lifetime.IsCancellationRequested) return;
+        if (Held())
+        {
+            Pause();
+            return;
+        }
+        if (restored && State != AccountState.Paused) return;
+        restored = true;
+        _ = Task.Run(RestoreAsync);
+    }
+
+    private bool Held() => allowed is not null && !allowed();
+
+    private void Pause()
+    {
+        StopRetry();
+        CancelSignIn();
+        Suspend();
+        // Una operación en curso pudo terminar después de este corte: se repite con el candado tomado.
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await gate.WaitAsync(lifetime.Token);
+                try { if (Held()) Suspend(); }
+                finally { gate.Release(); }
+            }
+            catch (OperationCanceledException) { }
+        });
+    }
+
+    // Suelta el access token de la memoria. El refresh token queda guardado y cifrado: pausar no cierra la sesión.
+    private void Suspend()
+    {
+        tokens = null;
+        if (store.Read() is { } stored) Set(AccountState.Paused, Known(stored), null);
+        else if (State != AccountState.SessionExpired) Set(AccountState.Guest, null, null);
+    }
+
+    private AccountProfile? Known(StoredAccount stored) =>
+        Profile ?? (stored.Username is null ? null : new AccountProfile("", stored.Username, stored.DisplayName, null, true, null));
+
     public async Task<bool> SignInAsync()
     {
-        if (State is AccountState.Authenticating or AccountState.Authenticated || lifetime.IsCancellationRequested) return false;
+        if (State is AccountState.Authenticating or AccountState.Authenticated || lifetime.IsCancellationRequested || Held()) return false;
         StopRetry();
         using var cancel = signIn = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         Set(AccountState.Authenticating, null, null);
@@ -105,6 +159,7 @@ internal sealed class AccountSession(IAccountBackend backend, IAccountStore stor
                 tokens = issued;
                 store.Write(new StoredAccount(issued.RefreshToken, null, null));
                 await LoadProfileAsync(issued.AccessToken, null, lifetime.Token);
+                if (Held()) Suspend();
                 return State == AccountState.Authenticated;
             }
         }
@@ -127,6 +182,8 @@ internal sealed class AccountSession(IAccountBackend backend, IAccountStore stor
     public void CancelSignIn() => signIn?.Cancel();
 
     // Borra las credenciales locales enseguida; avisar al servidor es un intento aparte que puede fallar.
+    // Es siempre un pedido expreso de la persona. Con Voca Cloud desactivado, quien lo ofrece avisa antes que
+    // invalidar la sesión en el servidor envía una solicitud a Voca.Api.
     public async Task SignOutAsync()
     {
         CancelSignIn();
@@ -178,7 +235,7 @@ internal sealed class AccountSession(IAccountBackend backend, IAccountStore stor
     // Vuelve a leer el perfil, por ejemplo después de usar una pantalla web de la cuenta.
     public async Task RefreshProfileAsync()
     {
-        if (State is AccountState.Guest or AccountState.Authenticating or AccountState.SessionExpired) return;
+        if (State is AccountState.Guest or AccountState.Authenticating or AccountState.SessionExpired or AccountState.Paused || Held()) return;
         if (State == AccountState.Offline) { await RestoreAsync(); return; }
         if (await GetAccessTokenAsync(lifetime.Token) is not { } access) return;
         await gate.WaitAsync();
@@ -190,8 +247,9 @@ internal sealed class AccountSession(IAccountBackend backend, IAccountStore stor
     // Token vigente para llamar a Voca.Api, renovado si hace falta. null: no hay sesión utilizable ahora.
     internal async Task<string?> GetAccessTokenAsync(CancellationToken token)
     {
+        if (Held()) return null;
         if (Fresh() is { } current) return current;
-        if (State is AccountState.Guest or AccountState.Authenticating or AccountState.SessionExpired) return null;
+        if (State is AccountState.Guest or AccountState.Authenticating or AccountState.SessionExpired or AccountState.Paused) return null;
         try
         {
             await gate.WaitAsync(token);
@@ -216,13 +274,26 @@ internal sealed class AccountSession(IAccountBackend backend, IAccountStore stor
     // Con el candado tomado. Canjea el refresh token guardado y decide el estado según la respuesta.
     private async Task<bool> RenewAsync(CancellationToken token)
     {
+        if (Held())
+        {
+            Suspend();
+            return false;
+        }
         if (store.Read() is not { } stored)
         {
             if (State is AccountState.Authenticated or AccountState.Offline) Forget(AccountState.SessionExpired, null);
             return false;
         }
-        var known = Profile ?? (stored.Username is null ? null : new AccountProfile("", stored.Username, stored.DisplayName, null, true, null));
+        var known = Known(stored);
         var (outcome, renewed) = await backend.RefreshAsync(stored.RefreshToken, token);
+        // Se desactivó mientras esperaba la respuesta. Si el servidor ya rotó el token, el nuevo se guarda igual:
+        // perderlo cerraría la sesión, y pausar no es cerrar.
+        if (Held() && outcome != AuthOutcome.Rejected)
+        {
+            if (outcome == AuthOutcome.Ok && renewed is not null) store.Write(stored with { RefreshToken = renewed.RefreshToken });
+            Suspend();
+            return false;
+        }
         switch (outcome)
         {
             case AuthOutcome.Ok when renewed is not null:
@@ -230,6 +301,7 @@ internal sealed class AccountSession(IAccountBackend backend, IAccountStore stor
                 // El token anterior ya no sirve: el nuevo se guarda antes de cualquier otra cosa.
                 store.Write(stored with { RefreshToken = renewed.RefreshToken });
                 await LoadProfileAsync(renewed.AccessToken, known, token);
+                if (Held()) Suspend();
                 return State == AccountState.Authenticated;
             case AuthOutcome.Rejected:
                 Forget(AccountState.SessionExpired, "Tu sesión venció. Podés iniciarla de nuevo cuando quieras.");
@@ -286,10 +358,10 @@ internal sealed class AccountSession(IAccountBackend backend, IAccountStore stor
         {
             try
             {
-                for (int attempt = 0; State == AccountState.Offline; attempt++)
+                for (int attempt = 0; State == AccountState.Offline && !Held(); attempt++)
                 {
                     await Delay(RetryDelays[Math.Min(attempt, RetryDelays.Length - 1)], cancel.Token);
-                    if (State != AccountState.Offline) break;
+                    if (State != AccountState.Offline || Held()) break;
                     await gate.WaitAsync(cancel.Token);
                     try { if (State == AccountState.Offline) await RenewAsync(cancel.Token); }
                     finally { gate.Release(); }
@@ -311,10 +383,14 @@ internal sealed class AccountSession(IAccountBackend backend, IAccountStore stor
 // Habla con Voca.Api: OpenID Connect (código de autorización con PKCE, renovación y revocación) y el perfil.
 // El protocolo, PKCE y la validación del id_token (firma, emisor, audiencia, nonce, vencimiento) los resuelve
 // Duende.IdentityModel.OidcClient. `http` apunta solo a Voca.Api: los tokens nunca van a otro servidor.
+// `backchannel` es el canal que usa esa biblioteca para el documento de descubrimiento, el canje del código y la
+// renovación. La aplicación le pasa un PrivacyGate: sin él esas solicitudes no pasarían por ningún control.
 internal sealed class VocaAccountBackend(Uri authority, HttpClient http, Action<string> openBrowser,
     HttpMessageHandler? backchannel = null, TimeSpan? signInTimeout = null) : IAccountBackend
 {
     public const string ClientId = "voca-desktop";
+    // Marca una solicitud que la persona pidió expresamente. La compuerta de privacidad la lee (PrivacyGate.Requested).
+    public static readonly HttpRequestOptionsKey<bool> Requested = new("voca.requested");
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private OidcClient? renewer;
 
@@ -376,10 +452,16 @@ internal sealed class VocaAccountBackend(Uri authority, HttpClient http, Action<
 
     public async Task RevokeAsync(string refreshToken, CancellationToken token)
     {
-        using var response = await http.PostAsync("connect/revoke", new FormUrlEncodedContent(new Dictionary<string, string>
+        using var request = new HttpRequestMessage(HttpMethod.Post, "connect/revoke")
         {
-            ["client_id"] = ClientId, ["token"] = refreshToken, ["token_type_hint"] = "refresh_token"
-        }), token);
+            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["client_id"] = ClientId, ["token"] = refreshToken, ["token_type_hint"] = "refresh_token"
+            })
+        };
+        // Revocar solo ocurre al cerrar sesión, que es un pedido expreso: pasa aunque Voca Cloud esté desactivado.
+        request.Options.Set(Requested, true);
+        using var response = await http.SendAsync(request, token);
     }
 
     public async Task<(AuthOutcome, AccountProfile?)> GetProfileAsync(string accessToken, CancellationToken token)

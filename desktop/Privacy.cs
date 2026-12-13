@@ -16,9 +16,21 @@ internal enum PrivacyOrigin { New, Legacy }
 // Explicit: la persona lo eligió en la ventana de privacidad. Solo Explicit cuenta como una decisión.
 internal enum PrivacyChoiceState { Unset, Legacy, Explicit }
 
+// Qué respaldo tienen las elecciones guardadas. Solo Current e Incomplete dejan valer lo elegido; en los demás
+// casos nada sale del equipo hasta una elección nueva.
+//   New: instalación nueva, nadie eligió.
+//   Unverified: instalación anterior sin constancia de que la persona haya visto la divulgación vigente
+//     (no había privacy.json, o tenía elecciones sin versión de divulgación).
+//   Current: elección completa hecha con la divulgación vigente.
+//   Expired: elegido con otra versión de la divulgación.
+//   Invalid: privacy.json dañado, con valores ilegibles o de un formato desconocido.
+//   Incomplete: falta alguna elección; las ya hechas con la divulgación vigente valen.
+internal enum PrivacyConsent { New, Unverified, Current, Expired, Invalid, Incomplete }
+
 // Preferencias de privacidad. null: sin elegir. Un valor predeterminado o heredado no es consentimiento,
 // por eso no se guarda como si lo fuera. Disclosure: versión de la divulgación que la persona tenía delante
-// cuando terminó de elegir (PrivacyService.DisclosureVersion); null mientras falte alguna elección.
+// al elegir (PrivacyService.DisclosureVersion); null mientras no haya ninguna elección. Es independiente de la
+// versión de la aplicación, del formato del archivo (PrivacyStore.Version) y de los documentos legales.
 internal sealed record PrivacySettings(bool? VocaCloud, bool? AutoSearch, bool? Lrclib, PrivacyOrigin Origin,
     DateTimeOffset? ConfirmedAtUtc = null, int? Disclosure = null)
 {
@@ -35,6 +47,7 @@ internal sealed record PrivacySettings(bool? VocaCloud, bool? AutoSearch, bool? 
     };
 
     public bool Complete => VocaCloud is not null && AutoSearch is not null && Lrclib is not null;
+    public bool Any => VocaCloud is not null || AutoSearch is not null || Lrclib is not null;
 }
 
 // Restricciones del equipo: appsettings.json junto a Voca.exe y variables de entorno. Solo pueden apagar.
@@ -70,7 +83,8 @@ internal sealed record PrivacyLimits(bool VocaCloud, bool AutoSearch, bool Lrcli
                 if (Is("Privacy", "AutoSearch", JsonValueKind.False)) auto = false;
             }
         }
-        // Igual que CloudSettings: un archivo dañado no impide abrir Voca. Voca Cloud ya queda apagado en ese caso.
+        // Igual que CloudSettings: un archivo dañado no impide abrir Voca. Voca Cloud ya queda apagado en ese caso,
+        // y RequireConsent no depende del archivo: una configuración inválida nunca quita el pedido de autorización.
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
         static bool Off(string? value) => value?.Trim().ToLowerInvariant() is "0" or "off" or "false" or "no";
         if (Off(read("VOCA_LRCLIB"))) lrclib = false;
@@ -104,15 +118,15 @@ internal sealed class PrivacyStore(string file)
             }
             string? Text(string name) => root[name] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
             var origin = Text("origin") switch { "new" => PrivacyOrigin.New, "legacy" => PrivacyOrigin.Legacy, _ => (PrivacyOrigin?)null };
-            if (origin is null || root["version"] is not JsonValue number || !number.TryGetValue(out int version) || version < 1)
+            // Un formato que esta versión no conoce no se interpreta: podría significar otra cosa.
+            if (origin is null || root["version"] is not JsonValue number || !number.TryGetValue(out int version) || version != Version)
                 recovered = true;
             DateTimeOffset? confirmed = DateTimeOffset.TryParse(Text("confirmedAtUtc"), CultureInfo.InvariantCulture,
                 DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var when) ? when : null;
             var settings = new PrivacySettings(Choice("vocaCloud"), Choice("autoSearch"), Choice("lrclib"), origin ?? PrivacyOrigin.Legacy, confirmed);
-            // Los archivos anteriores a este campo se eligieron con la primera divulgación. Un valor ilegible no
-            // corresponde a ninguna versión conocida, así que obliga a preguntar de nuevo.
-            int? disclosure = !root.ContainsKey("disclosure") ? (settings.Complete ? 1 : null)
-                : root["disclosure"] is null ? null
+            // Sin el campo (archivos anteriores) o con null no hay constancia de qué divulgación vio la persona.
+            // Un valor ilegible no corresponde a ninguna versión conocida. En ambos casos se vuelve a preguntar.
+            int? disclosure = root["disclosure"] is null ? null
                 : root["disclosure"] is JsonValue shown && shown.TryGetValue(out int accepted) && accepted > 0 ? accepted : 0;
             return (settings with { Disclosure = disclosure }, recovered);
         }
@@ -124,7 +138,9 @@ internal sealed class PrivacyStore(string file)
 
     private static PrivacySettings Restricted => new(false, false, false, PrivacyOrigin.Legacy);
 
-    public void Save(PrivacySettings settings)
+    // keepInvalid: el archivo actual no se pudo interpretar. Antes de reemplazarlo con la nueva elección se
+    // conserva una copia en privacy.invalid.json, así no se pierde sin dejar rastro.
+    public void Save(PrivacySettings settings, bool keepInvalid = false)
     {
         var json = new JsonObject
         {
@@ -138,6 +154,11 @@ internal sealed class PrivacyStore(string file)
         };
         var folder = Path.GetDirectoryName(file)!;
         Directory.CreateDirectory(folder);
+        if (keepInvalid && File.Exists(file))
+        {
+            try { File.Copy(file, Path.Combine(folder, Path.GetFileNameWithoutExtension(file) + ".invalid.json"), overwrite: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
         var temporary = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".tmp");
         try
         {
@@ -156,7 +177,8 @@ internal sealed class PrivacyService
     // Versión de lo que Voca informa antes de pedir una elección: qué lee la extensión y qué recibe cada
     // servicio (PrivacyCopy y el asistente de primera ejecución). Subirla cuando cambien esas prácticas:
     // las elecciones hechas con una versión anterior dejan de valer y se vuelve a preguntar.
-    public const int DisclosureVersion = 1;
+    // 2: Voca Cloud también gobierna la restauración y renovación de la sesión de la cuenta (Voca 0.4.0).
+    public const int DisclosureVersion = 2;
 
     private readonly PrivacyStore? store;
 
@@ -169,10 +191,15 @@ internal sealed class PrivacyService
         Recovered = recovered;
         if (saved is not null)
         {
-            // Elegido con otra divulgación: esas respuestas no cubren lo que Voca informa ahora. Se descartan
-            // en memoria (el archivo no se toca hasta una nueva elección) y todo queda como sin elegir.
-            DisclosureChanged = saved.Disclosure is int shown && shown != DisclosureVersion;
-            Settings = DisclosureChanged ? new(null, null, null, saved.Origin) : saved;
+            // En los tres casos el archivo no se toca hasta una nueva elección.
+            // Ilegible o de un formato desconocido: nada de lo que diga cuenta como permiso. Todo queda apagado.
+            if (recovered) Settings = new(false, false, false, saved.Origin);
+            // Elecciones sin versión de divulgación (archivos anteriores, o disclosure: null): no demuestran que
+            // la persona haya visto lo que Voca informa ahora. Se descartan en memoria y se vuelve a preguntar.
+            else if (saved.Any && saved.Disclosure is null) (Unverified, Settings) = (true, new(null, null, null, saved.Origin));
+            // Elegido con otra divulgación: esas respuestas no cubren lo que Voca informa ahora.
+            else if (saved.Any && saved.Disclosure != DisclosureVersion) (DisclosureChanged, Settings) = (true, new(null, null, null, saved.Origin));
+            else Settings = saved;
             return;
         }
         Settings = new(null, null, null, previousInstall?.Invoke() == true ? PrivacyOrigin.Legacy : PrivacyOrigin.New);
@@ -187,6 +214,13 @@ internal sealed class PrivacyService
     public bool Recovered { get; private set; }
     // Las elecciones guardadas se hicieron con otra versión de la divulgación y hay que volver a elegir.
     public bool DisclosureChanged { get; private set; }
+    // Había elecciones guardadas sin constancia de la divulgación con la que se hicieron: no valen.
+    public bool Unverified { get; private set; }
+
+    public PrivacyConsent Consent => Recovered ? PrivacyConsent.Invalid : DisclosureChanged ? PrivacyConsent.Expired
+        : Settings.Complete ? PrivacyConsent.Current
+        : Unverified || (!Settings.Any && Settings.Origin == PrivacyOrigin.Legacy) ? PrivacyConsent.Unverified
+        : Settings.Any ? PrivacyConsent.Incomplete : PrivacyConsent.New;
     // El último cambio vale en esta sesión pero no se pudo escribir en disco.
     public bool Unsaved { get; private set; }
     public event Action? Changed;
@@ -202,7 +236,7 @@ internal sealed class PrivacyService
 
     // Lo que la persona quiere, sin contar las restricciones del equipo. Sin elegir vale el comportamiento
     // de siempre, salvo que el equipo exija una elección previa.
-    public bool Preference(PrivacyFeature feature) => Settings[feature] ?? !(Limits.RequireConsent || DisclosureChanged);
+    public bool Preference(PrivacyFeature feature) => Settings[feature] ?? !(Limits.RequireConsent || DisclosureChanged || Unverified);
 
     // Búsquedas y descargas directas en LRCLIB.
     public bool Lrclib => Limits.Lrclib && Preference(PrivacyFeature.Lrclib);
@@ -213,9 +247,13 @@ internal sealed class PrivacyService
     public bool Catalog => Community && Lrclib;
     // Sin LRCLIB no hay dónde buscar.
     public bool AutoSearch => Limits.AutoSearch && Preference(PrivacyFeature.AutoSearch) && Lrclib;
-    // La sesión de la cuenta es un tratamiento aparte, que empieza al iniciar sesión y termina al cerrarla.
-    // Solo se detiene acá si el equipo exige una elección sobre Voca Cloud que todavía no se hizo.
-    public bool Account => Limits.VocaCloud && !(Limits.RequireConsent && Settings.VocaCloud is null);
+    // Todo lo que Voca hace sola con la cuenta: restaurar la sesión al abrir, renovar tokens, reintentar sin
+    // conexión, leer el perfil e iniciar sesión. Habla con Voca.Api, así que exige Voca Cloud activado.
+    public bool Session => Community;
+    // Administrar la cuenta a pedido de la persona (cerrar la sesión guardada, eliminar la cuenta) sigue disponible
+    // con Voca Cloud desactivado: apagar el servicio no borra la cuenta ni las credenciales. Esas acciones avisan
+    // antes si necesitan conexión. Solo se oculta si el equipo no tiene Voca Cloud o falta elegir sobre él.
+    public bool Account => Limits.VocaCloud && !((Limits.RequireConsent || DisclosureChanged || Unverified) && Settings.VocaCloud is null);
 
     public void Set(PrivacyFeature feature, bool enabled)
     {
@@ -245,19 +283,20 @@ internal sealed class PrivacyService
 
     private void Apply(PrivacySettings settings)
     {
-        // Quien termina de elegir lo hace con la divulgación vigente delante, en el asistente o en Privacidad.
-        Settings = settings with { Disclosure = settings.Complete ? DisclosureVersion : null };
-        if (settings.Complete) Recovered = DisclosureChanged = false;
-        Persist();
+        // Quien elige lo hace con la divulgación vigente delante, en el asistente o en Privacidad.
+        Settings = settings with { Disclosure = settings.Any ? DisclosureVersion : null };
+        bool invalid = Recovered;
+        if (settings.Complete) Recovered = DisclosureChanged = Unverified = false;
+        Persist(invalid);
         Changed?.Invoke();
     }
 
-    private void Persist()
+    private void Persist(bool keepInvalid = false)
     {
         if (store is null) return;
         try
         {
-            store.Save(Settings);
+            store.Save(Settings, keepInvalid);
             Unsaved = false;
         }
         // Sin poder escribir, la elección vale mientras Voca siga abierta.
@@ -276,6 +315,15 @@ internal sealed class PrivacyGate : DelegatingHandler
     private readonly PrivacyService privacy;
     private readonly Func<HttpRequestMessage, bool> allowed;
     private readonly ConcurrentDictionary<CancellationTokenSource, HttpRequestMessage> pending = new();
+
+    // Marca una solicitud que la persona pidió expresamente y de la que fue avisada (cerrar una sesión guardada
+    // con Voca Cloud desactivado). Solo la considera el control del cliente de la cuenta.
+    public static HttpRequestOptionsKey<bool> Requested => VocaAccountBackend.Requested;
+
+    // Cliente de la cuenta: lo automático exige Voca Cloud activado; lo pedido expresamente, que la cuenta se
+    // pueda administrar en este equipo.
+    public static Func<HttpRequestMessage, bool> Accounts(PrivacyService privacy) => request =>
+        privacy.Session || (privacy.Account && request.Options.TryGetValue(Requested, out bool requested) && requested);
 
     // Valoraciones y reportes dependen de Voca Cloud. Pedir que el servidor actualice una letra lo hace consultar
     // a LRCLIB, así que además exige LRCLIB activo.

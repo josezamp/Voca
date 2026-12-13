@@ -35,7 +35,7 @@ internal partial class Program
                     panel.PlayerText.Text.Contains("ID del video") && panel.PlayerText.Text.Contains("dentro de tu equipo") &&
                     model.Choices.Select(c => c.Title).SequenceEqual(new[] { "Voca Cloud", "Búsqueda automática de letras", "LRCLIB" }) &&
                     model.Choices.All(c => !c.IsOn && !c.IsLocked && c.Description.Length > 40) && panel.AcceptButton.IsVisible &&
-                    panel.SummaryText.Text.Contains("no consulta ningún servicio"),
+                    panel.SummaryText.Text.StartsWith("Modo local") && panel.SummaryText.Text.Contains("ninguna consulta por su cuenta"),
                     "en una instalación nueva el asistente se abre solo, informa qué se lee y qué se envía, y no trae nada premarcado");
                 Check(fixture.Requests.Count == 0 && !window.FindButton.IsEnabled && window.NextLine.Text == LyricsSearch.Pending &&
                     privacy.FirstRunPending, "mientras el asistente espera no sale ninguna consulta, ni automática ni manual");
@@ -171,21 +171,22 @@ internal partial class Program
             bool none = versioned.Settings.Disclosure is null && JsonNode.Parse(File.ReadAllText(file))!["disclosure"] is null;
             versioned.Set(PrivacyFeature.Lrclib, true);
             versioned.Set(PrivacyFeature.VocaCloud, false);
-            bool partial = versioned.Settings.Disclosure is null && JsonNode.Parse(File.ReadAllText(file))!["disclosure"] is null;
+            bool partial = versioned.Settings.Disclosure == current && (int)JsonNode.Parse(File.ReadAllText(file))!["disclosure"]! == current &&
+                versioned.FirstRunPending && versioned.Consent == PrivacyConsent.Incomplete;
             versioned.Set(PrivacyFeature.AutoSearch, false);
             var reread = new PrivacyService(new PrivacyStore(file), Required, () => true);
             Check(none && partial && versioned.Settings.Disclosure == current && (int)JsonNode.Parse(File.ReadAllText(file))!["disclosure"]! == current &&
                 reread.Settings.Disclosure == current && !reread.DisclosureChanged && !reread.FirstRunPending && reread.Lrclib,
-                "la versión de la divulgación se guarda recién cuando la persona termina de elegir, en el asistente o en Privacidad");
+                "la versión de la divulgación se guarda con cada elección, en el asistente o en Privacidad, y se recupera al reabrir");
 
-            // Archivo anterior a este campo: se eligió con la primera divulgación.
+            // Archivo anterior a este campo: no hay constancia de qué divulgación vio la persona.
             File.WriteAllText(file, "{ \"version\": 1, \"origin\": \"new\", \"vocaCloud\": true, \"autoSearch\": true, \"lrclib\": true, \"confirmedAtUtc\": \"2026-12-12T10:00:00Z\" }");
             var before = new PrivacyService(new PrivacyStore(file), Required, () => true);
             File.WriteAllText(file, "{ \"version\": 1, \"origin\": \"new\", \"vocaCloud\": true, \"autoSearch\": null, \"lrclib\": true }");
             var halfway = new PrivacyService(new PrivacyStore(file), Required, () => true);
-            Check(before.Settings.Disclosure == 1 && before.DisclosureChanged == (current != 1) && halfway.Settings.Disclosure is null &&
-                !halfway.DisclosureChanged && halfway.FirstRunPending && halfway.Lrclib && !halfway.AutoSearch,
-                "un privacy.json sin el campo cuenta como la primera divulgación si estaba completo, y como sin elegir si no");
+            Check(before.Settings.Disclosure is null && before.Unverified && !before.DisclosureChanged && before.FirstRunPending && !before.Lrclib &&
+                !before.Community && halfway.Unverified && halfway.FirstRunPending && !halfway.Lrclib && !halfway.AutoSearch,
+                "un privacy.json sin versión de divulgación no cuenta como aceptado, esté completo o no");
 
             // Elegido con otra versión (anterior, posterior o ilegible): se vuelve a preguntar y nada sale mientras tanto.
             foreach (string other in new[] { (current + 1).ToString(), "0", "\"uno\"" })

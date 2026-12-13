@@ -2,7 +2,7 @@
 
 ## Qué lee la extensión
 
-Al instalarla, la extensión abre una pantalla que explica qué lee y a dónde va. Hasta que aceptes no lee el reproductor ni abre Voca Desktop. Si no aceptás queda inactiva, y podés retirar tu aceptación desde las opciones de la extensión. La decisión se guarda en el almacenamiento propio de la extensión en tu navegador, sin permisos adicionales.
+Al instalarla, la extensión abre una pantalla que explica qué lee y a dónde va. Hasta que aceptes no lee el reproductor ni abre Voca Desktop. Si no aceptás queda inactiva, y podés retirar tu aceptación desde las opciones de la extensión. La decisión se guarda en el almacenamiento propio de la extensión en tu navegador, sin permisos adicionales. La lectura empieza recién cuando la extensión comprobó que la aceptación quedó guardada. Al retirarla deja de leer en el acto, borra su estado en memoria y cierra el canal con Voca Desktop; si no puede guardar el retiro, sigue detenida, te lo avisa y te sugiere desactivarla o quitarla desde el navegador. Si una pestaña pierde el contacto con la extensión (por ejemplo, al actualizarla o desactivarla), deja de leer y espera una autorización nueva.
 
 Una vez que aceptás, y solo en el documento principal de `https://music.youtube.com/`, Voca observa el reproductor para sincronizar la letra. Lee el ID del video, título, artista, duración, posición, velocidad y estado de reproducción. Si falta el ID en los metadatos puede extraerlo del enlace del reproductor. Selecciona una pestaña en memoria y envía esos datos al proceso local de Voca Desktop mediante Native Messaging. Cuando no hay una pista activa le indica que está inactivo.
 
@@ -13,7 +13,7 @@ La extensión no guarda un historial ni envía el audio, la URL completa, cookie
 - Letras vinculadas (`.lrc`) y desfases (`.offset`) en `%LOCALAPPDATA%\Voca\Lyrics\youtube-music`, o en `VOCA_LYRICS_DIRECTORY`.
 - Junto a cada letra descargada, un archivo `.json` con su origen: proveedor, identificador en LRCLIB, identificadores de Voca Cloud y el hash del contenido. No guarda nada sobre vos ni sobre cuándo la escuchaste.
 - Tamaño, posición y modo de la ventana en `window.txt`.
-- Tus elecciones de privacidad en `privacy.json`: qué servicios externos activaste o desactivaste, si la instalación ya existía antes de este control, cuándo confirmaste y qué versión de la información sobre el uso de datos tenías delante al elegir. No guarda nada sobre vos ni sobre lo que escuchás.
+- Tus elecciones de privacidad en `privacy.json`: qué servicios externos activaste o desactivaste, si la instalación ya existía antes de este control, cuándo confirmaste y qué versión de la información sobre el uso de datos tenías delante al elegir. Si el archivo estaba dañado cuando elegiste, queda una copia sin tocar en `privacy.invalid.json`. No guarda nada sobre vos ni sobre lo que escuchás.
 - Si iniciaste sesión, `account.bin`: el token de renovación, tu nombre de usuario y tu nombre visible, cifrados con DPAPI para tu usuario de Windows. Se borra al cerrar sesión. El token de acceso vive solo en memoria.
 
 Las letras, los desfases, la ventana y las elecciones de privacidad no se envían a Voca Cloud ni a ningún otro servicio. Importar un `.lrc` solo lo copia a esa carpeta: no existe ninguna acción que lo publique.
@@ -24,13 +24,15 @@ El menú del logo abre **Privacidad**. Desde ahí, sin editar archivos:
 
 | Opción | Desactivada |
 | --- | --- |
-| Voca Cloud | No se consulta el catálogo y no se pueden ver valoraciones, valorar ni reportar. |
+| Voca Cloud | No se consulta el catálogo y no se pueden ver valoraciones, valorar ni reportar. La sesión guardada queda en pausa: no se restaura, no se renueva y no se consulta el perfil. |
 | Búsqueda automática de letras | Voca no busca al empezar una canción. **Buscar letra** sigue disponible. |
 | LRCLIB | Voca no busca ni descarga letras, ni directamente ni a través de Voca Cloud. |
 
-Los cambios valen en el acto: se cancelan las búsquedas en curso y no se borra nada. Las letras guardadas, **Vincular .lrc** y los ajustes de sincronización funcionan con todo desactivado. Desactivar Voca Cloud no cierra la sesión de la cuenta: para eso está **Cerrar sesión**.
+Los cambios valen en el acto: se cancelan las búsquedas en curso y no se borra nada. Desactivar Voca Cloud no cierra la sesión de la cuenta ni borra `account.bin`: la deja en pausa hasta que lo vuelvas a activar. Para cerrarla está **Cerrar sesión**.
 
-Las tres opciones vienen desactivadas. La primera vez que abrís Voca, un asistente te explica qué lee la extensión y qué enviaría cada servicio, y te deja elegir. Hasta que guardes tu elección, el escritorio no consulta a Voca Cloud ni a LRCLIB y no restaura la sesión de la cuenta. Cerrar el asistente no autoriza nada: vuelve a aparecer la próxima vez. Si ya usabas Voca antes de este control, también te pregunta, y mientras tanto deja de consultar. Si más adelante cambia qué datos usa Voca o a quién se envían, tus elecciones anteriores dejan de valer y el asistente vuelve a preguntarte antes de consultar nada.
+**Modo local.** Con las tres opciones desactivadas Voca no hace ninguna solicitud por su cuenta: ni a Voca Cloud, ni a LRCLIB, ni para restaurar o renovar la sesión, consultar el perfil o reintentar la autenticación. Las letras guardadas, **Vincular .lrc**, los ajustes de sincronización y la apariencia siguen funcionando. Las únicas conexiones posibles son las que pedís vos y Voca anuncia antes: **Cerrar sesión** con una sesión guardada envía una solicitud para invalidarla en el servidor (previa confirmación), y **Eliminar cuenta** abre la página de Voca en tu navegador.
+
+Las tres opciones vienen desactivadas. La primera vez que abrís Voca, un asistente te explica qué lee la extensión y qué enviaría cada servicio, y te deja elegir. Hasta que guardes tu elección, el escritorio no consulta a Voca Cloud ni a LRCLIB y no restaura la sesión de la cuenta. Cerrar el asistente no autoriza nada: vuelve a aparecer la próxima vez. Si ya usabas Voca antes de este control, también te pregunta, y mientras tanto deja de consultar. Si más adelante cambia qué datos usa Voca o a quién se envían, tus elecciones anteriores dejan de valer y el asistente vuelve a preguntarte antes de consultar nada. Lo mismo pasa si Voca no puede comprobar con qué versión de esa información elegiste (por ejemplo, un archivo de preferencias de una versión anterior a ese registro) o si el archivo está dañado: no se toma como aceptación.
 
 La misma ventana muestra cuántas letras y ajustes hay guardados, cuánto ocupan y dónde están, y permite borrar por separado las letras descargadas, las copias de archivos importados y los ajustes de sincronización, o restablecer la apariencia. Cada borrado pide confirmación. Nunca se borra el archivo original que vinculaste, ni archivos que no sean de Voca, ni la cuenta o la sesión.
 
@@ -45,7 +47,7 @@ Voca Cloud usa la dirección de `appsettings.json`, junto a `Voca.exe`, y solo s
 | `provider` (`youtube`) e ID del video | Identificar la grabación |
 | Título, artista, duración | Buscar candidatas |
 
-No envía archivos locales, desfases, posición de reproducción, historial, identificadores de instalación ni datos de la cuenta del navegador. La consulta de letras es anónima también con la sesión iniciada: no lleva el token de la cuenta. El User-Agent es `Voca/0.3.0`.
+No envía archivos locales, desfases, posición de reproducción, historial, identificadores de instalación ni datos de la cuenta del navegador. La consulta de letras es anónima también con la sesión iniciada: no lleva el token de la cuenta. El User-Agent es `Voca/` seguido de la versión del escritorio, por ejemplo `Voca/0.4.0`.
 
 Valorar o reportar son acciones que iniciás vos desde el menú. Al abrir esa ventana el escritorio consulta las valoraciones públicas de la versión (sin token). Si valorás, envía los identificadores de la asociación y de la versión, las estrellas y el hash del contenido guardado; si reportás, la categoría y el texto que escribas. Esas dos operaciones llevan el token de tu cuenta. El texto de la letra no se envía nunca, tampoco al pedir que se actualice una versión: en ese caso es el servidor quien consulta al proveedor. No hay cola sin conexión ni envíos automáticos por reproducción.
 

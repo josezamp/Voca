@@ -189,6 +189,7 @@ internal partial class LyricsWindow : Window
         if (search is not null && (!privacy.Lrclib || (!privacy.AutoSearch && picker is null && lyrics.Count == 0)))
             ReleaseSearch();
         if (!privacy.Community) ratingPanel?.Close();
+        if (!privacy.Session) accountPanel?.Close();
         BuildMenu();
         FindButton.IsEnabled = clock.Frame.Id is not null && privacy.Lrclib;
         CommandManager.InvalidateRequerySuggested();
@@ -405,7 +406,9 @@ internal partial class LyricsWindow : Window
         const string person = "M8,8 A3.5,3.5 0 1 1 8.01,8 Z M1.5,15 C1.5,11 4.5,10 8,10 C11.5,10 14.5,11 14.5,15";
         // Valorar y reportar dependen de Voca Cloud: desactivado en Privacidad, no se ofrecen.
         var shown = privacy.Community ? fixedItems : fixedItems.Except(ratingItems).ToArray();
-        if (account is null || !privacy.Account) { MainMenu.Items = shown; return; }
+        // La cuenta en el menú es la sesión viva, que solo existe con Voca Cloud activado. Una sesión en pausa se
+        // administra desde Privacidad, donde se explica qué implica cada acción.
+        if (account is null || !privacy.Session || account.State == AccountState.Paused) { MainMenu.Items = shown; return; }
         VocaMenuItem[] items = account.State switch
         {
             AccountState.Authenticating =>

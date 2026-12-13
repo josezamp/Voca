@@ -46,7 +46,8 @@ internal sealed class FirstRunViewModel : INotifyPropertyChanged, IDisposable
     public FirstRunViewModel(PrivacyService privacy, Action<Uri> openPage)
     {
         (this.privacy, this.openPage) = (privacy, openPage);
-        // Solo una elección explícita anterior se muestra activada (por ejemplo, tras recuperar un archivo dañado).
+        // Solo una elección vigente se muestra activada (una elección incompleta). Lo heredado, vencido o ilegible
+        // llega acá sin elegir o apagado: una autorización anterior nunca se presenta como una decisión nueva.
         FirstRunChoice Choice(PrivacyFeature feature, string title, string description, Func<string?> note) => new(feature, title,
             description, !privacy.Limits[feature], privacy.Settings[feature] == true, note, Refresh);
         VocaCloud = Choice(PrivacyFeature.VocaCloud, PrivacyCopy.CloudTitle, PrivacyCopy.Cloud, () => VocaCloud!.IsOn && !Lrclib!.IsOn
@@ -76,14 +77,21 @@ internal sealed class FirstRunViewModel : INotifyPropertyChanged, IDisposable
     public ICommand OpenPrivacyCommand { get; }
     public ICommand OpenTermsCommand { get; }
 
-    public string Title => privacy.Recovered ? "Revisá tu privacidad" : privacy.DisclosureChanged ? "Volvé a revisar tu privacidad"
-        : privacy.Settings.Origin == PrivacyOrigin.Legacy ? "Voca ahora te pregunta antes" : "Te damos la bienvenida a Voca";
+    public string Title => privacy.Consent switch
+    {
+        PrivacyConsent.Invalid => "Revisá tu privacidad",
+        PrivacyConsent.Expired => "Volvé a revisar tu privacidad",
+        PrivacyConsent.Unverified => "Voca ahora te pregunta antes",
+        _ => privacy.Settings.Origin == PrivacyOrigin.Legacy ? "Voca ahora te pregunta antes" : "Te damos la bienvenida a Voca"
+    };
 
     public string Intro =>
         privacy.DisclosureChanged && !privacy.Recovered
             ? "Cambió la información sobre los datos que usa Voca, así que dejó de consultar servicios externos hasta que vuelvas a elegir. Leé de nuevo qué recibe cada servicio. Tus letras guardadas siguen funcionando."
         : privacy.Recovered
             ? "No se pudieron leer tus preferencias de privacidad, así que Voca dejó de consultar servicios externos. Elegí de nuevo qué puede usar. Tus letras guardadas siguen funcionando."
+        : privacy.Unverified
+            ? "Voca no puede comprobar que hayas visto la información vigente sobre los datos que usa, así que dejó de consultar servicios externos hasta que elijas. Tus elecciones anteriores no se dan por aceptadas. Tus letras guardadas, tus ajustes y tu apariencia siguen como estaban."
         : privacy.Settings.Origin == PrivacyOrigin.Legacy
             ? "Hasta ahora Voca consultaba estos servicios sin preguntarte. Desde esta versión no consulta nada hasta que elijas. Tus letras guardadas y tus ajustes siguen como estaban."
             : "Voca muestra la letra de lo que suena en YouTube Music. Antes de consultar cualquier servicio externo necesita que elijas. Hasta entonces no sale nada de tu equipo.";
@@ -92,10 +100,15 @@ internal sealed class FirstRunViewModel : INotifyPropertyChanged, IDisposable
 
     // Qué va a pasar con lo que está marcado ahora, dicho antes de guardar.
     public string Summary =>
-        !Lrclib.IsOn && !VocaCloud.IsOn ? "Así, Voca no consulta ningún servicio: muestra solo letras guardadas y archivos .lrc que vincules."
-        : !Lrclib.IsOn ? "Así, Voca no busca ni descarga letras. Solo consulta Voca Cloud cuando abrís las valoraciones de una letra guardada."
+        !Lrclib.IsOn && !VocaCloud.IsOn
+            ? "Modo local: Voca no hace ninguna consulta por su cuenta. Usa solo letras guardadas y archivos .lrc que vincules. Una sesión guardada queda en pausa."
+        : !Lrclib.IsOn ? "Así, Voca no busca ni descarga letras. Consulta Voca Cloud cuando abrís las valoraciones de una letra guardada" + Session
         : (VocaCloud.IsOn ? "Así, Voca consulta Voca Cloud y LRCLIB" : "Así, Voca consulta solo LRCLIB") +
-          (AutoSearch.IsOn ? " al empezar una canción sin letra guardada y cuando elegís «Buscar letra»." : " únicamente cuando elegís «Buscar letra».");
+          (AutoSearch.IsOn ? " al empezar una canción sin letra guardada y cuando elegís «Buscar letra»" : " únicamente cuando elegís «Buscar letra»") +
+          (VocaCloud.IsOn ? Session : ". Una sesión guardada queda en pausa.");
+
+    // Con Voca Cloud activado hay una consulta más que no depende de las letras.
+    private const string Session = " y, si iniciaste sesión, para mantenerla al abrir Voca.";
 
     public string LegalNotice
     {

@@ -2,7 +2,7 @@
 
 Centro de privacidad de Voca Desktop. Permite decidir qué servicios externos usa el escritorio y administrar lo que Voca guardó en la PC, sin editar archivos de configuración. Se abre desde el menú del logo, opción **Privacidad**.
 
-La extensión del navegador no cambia: sigue sin hacer solicitudes de red y sin permisos nuevos. Todo lo que sale a internet sale del escritorio, y ahí se controla.
+La extensión del navegador sigue sin hacer solicitudes de red y sin permisos nuevos. Todo lo que sale a internet sale del escritorio, y ahí se controla. Las correcciones de la versión 0.4.0 (modo local, migración de preferencias, consentimiento de la extensión) se explican en [Privacy Hardening](privacy-hardening.md).
 
 ![Servicios externos](../images/privacy/privacidad-01-inicio.png)
 
@@ -19,7 +19,7 @@ La extensión del navegador no cambia: sigue sin hacer solicitudes de red y sin 
 | `FirstRunViewModel`, `FirstRunWindow` | `desktop/FirstRunViewModel.cs`, `desktop/FirstRunWindow.xaml` | El asistente de primera ejecución. |
 | `PrivacyViewModel`, `PrivacyWindow` | `desktop/PrivacyViewModel.cs`, `desktop/PrivacyWindow.xaml` | La ventana. Reutiliza `AppearanceService` y `AccountService` para apariencia y cuenta. |
 
-`Program.cs` crea un único `PrivacyService` y lo pasa a la ventana, a `LyricsSearch`, a `RatingWindow` y a los cuatro `PrivacyGate`.
+`Program.cs` crea un único `PrivacyService` y lo pasa a la ventana, a `LyricsSearch`, a `RatingWindow`, a `AccountSession` y a los cinco `PrivacyGate`.
 
 ## Archivo `privacy.json`
 
@@ -33,7 +33,7 @@ Se guarda en `%LOCALAPPDATA%\Voca\privacy.json`. Si está definida `VOCA_LYRICS_
   "autoSearch": null,
   "lrclib": false,
   "confirmedAtUtc": "2026-12-12T15:04:05Z",
-  "disclosure": 1
+  "disclosure": 2
 }
 ```
 
@@ -41,7 +41,7 @@ Se guarda en `%LOCALAPPDATA%\Voca\privacy.json`. Si está definida `VOCA_LYRICS_
 - `origin`: `new` si la primera ejecución con este archivo fue una instalación limpia, `legacy` si ya había datos de Voca (ventana, apariencia, sesión o letras). Se escribe una sola vez.
 - `vocaCloud`, `autoSearch`, `lrclib`: `true`, `false` o `null`. `null` es «sin elegir».
 - `confirmedAtUtc`: cuándo la persona terminó el asistente o confirmó sus elecciones en la ventana. Falta si nunca lo hizo.
-- `disclosure`: versión de la divulgación que la persona tenía delante cuando terminó de elegir. `null` mientras falte alguna elección. Ver [versión de la divulgación](#versión-de-la-divulgación).
+- `disclosure`: versión de la divulgación que la persona tenía delante al elegir. Se guarda junto con cualquier elección explícita, también una parcial. `null` mientras no haya ninguna. Ver [versión de la divulgación](#versión-de-la-divulgación).
 
 El archivo no contiene identificadores de la persona, de la instalación ni de las canciones.
 
@@ -49,8 +49,8 @@ Reglas de lectura y escritura:
 
 - Sin archivo: se crea en el acto con el origen detectado y las tres opciones en `null`, y se abre el asistente.
 - Campo ausente: `null`. Campo con un tipo inválido: `false`.
-- Sin el campo `disclosure` (archivos anteriores a ese campo): vale 1 si las tres opciones estaban elegidas, `null` si no. Con un valor ilegible: ninguna versión conocida, se vuelve a preguntar.
-- Archivo ilegible, versión desconocida u origen inválido: recuperación restrictiva. Los tres servicios quedan apagados, la ventana lo avisa y el archivo dañado no se pisa hasta que la persona cambie algo.
+- Elecciones sin el campo `disclosure`, con `disclosure: null` o con un valor ilegible: no hay constancia de qué información vio la persona, así que no valen como consentimiento. Se descartan en memoria, todo queda detenido y el asistente vuelve a preguntar. El archivo no se modifica hasta la nueva elección.
+- Archivo ilegible, versión de formato distinta de la vigente u origen inválido: recuperación restrictiva. Los tres servicios quedan apagados, la ventana lo avisa y el archivo dañado no se pisa en silencio: recién cuando la persona elige se lo copia a `privacy.invalid.json` y se escribe el nuevo.
 - La escritura va a un archivo temporal en la misma carpeta y se mueve sobre el definitivo. Si falla, la preferencia vale para la sesión y la ventana avisa que no se pudo guardar.
 
 ## Precedencia
@@ -64,7 +64,7 @@ De mayor a menor:
 
 Las dos primeras son restricciones administrativas. Solo pueden apagar: ninguna variable ni clave enciende algo que la persona apagó, y la persona no puede encender algo restringido. En la ventana, una opción restringida aparece bloqueada con la leyenda «Desactivado por la configuración de este equipo».
 
-Si `appsettings.json` está dañado, Voca Cloud queda desactivado, como antes. Las restricciones de LRCLIB y de búsqueda automática de ese archivo no se pueden leer y no se aplican. Las variables de entorno sí.
+Si `appsettings.json` está dañado, Voca Cloud queda desactivado, como antes. Las restricciones de LRCLIB y de búsqueda automática de ese archivo no se pueden leer y no se aplican. Las variables de entorno sí. En ningún caso se pierde el requisito de consentimiento: ninguna configuración, válida o dañada, lo quita.
 
 ## Capacidades efectivas
 
@@ -76,14 +76,15 @@ El código no consulta las preferencias sueltas, consulta estas propiedades de `
 | `Community` | Voca Cloud permitido y activado | Ver valoraciones, valorar, reportar |
 | `Catalog` | `Community` y `Lrclib` | Resolver una canción en el catálogo y pedir la actualización de una versión |
 | `AutoSearch` | Búsqueda automática permitida y activada, y `Lrclib` | Buscar sola al empezar una canción sin letra |
-| `Account` | Voca Cloud no restringido, y sin consentimiento pendiente sobre Voca Cloud | Iniciar sesión, renovar la sesión, perfil |
+| `Session` | Igual que `Community` | Todo lo que Voca hace sola con la cuenta: restaurar la sesión al abrir, renovar tokens, reintentar sin conexión, leer el perfil, e iniciar sesión |
+| `Account` | Voca Cloud no restringido por el equipo, y con una elección vigente sobre Voca Cloud (activado o desactivado) | Administrar la cuenta a pedido: cerrar la sesión guardada y eliminar la cuenta |
 
 Dependencias entre opciones:
 
 - **El catálogo depende de LRCLIB.** Al resolver una canción o actualizar una versión, es el servidor de Voca quien consulta a LRCLIB, y la letra elegida se descarga de LRCLIB. La API no tiene un modo que evite esa consulta, así que con LRCLIB desactivado el escritorio no consulta el catálogo. Valorar y reportar letras ya guardadas sigue disponible.
 - **La búsqueda automática depende de LRCLIB.** Sin LRCLIB no hay dónde buscar.
 - **La búsqueda manual no depende de la automática.** Con la automática desactivada, **Buscar letra** sigue funcionando: es una búsqueda que la persona autoriza cada vez.
-- **La cuenta es un flujo aparte.** Desactivar Voca Cloud por preferencia no cierra la sesión. La sesión se detiene con **Cerrar sesión**. La ventana lo explica.
+- **La sesión depende de Voca Cloud; la cuenta no se borra.** Desactivar Voca Cloud deja la sesión guardada en pausa (`AccountState.Paused`): se descarta el token de acceso en memoria, se cancelan el inicio de sesión y los reintentos en curso, y no se restaura, renueva ni consulta el perfil. `account.bin` queda intacto y la sesión se retoma al volver a activarlo. **Cerrar sesión** y **Eliminar cuenta** siguen disponibles y avisan antes de conectarse.
 
 ## Matriz de comportamiento
 
@@ -96,7 +97,7 @@ Dependencias entre opciones:
 | Sí | Sí o No | No | Nada | Desactivado, con aviso | Disponibles para letras ya guardadas, sin «actualizar» | Funcionan |
 | No | Sí o No | No | Nada | Desactivado, con aviso | Ocultos | Funcionan |
 
-Mientras falte la elección inicial, todo se comporta como la última fila. En ningún caso se borra una letra, un ajuste o una preferencia por cambiar una opción.
+La última fila con la búsqueda automática desactivada es el **modo local**: Voca no hace ninguna solicitud por su cuenta, tampoco para la cuenta. Mientras falte la elección inicial, todo se comporta como la última fila. En ningún caso se borra una letra, un ajuste o una preferencia por cambiar una opción.
 
 Al desactivar una opción con una operación en curso, la búsqueda se cancela, la lista de candidatas pendientes se descarta y la ventana de búsqueda o de valoración abierta se cierra.
 
@@ -113,13 +114,16 @@ Todas las solicitudes del escritorio pasan por un `HttpClient` con `PrivacyGate`
 | `lrclib` | LRCLIB | `Lrclib` | Búsqueda automática y manual, descarga de la letra elegida |
 | `cloudHttp` | Voca.Api, catálogo | `Catalog` | Resolver canción |
 | `ratingsHttp` | Voca.Api, valoraciones | `Community`; la ruta `/lyrics/refresh` exige `Catalog` | Ver valoraciones, valorar, quitar voto, reportar, actualizar versión |
-| `accountHttp` | Voca.Api, cuenta | `Account` | Perfil, cambio de nombre visible |
+| `accountHttp` | Voca.Api, cuenta | `Session`; una solicitud marcada como pedida por la persona (`PrivacyGate.Requested`) exige solo `Account` | Perfil, cambio de nombre visible. Marcada: revocar el token al cerrar sesión |
+| Canal de OpenID Connect | Voca.Api, identidad | `Session` | Documento de descubrimiento, canje del código, renovación de tokens |
 
 Además de la compuerta, cada función comprueba la capacidad antes de intentar: `LyricsSearch` no arma la solicitud, el menú oculta lo que no se puede usar y `RatingWindow` explica qué hay que activar. La compuerta es la segunda barrera, por si una ruta nueva se olvida de preguntar.
 
 Una solicitud bloqueada lanza `PrivacyBlockedException`. `VocaCloudClient` la trata como «sin respuesta» sin activar su pausa por fallas.
 
-Límite conocido: el canal de OpenID Connect que canjea y renueva tokens usa su propio cliente HTTP y no pasa por `PrivacyGate`. Se controla por encima: sin `Account` la sesión no se restaura ni se ofrece **Iniciar sesión**.
+Hasta la versión 0.3.0 el canal de OpenID Connect usaba su propio cliente HTTP, fuera de `PrivacyGate`. Desde 0.4.0 `VocaAccountBackend` recibe una compuerta como canal de la biblioteca, y además `AccountSession` comprueba la política antes y después de cada paso (restaurar, renovar, perfil, reintento).
+
+Todos los clientes se identifican con `Voca/<versión del escritorio>`, tomada del ensamblado.
 
 No hay telemetría, publicidad ni rastreadores, y esta etapa no agrega ninguno.
 
@@ -148,7 +152,7 @@ Después de borrar, la ventana principal recarga la canción actual. Una letra r
 
 ![Cuenta e información legal](../images/privacy/privacidad-03-cuenta-y-legal.png)
 
-La sección de cuenta no duplica **Mi cuenta**: muestra el estado y da acceso a consultar la cuenta (abre **Mi cuenta**), cerrar sesión y eliminar la cuenta (abre la página de Voca.Api en el navegador, como hasta ahora). Explica que borrar archivos de la PC no cambia nada en el servidor y que eliminar la cuenta no borra archivos de la PC. No habilita el registro.
+La sección de cuenta no duplica **Mi cuenta**: muestra el estado y da acceso a consultar la cuenta (abre **Mi cuenta**), cerrar sesión y eliminar la cuenta (abre la página de Voca.Api en el navegador, como hasta ahora). Con Voca Cloud desactivado y una sesión guardada dice que está en pausa; **Cerrar sesión** pide confirmación porque envía una única solicitud a Voca Cloud para invalidarla en el servidor, y **Eliminar cuenta** aclara que se abre el navegador, que es quien se conecta. Explica que borrar archivos de la PC no cambia nada en el servidor y que eliminar la cuenta no borra archivos de la PC. No habilita el registro.
 
 La sección legal enlaza a `https://voca.lacasadelplan.com.ar/privacy` y `/terms`. No muestra versiones ni fechas: los textos son borradores sin aprobar (`web/src/config/legal.ts`) y el escritorio no tiene una fuente confiable de la versión vigente.
 
@@ -158,7 +162,7 @@ Voca no consulta ningún servicio externo hasta que la persona elige. Al abrir, 
 
 ![Asistente de primera ejecución](../images/privacy/primera-ejecucion-01-bienvenida.png)
 
-`PrivacyService` distingue tres estados por opción (`StateOf`):
+`PrivacyService` distingue tres estados por opción (`StateOf`) y, para el conjunto, seis estados del consentimiento (`Consent`, ver [Privacy Hardening](privacy-hardening.md#estados-del-consentimiento)):
 
 | Estado | Significado |
 | --- | --- |
@@ -174,7 +178,7 @@ Cómo se impone:
 - `FirstRunPending` (falta una elección, o `privacy.json` estaba dañado) hace que `LyricsWindow` abra `FirstRunWindow` al cargarse.
 - El asistente no escribe nada mientras se marcan opciones. **Guardar y continuar** llama a `Choose`, que guarda las tres decisiones juntas como explícitas, con `confirmedAtUtc`. Recién ahí `PrivacyService.Changed` habilita los servicios elegidos y empieza la búsqueda de la canción en curso.
 - Cerrar el asistente no elige nada: todo sigue detenido, la ventana principal avisa «Todavía no elegiste qué puede consultar Voca» y el asistente vuelve en el próximo arranque. La persona también puede elegir desde **Privacidad**; al completar las tres opciones ahí, el asistente se cierra solo.
-- La sesión de la cuenta tampoco se restaura hasta que haya una elección sobre Voca Cloud.
+- La sesión de la cuenta tampoco se restaura hasta que Voca Cloud quede activado por una elección vigente.
 
 Qué muestra (`desktop/FirstRunViewModel.cs`, `desktop/FirstRunWindow.xaml`):
 
@@ -198,9 +202,10 @@ Relación con la extensión:
 
 ### Versión de la divulgación
 
-`PrivacyService.DisclosureVersion` (hoy 1) identifica lo que Voca informa antes de pedir una elección: qué lee la extensión y qué recibe cada servicio, es decir los textos de `PrivacyCopy` y del asistente. Es un número interno del escritorio. No es la versión de la Política de Privacidad ni la de la divulgación de la extensión (`DISCLOSURE` en `browser/background.js`), que se llevan por separado.
+`PrivacyService.DisclosureVersion` (hoy 2) identifica lo que Voca informa antes de pedir una elección: qué lee la extensión y qué recibe cada servicio, es decir los textos de `PrivacyCopy` y del asistente. Es un número interno del escritorio. No es la versión de la aplicación, ni la del formato de `privacy.json`, ni la de la Política de Privacidad o los Términos, ni la de la divulgación de la extensión (`DISCLOSURE` en `browser/background.js`, hoy 1): cada una se lleva por separado.
 
-- Se guarda en `privacy.json` recién cuando la persona termina de elegir las tres opciones, en el asistente o en **Privacidad**. Los dos muestran los mismos textos.
+- Se guarda en `privacy.json` con cada elección explícita, en el asistente o en **Privacidad**. Los dos muestran los mismos textos.
+- Historial: 1, primera divulgación. 2 (Voca 0.4.0), Voca Cloud también decide si la sesión de la cuenta se restaura y se renueva. Quienes eligieron con la 1 vuelven a elegir.
 - Al abrir, si la versión guardada es distinta de la vigente, esas elecciones dejan de valer: todo queda como sin elegir, no sale ninguna consulta y el asistente vuelve a preguntar con el encabezado «Volvé a revisar tu privacidad» y las opciones sin marcar. El archivo no se modifica hasta la nueva elección, que guarda la versión vigente.
 - Cuándo subirla: cuando cambie qué datos se leen o se envían, a quién, o para qué. Un cambio de redacción que no altera las prácticas no la sube.
 
@@ -216,6 +221,7 @@ Relación con la extensión:
 - Sin servicios externos, las letras guardadas, la importación de `.lrc` y los ajustes siguen funcionando.
 - Borrado selectivo: descargadas, importadas y ajustes por separado; el archivo original y los archivos ajenos quedan intactos.
 - La ventana: interruptores, bloqueo administrativo, confirmaciones, cancelación, cuenta.
-- La versión de la divulgación: se guarda al terminar de elegir, los archivos sin el campo cuentan como la primera, y una versión distinta o ilegible detiene todo y vuelve a preguntar.
+- La versión de la divulgación: se guarda con cada elección, y un archivo sin el campo, con otra versión o con un valor ilegible detiene todo y vuelve a preguntar.
+- Privacy Hardening (`tests/wpf/HardeningChecks.cs`): los seis estados del consentimiento, el modo local con una sesión guardada (cero solicitudes al abrir, sin renovación ni reintentos), la pausa y la reanudación de la sesión, el aviso previo al cerrar sesión con Voca Cloud desactivado y el canal de OpenID Connect detrás de la compuerta.
 - El asistente (`tests/wpf/FirstRunChecks.cs`): se abre solo en instalaciones nuevas y anteriores, sin opciones premarcadas; cero solicitudes mientras espera; cerrar no autoriza; **Activar todo** no guarda; al continuar se guardan elecciones explícitas y empieza la búsqueda; no reaparece; restricciones del equipo; archivo dañado; cierre al elegir desde Privacidad.
 - El resto de la suite (búsqueda, sincronización, menú, cuenta, valoraciones, apariencia) sigue pasando con el servicio de privacidad conectado.

@@ -176,7 +176,7 @@
                           Focusable="False" Margin="0,0,-10,0" Padding="0,0,10,0">
                 <StackPanel>
                     <TextBlock Style="{StaticResource Body}" Margin="0,8,0,0"
-                               Text="Voca funciona sin cuenta y con las letras guardadas en tu equipo. Acá decidís qué puede consultar afuera y qué queda guardado. Los cambios valen en el acto."/>
+                               Text="Voca funciona sin cuenta y con las letras guardadas en tu equipo. Acá decidís qué puede consultar afuera y qué queda guardado. Con todo desactivado queda en modo local: no hace ninguna consulta por su cuenta. Los cambios valen en el acto."/>
 
                     <Border x:Name="ReviewBanner" CornerRadius="10" Background="#2F2942" BorderBrush="#6C5C99" BorderThickness="1"
                             Padding="12,10" Margin="0,12,0,0" Visibility="{Binding ReviewVisible, Converter={StaticResource Show}}">
@@ -251,7 +251,7 @@
                         <Button x:Name="ViewAccountButton" Content="Consultar mi cuenta" Margin="4" Padding="4,0" Command="{Binding ViewAccountCommand}"/>
                         <Button x:Name="SignOutButton" Content="Cerrar sesión" Margin="4" Padding="4,0" Command="{Binding SignOutCommand}"/>
                         <Button x:Name="DeleteAccountButton" Content="Eliminar cuenta" Margin="4" Padding="4,0" Foreground="{StaticResource Danger}"
-                                Command="{Binding DeleteAccountCommand}" ToolTip="Se abre en tu navegador y pide tu contraseña"/>
+                                Command="{Binding DeleteAccountCommand}" ToolTip="Se abre en tu navegador, que se conecta con Voca y pide tu contraseña"/>
                     </UniformGrid>
                     <TextBlock x:Name="AccountNoticeText" Text="{Binding AccountNotice}" Style="{StaticResource Notice}"/>
                     <TextBlock Text="{Binding AccountExplanation}" Style="{StaticResource Body}" FontSize="11.5" Margin="0,8,0,0"/>

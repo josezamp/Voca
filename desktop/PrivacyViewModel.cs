@@ -11,12 +11,14 @@ internal static class PrivacyCopy
 {
     public const string CloudTitle = "Voca Cloud", AutoTitle = "Búsqueda automática de letras", LrclibTitle = "LRCLIB";
     public const string Cloud =
-        "Catálogo compartido de Voca. Cuando una canción no tiene letra guardada, Voca le envía el ID del video, el título, " +
-        "el artista y la duración para recibir versiones candidatas y sus valoraciones. No envía tus archivos, tus ajustes ni " +
-        "datos de tu cuenta. Desactivado, no se consulta el catálogo y no se puede ver valoraciones, valorar ni reportar. " +
-        "Las letras guardadas siguen funcionando y no se borra nada.";
+        "Catálogo compartido y cuentas de Voca. Cuando se busca la letra de una canción, Voca le envía el ID del video, el título, " +
+        "el artista y la duración para recibir versiones candidatas y sus valoraciones. La búsqueda no lleva tus archivos, tus " +
+        "ajustes ni datos de tu cuenta. Si iniciaste sesión, Voca además la renueva con el servidor al abrirse. Desactivado, " +
+        "Voca no se conecta con Voca Cloud por su cuenta: no hay catálogo, valoraciones ni reportes, y la sesión guardada queda " +
+        "en pausa, sin borrarse. Las letras guardadas siguen funcionando.";
     public const string Auto =
-        "Busca la letra apenas empieza una canción que no tiene una guardada. Desactivada, Voca solo busca cuando elegís «Buscar letra».";
+        "Busca la letra apenas empieza una canción que no tiene una guardada, sin que lo pidas. Desactivada, Voca solo busca " +
+        "cuando elegís «Buscar letra» (búsqueda manual).";
     public const string Lrclib =
         "Proveedor externo de letras. Recibe el título y el artista de cada búsqueda y el identificador de la letra que se descarga, " +
         "además de tu dirección IP. Desactivado, Voca no busca ni descarga letras, ni directamente ni a través de Voca Cloud. " +
@@ -51,12 +53,11 @@ internal sealed class PrivacyToggle(PrivacyService privacy, PrivacyFeature featu
         {
             if (IsLocked) return "Desactivado por la configuración de este equipo. No se puede cambiar desde acá.";
             if (dependency() is { } note) return note;
-            return privacy.StateOf(feature) switch
-            {
-                PrivacyChoiceState.Explicit => "Elegido por vos.",
-                PrivacyChoiceState.Legacy => "Sin elegir: sigue como en tu instalación anterior.",
-                _ => privacy.Limits.RequireConsent ? "Sin elegir: queda desactivado hasta que lo decidas." : "Sin elegir: valor predeterminado."
-            };
+            if (privacy.StateOf(feature) == PrivacyChoiceState.Explicit) return "Elegido por vos.";
+            // Lo que no tiene una elección vigente no se presenta como una autorización anterior.
+            if (!privacy.Preference(feature)) return "Sin elegir: queda desactivado hasta que lo decidas.";
+            return privacy.StateOf(feature) == PrivacyChoiceState.Legacy ? "Sin elegir: sigue como en tu instalación anterior."
+                : "Sin elegir: valor predeterminado.";
         }
     }
 
@@ -119,12 +120,27 @@ internal sealed class PrivacyViewModel : INotifyPropertyChanged, IDisposable
         ConfirmCommand = new RelayCommand(RunPending, () => pending is not null);
         CancelCommand = new RelayCommand(() => SetPending(null, "", ""), () => pending is not null);
         bool signedIn() => account?.State is AccountState.Authenticated or AccountState.Offline;
+        // Una sesión en pausa no se consulta, pero se puede cerrar y la cuenta se puede eliminar.
+        bool stored() => signedIn() || account?.State == AccountState.Paused;
         ViewAccountCommand = new RelayCommand(() => showAccount?.Invoke(), () => showAccount is not null && signedIn());
-        SignOutCommand = new RelayCommand(() => { _ = account?.SignOutAsync(); }, signedIn);
+        SignOutCommand = new RelayCommand(() =>
+        {
+            if (account is null) return;
+            if (privacy.Session) { _ = account.SignOutAsync(); return; }
+            // Con Voca Cloud desactivado nada sale sin aviso: cerrar la sesión también en el servidor necesita conexión.
+            AccountNotice = "";
+            Ask("Se va a borrar la sesión guardada en este equipo. Para invalidarla también en el servidor, Voca envía una única " +
+                "solicitud a Voca Cloud aunque esté desactivado. No se consulta nada más.", "Cerrar sesión", () =>
+                {
+                    _ = account.SignOutAsync();
+                    AccountNotice = "Se borró la sesión de este equipo y se envió el pedido para invalidarla en el servidor.";
+                    return "";
+                });
+        }, stored);
         DeleteAccountCommand = new RelayCommand(() =>
         {
             if (account is not null) AccountNotice = Open(account.PageUri("account/delete")) ? "Continuá en tu navegador." : "No se pudo abrir el navegador.";
-        }, signedIn);
+        }, stored);
         OpenPrivacyCommand = new RelayCommand(() => LegalNotice = Open(new Uri(PrivacyUrl)) ? "" : "No se pudo abrir el navegador.");
         OpenTermsCommand = new RelayCommand(() => LegalNotice = Open(new Uri(TermsUrl)) ? "" : "No se pudo abrir el navegador.");
         privacy.Changed += Refresh;
@@ -156,6 +172,7 @@ internal sealed class PrivacyViewModel : INotifyPropertyChanged, IDisposable
     public string ReviewNotice =>
         privacy.Recovered ? "No se pudieron leer tus preferencias de privacidad. Lo que no se pudo leer quedó desactivado: revisalo y activá lo que quieras usar."
         : privacy.DisclosureChanged ? "Cambió la información sobre los datos que usa Voca. Tus elecciones anteriores quedaron sin efecto: volvé a elegir qué servicios usar."
+        : privacy.Unverified ? "Voca no puede comprobar que hayas visto la información vigente sobre los datos que usa. Tus elecciones anteriores quedaron sin efecto: volvé a elegir qué servicios usar."
         : privacy.ConsentPending ? "Todavía no elegiste qué servicios externos usar. Lo que no elijas queda desactivado."
         : !privacy.NeedsReview ? ""
         : privacy.Settings.Origin == PrivacyOrigin.Legacy
@@ -186,8 +203,13 @@ internal sealed class PrivacyViewModel : INotifyPropertyChanged, IDisposable
     public bool AccountAvailable => account is not null && privacy.Account;
     public string AccountStatus => account is null || !privacy.Limits.VocaCloud ? "Las cuentas de Voca no están disponibles en este equipo."
         : !privacy.Account ? "La cuenta queda en pausa hasta que elijas si querés usar Voca Cloud."
+        : !privacy.Session ? account.State == AccountState.Paused
+            ? (account.Profile is { } paused ? $"Hay una sesión de @{paused.Username} guardada en este equipo. " : "Hay una sesión guardada en este equipo. ") +
+              "Está en pausa porque Voca Cloud está desactivado: Voca no la renueva ni consulta tu perfil."
+            : "Voca Cloud está desactivado: no se puede iniciar sesión. Voca funciona igual sin cuenta."
         : account.State switch
         {
+            AccountState.Paused => "Retomando la sesión guardada.",
             AccountState.Authenticated => account.Profile is { } profile ? $"Sesión iniciada como @{profile.Username}." : "Sesión iniciada.",
             AccountState.Offline => "Hay una sesión guardada, pero no hay conexión con Voca.",
             AccountState.Authenticating => "Terminá de iniciar sesión en tu navegador.",
@@ -195,9 +217,12 @@ internal sealed class PrivacyViewModel : INotifyPropertyChanged, IDisposable
             _ => "No iniciaste sesión. Voca funciona igual sin cuenta."
         };
     public string AccountExplanation =>
-        "Mientras la sesión esté iniciada, Voca la renueva con el servidor al abrirse; cerrarla lo detiene y borra el token de este equipo. " +
-        "Borrar letras, ajustes o preferencias de este equipo no cambia nada en el servidor. Eliminar la cuenta borra del servidor tu perfil, " +
-        "tus sesiones y tus valoraciones, y no borra los archivos de este equipo.";
+        "Con Voca Cloud activado y la sesión iniciada, Voca la renueva con el servidor al abrirse. Con Voca Cloud desactivado la sesión " +
+        "queda en pausa: no se renueva ni se consulta, y el token sigue guardado y cifrado en este equipo hasta que la cierres. " +
+        "Cerrar sesión borra ese token y le pide al servidor que lo invalide: es la única solicitud que Voca puede enviar con Voca Cloud " +
+        "desactivado, y antes te avisa. Eliminar la cuenta se hace en tu navegador, que se conecta con Voca: borra del servidor tu perfil, " +
+        "tus sesiones y tus valoraciones, y no borra los archivos de este equipo. Borrar letras, ajustes o preferencias de este equipo " +
+        "no cambia nada en el servidor.";
 
     public string AccountNotice
     {

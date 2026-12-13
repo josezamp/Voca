@@ -21,6 +21,11 @@
             terms: "Términos de Uso",
             accepted: "Aceptaste. Voca ya puede leer el reproductor de YouTube Music. Podés cerrar esta pestaña. Para retirar tu aceptación, volvé a esta página desde las opciones de la extensión.",
             declined: "No aceptaste. La extensión queda inactiva y no lee nada. Podés volver a esta página con el icono de Voca, o desinstalar la extensión.",
+            withdrawn: "Retiraste tu aceptación. La extensión dejó de leer el reproductor y se desconectó de Voca Desktop. Podés volver a aceptar desde esta página, o desinstalar la extensión.",
+            acceptFailed: "No se pudo guardar tu aceptación, así que la extensión sigue inactiva y no lee nada. Probá de nuevo. Si vuelve a fallar, revisá que el navegador pueda guardar datos de extensiones en este perfil.",
+            cleared: "La extensión dejó de leer el reproductor. No se pudo guardar tu decisión, pero tampoco queda ninguna aceptación guardada: la extensión va a seguir inactiva y te va a volver a preguntar.",
+            unsaved: "La extensión dejó de leer el reproductor, pero no se pudo guardar tu decisión ni borrar la aceptación anterior: podría volver a activarse sola. Para asegurarte, deshabilitá o desinstalá la extensión desde la página de extensiones del navegador.",
+            readFailed: "No se pudo leer si ya habías aceptado, así que la extensión está inactiva y no lee nada. Podés aceptar de nuevo.",
             unavailable: "No se pudo comunicar con la extensión. Recargá esta página."
         },
         en: {
@@ -42,6 +47,11 @@
             terms: "Terms of Use",
             accepted: "You accepted. Voca can now read the YouTube Music player. You can close this tab. To withdraw your acceptance, come back to this page from the extension options.",
             declined: "You declined. The extension stays inactive and reads nothing. You can come back to this page with the Voca icon, or uninstall the extension.",
+            withdrawn: "You withdrew your acceptance. The extension stopped reading the player and disconnected from Voca Desktop. You can accept again from this page, or uninstall the extension.",
+            acceptFailed: "Your acceptance could not be saved, so the extension stays inactive and reads nothing. Try again. If it keeps failing, check that the browser can save extension data in this profile.",
+            cleared: "The extension stopped reading the player. Your decision could not be saved, but no earlier acceptance is stored either: the extension stays inactive and will ask you again.",
+            unsaved: "The extension stopped reading the player, but your decision could not be saved and the earlier acceptance could not be erased: it might become active again on its own. To be sure, disable or uninstall the extension from the browser's extensions page.",
+            readFailed: "Could not read whether you had already accepted, so the extension is inactive and reads nothing. You can accept again.",
             unavailable: "Could not reach the extension. Reload this page."
         }
     };
@@ -57,26 +67,32 @@
     const decline = document.getElementById("decline");
     const withdraw = document.getElementById("withdraw");
 
-    function show(accepted, decided) {
-        accept.hidden = decline.hidden = accepted;
-        withdraw.hidden = !accepted;
-        status.textContent = accepted ? text.accepted : decided ? text.declined : "";
+    // Lo que se muestra sale de la respuesta del service worker: nunca se informa como guardado lo que no lo está.
+    function show(reply, decision, wasAccepted) {
+        accept.hidden = decline.hidden = reply.accepted;
+        withdraw.hidden = !reply.accepted;
+        status.textContent = reply.accepted ? text.accepted
+            : decision === true ? text.acceptFailed
+            : decision === false ? (reply.stored === "saved" ? (wasAccepted ? text.withdrawn : text.declined)
+                : reply.stored === "cleared" ? text.cleared : text.unsaved)
+            : reply.stored === "failed" ? text.readFailed : "";
     }
 
-    async function send(message, decided) {
+    async function send(message) {
+        const wasAccepted = !withdraw.hidden;
         accept.disabled = decline.disabled = withdraw.disabled = true;
         try {
             const reply = await chrome.runtime.sendMessage(message);
             if (typeof reply?.accepted !== "boolean") throw new Error("reply");
-            show(reply.accepted, decided);
+            show(reply, message.accepted, wasAccepted);
         } catch {
             status.textContent = text.unavailable;
         }
         accept.disabled = decline.disabled = withdraw.disabled = false;
     }
 
-    accept.addEventListener("click", () => send({ type: "voca-disclosure-decision", accepted: true }, true));
-    decline.addEventListener("click", () => send({ type: "voca-disclosure-decision", accepted: false }, true));
-    withdraw.addEventListener("click", () => send({ type: "voca-disclosure-decision", accepted: false }, true));
-    send({ type: "voca-disclosure-status" }, false);
+    accept.addEventListener("click", () => send({ type: "voca-disclosure-decision", accepted: true }));
+    decline.addEventListener("click", () => send({ type: "voca-disclosure-decision", accepted: false }));
+    withdraw.addEventListener("click", () => send({ type: "voca-disclosure-decision", accepted: false }));
+    send({ type: "voca-disclosure-status" });
 })();

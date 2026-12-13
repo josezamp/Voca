@@ -178,7 +178,7 @@
                     </Grid>
                     <ItemsControl x:Name="ChoiceList" ItemsSource="{Binding Choices}" Focusable="False"/>
                     <TextBlock Style="{StaticResource Body}" FontSize="11.5" Margin="0,2,0,2"
-                               Text="Voca no incluye telemetría, publicidad ni rastreadores. Podés cambiar estas opciones cuando quieras en el menú de Voca, opción Privacidad."/>
+                               Text="Con todo desactivado Voca queda en modo local y no hace ninguna consulta por su cuenta. No incluye telemetría, publicidad ni rastreadores. Podés cambiar estas opciones cuando quieras en el menú de Voca, opción Privacidad."/>
                 </StackPanel>
             </ScrollViewer>
             <StackPanel Grid.Row="2" Margin="0,10,0,0">

@@ -407,7 +407,7 @@ internal partial class Program
             Check(menu.Items.Select(i => i.Title).SequenceEqual(new[] { "Apariencia", "Solo letra", "Buscar letra", "Vincular .lrc", "Privacidad", "Acerca de Voca", "Salir" }) &&
                 menu.Rows.Items.OfType<VocaMenuSeparator>().Count() == 4,
                 "el menú muestra solo las opciones con función real, separadas por grupo");
-            Check(menu.Items[5].Hint == "0.3.0" && LyricsWindow.AppVersion == typeof(LyricsWindow).Assembly.GetName().Version!.ToString(3),
+            Check(menu.Items[5].Hint == "0.4.0" && LyricsWindow.AppVersion == typeof(LyricsWindow).Assembly.GetName().Version!.ToString(3),
                 "Acerca de Voca informa la versión del ensamblado");
             Button Row(string title) => menu.RowButtons().Single(b => ((VocaMenuItem)b.DataContext).Title == title);
 
@@ -902,6 +902,10 @@ internal partial class Program
         public string? Error { get; set; }
         public int Revoked { get; private set; }
         public int RevokedAll { get; private set; }
+        // Lo que Voca haría sola: renovar la sesión y leer el perfil.
+        public int Refreshes { get; private set; }
+        public int Profiles { get; private set; }
+        public TaskCompletionSource? Hold { get; set; }
 
         private AccountTokens Tokens() => new("access-" + ++issued, DateTimeOffset.UtcNow.AddMinutes(15), "refresh-" + issued);
         private AuthOutcome Reach() => !Online ? AuthOutcome.Unavailable : Rejected ? AuthOutcome.Rejected : AuthOutcome.Ok;
@@ -912,8 +916,12 @@ internal partial class Program
             return (outcome, outcome == AuthOutcome.Ok ? Tokens() : null);
         }
 
-        public Task<(AuthOutcome, AccountTokens?)> RefreshAsync(string refreshToken, CancellationToken token) =>
-            Task.FromResult((Reach(), Reach() == AuthOutcome.Ok ? Tokens() : null));
+        public async Task<(AuthOutcome, AccountTokens?)> RefreshAsync(string refreshToken, CancellationToken token)
+        {
+            Refreshes++;
+            if (Hold is { } hold) await hold.Task.WaitAsync(token);
+            return (Reach(), Reach() == AuthOutcome.Ok ? Tokens() : null);
+        }
 
         public Task RevokeAsync(string refreshToken, CancellationToken token)
         {
@@ -921,8 +929,11 @@ internal partial class Program
             return Task.CompletedTask;
         }
 
-        public Task<(AuthOutcome, AccountProfile?)> GetProfileAsync(string accessToken, CancellationToken token) =>
-            Task.FromResult((Reach(), Reach() == AuthOutcome.Ok ? Profile : null));
+        public Task<(AuthOutcome, AccountProfile?)> GetProfileAsync(string accessToken, CancellationToken token)
+        {
+            Profiles++;
+            return Task.FromResult((Reach(), Reach() == AuthOutcome.Ok ? Profile : null));
+        }
 
         public Task<(AuthOutcome, AccountProfile?, string?)> UpdateDisplayNameAsync(string accessToken, string? displayName, CancellationToken token)
         {
