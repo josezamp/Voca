@@ -4,7 +4,8 @@ Completar por versión y por ambiente. Guardar responsable, evidencia, fecha y r
 
 ## Antes de aprobar los textos
 
-- [ ] El responsable confirma nombre o razón social, domicilio, país y contacto atendido. Probar recepción y respuesta para privacidad, derechos, moderación e infracciones de autor. No exigir publicar datos personales en GitHub.
+- [x] El responsable confirmó su nombre como persona física, domicilio, país y correo de contacto.
+- [ ] Revisar si el domicilio declarado requiere más detalle. Probar recepción y respuesta del correo para privacidad, derechos, moderación e infracciones de autor. No exigir publicar datos personales en GitHub.
 - [ ] Confirmar con asesoría la licencia propuesta, titularidad del software y dependencias, uso de letras y plataformas, derecho del consumo, alcance internacional, menores, transferencias, bases de tratamiento, avisos obligatorios e inscripción de bases si corresponde.
 - [ ] Preparar atención de derechos, acreditación proporcionada de identidad, registro de pedidos y escalamiento. Validar los plazos argentinos de acceso (10 días corridos) y rectificación, actualización y supresión (5 días hábiles) y sus excepciones según la [AAIP](https://www.argentina.gob.ar/aaip/datospersonales/derechos) y la [Ley 25.326](https://www.argentina.gob.ar/normativa/nacional/ley-25326-64790/actualizacion).
 - [ ] Cotejar la [matriz](data-matrix.md) con el binario distribuido y el entorno efectivo. Confirmar LRCLIB, GitHub, alojamiento, subencargados y países. Identificar el proveedor de correo solo al contratarlo y revisar avisos antes de habilitarlo.

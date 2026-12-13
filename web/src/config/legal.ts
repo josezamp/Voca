@@ -14,9 +14,9 @@ interface Release {
 
 // Solo datos verificados por el responsable. El contacto también recibe reclamos de autoría.
 export const operator: { name: string | null; address: string | null; email: string | null } = {
-  name: null,
-  address: null,
-  email: null,
+  name: 'José Ignacio Zampedri',
+  address: 'Esc. Prov. N° 6 S/N Villa del Rosario - Federación - Entre Rios, Argentina',
+  email: 'jose.zampedri12@gmail.com',
 };
 
 export const releases: Record<LegalKind, Release> = {

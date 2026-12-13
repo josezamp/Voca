@@ -44,7 +44,7 @@ Las etapas 1 y 2 están implementadas. La etapa 3 está implementada en el códi
 ## Voca Legal
 
 - **Etapa 1 implementada en la web, pendiente de aprobación y publicación.** Borradores bilingües independientes 1.0.0 en `/privacy` y `/terms`, archivo de textos aprobados, [matriz de datos](docs/legal/data-matrix.md) y [controles de lanzamiento](docs/legal/release-checklist.md). No habilita cuentas ni publica la extensión.
-- **Siguiente etapa.** Confirmar operador, canales, licencia, infraestructura, medición de Cloudflare, retención y prácticas de uso limitado. Aprobar, archivar y validar las URL públicas. Separar aviso de privacidad y aceptación en el registro, exigir una versión, definir reaceptación, resolver la validación de Ratings y probar divulgación y consentimiento de la extensión antes de solicitar revisión.
+- **Siguiente etapa.** Probar el correo del responsable, revisar el domicilio declarado y confirmar licencia, infraestructura, medición de Cloudflare, retención y prácticas de uso limitado. Aprobar, archivar y validar las URL públicas. Separar aviso de privacidad y aceptación en el registro, exigir una versión, definir reaceptación, resolver la validación de Ratings y probar divulgación y consentimiento de la extensión antes de solicitar revisión.
 
 ## Pendientes para abrir el registro al público
 

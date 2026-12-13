@@ -7,7 +7,9 @@ Estado al 12 de diciembre de 2026, hora argentina. Ambos textos son **borradores
 | Política de Privacidad / Privacy Policy | 1.0.0 | https://voca.lacasadelplan.com.ar/privacy | Pendientes |
 | Términos de Uso / Terms of Service | 1.0.0 | https://voca.lacasadelplan.com.ar/terms | Pendientes |
 
-El titular de Voca debe confirmar su identidad, domicilio y canal verificable para privacidad, derechos, soporte y propiedad intelectual. No se deducen de GitHub, DNS ni del contacto técnico de LRCLIB. La persona a cargo de infraestructura debe confirmar proveedores, destinos, tratamiento de IP, acceso a datos y retención. Quien revise el marco jurídico debe validar los textos en ambos idiomas, licencia, transferencias, consentimiento, avisos y alcance territorial. **No distribuir el build de borrador como política vigente**. El atributo noindex no impide el acceso.
+El titular de Voca confirmó que opera como persona física. Su nombre, domicilio declarado y correo de contacto se mantienen en [la configuración compartida](../../web/src/config/legal.ts). Queda probar la recepción y respuesta del correo y revisar si el domicilio declarado requiere más detalle para la publicación definitiva.
+
+La persona a cargo de infraestructura debe confirmar proveedores, destinos, tratamiento de IP, acceso a datos y retención. Quien revise el marco jurídico debe validar los textos en ambos idiomas, licencia, transferencias, consentimiento, avisos y alcance territorial. **No distribuir el build de borrador como política vigente**. El atributo noindex no impide el acceso.
 
 - [Matriz de datos y evidencia](data-matrix.md)
 - [Lista de publicación y Chrome Web Store](release-checklist.md)
