@@ -28,7 +28,7 @@ El menú del logo abre **Privacidad**. Desde ahí, sin editar archivos:
 
 Los cambios valen en el acto: se cancelan las búsquedas en curso y no se borra nada. Las letras guardadas, **Vincular .lrc** y los ajustes de sincronización funcionan con todo desactivado. Desactivar Voca Cloud no cierra la sesión de la cuenta: para eso está **Cerrar sesión**.
 
-Las tres opciones vienen activadas hasta que elijas. Voca no registra ese valor inicial como una elección tuya: la ventana muestra qué opciones todavía no confirmaste.
+Las tres opciones vienen desactivadas. La primera vez que abrís Voca, un asistente te explica qué lee la extensión y qué enviaría cada servicio, y te deja elegir. Hasta que guardes tu elección, el escritorio no consulta a Voca Cloud ni a LRCLIB y no restaura la sesión de la cuenta. Cerrar el asistente no autoriza nada: vuelve a aparecer la próxima vez. Si ya usabas Voca antes de este control, también te pregunta, y mientras tanto deja de consultar.
 
 La misma ventana muestra cuántas letras y ajustes hay guardados, cuánto ocupan y dónde están, y permite borrar por separado las letras descargadas, las copias de archivos importados y los ajustes de sincronización, o restablecer la apariencia. Cada borrado pide confirmación. Nunca se borra el archivo original que vinculaste, ni archivos que no sean de Voca, ni la cuenta o la sesión.
 
@@ -36,7 +36,7 @@ Quien administra el equipo puede restringir los servicios con `appsettings.json`
 
 ## Lo que envía el escritorio
 
-Voca Cloud viene activado con la dirección de `appsettings.json`, junto a `Voca.exe`. Se desactiva desde **Privacidad**, con `"Enabled": false` en ese archivo o con la variable `VOCA_CLOUD=off`. Activo, y con LRCLIB también activo, el escritorio envía una solicitud por canción, solo cuando no hay letra local:
+Voca Cloud usa la dirección de `appsettings.json`, junto a `Voca.exe`, y solo se consulta si lo activaste. Se desactiva desde **Privacidad**, con `"Enabled": false` en ese archivo o con la variable `VOCA_CLOUD=off`. Activo, y con LRCLIB también activo, el escritorio envía una solicitud por canción, solo cuando no hay letra local:
 
 | Dato | Motivo |
 | --- | --- |

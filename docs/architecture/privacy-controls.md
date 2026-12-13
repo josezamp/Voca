@@ -16,6 +16,7 @@ La extensión del navegador no cambia: sigue sin hacer solicitudes de red y sin 
 | `PrivacyService` | `desktop/Privacy.cs` | Combina preferencias y restricciones en las capacidades efectivas que consulta el resto de la app. Avisa los cambios con `Changed`. |
 | `PrivacyGate` | `desktop/Privacy.cs` | `DelegatingHandler` puesto en cada `HttpClient`. Rechaza la solicitud si el servicio no está permitido y cancela las que estén en curso cuando se desactiva. |
 | `LyricsStorage` | `desktop/Privacy.cs` | Cuenta y borra, de forma selectiva, los archivos que Voca guardó en la carpeta de letras. |
+| `FirstRunViewModel`, `FirstRunWindow` | `desktop/FirstRunViewModel.cs`, `desktop/FirstRunWindow.xaml` | El asistente de primera ejecución. |
 | `PrivacyViewModel`, `PrivacyWindow` | `desktop/PrivacyViewModel.cs`, `desktop/PrivacyWindow.xaml` | La ventana. Reutiliza `AppearanceService` y `AccountService` para apariencia y cuenta. |
 
 `Program.cs` crea un único `PrivacyService` y lo pasa a la ventana, a `LyricsSearch`, a `RatingWindow` y a los cuatro `PrivacyGate`.
@@ -38,13 +39,13 @@ Se guarda en `%LOCALAPPDATA%\Voca\privacy.json`. Si está definida `VOCA_LYRICS_
 - `version`: versión del formato. Hoy es 1.
 - `origin`: `new` si la primera ejecución con este archivo fue una instalación limpia, `legacy` si ya había datos de Voca (ventana, apariencia, sesión o letras). Se escribe una sola vez.
 - `vocaCloud`, `autoSearch`, `lrclib`: `true`, `false` o `null`. `null` es «sin elegir».
-- `confirmedAtUtc`: cuándo la persona confirmó sus elecciones con el botón de la ventana. Falta si nunca lo hizo.
+- `confirmedAtUtc`: cuándo la persona terminó el asistente o confirmó sus elecciones en la ventana. Falta si nunca lo hizo.
 
 El archivo no contiene identificadores de la persona, de la instalación ni de las canciones.
 
 Reglas de lectura y escritura:
 
-- Sin archivo: se crea en el acto con el origen detectado y las tres opciones en `null`.
+- Sin archivo: se crea en el acto con el origen detectado y las tres opciones en `null`, y se abre el asistente.
 - Campo ausente: `null`. Campo con un tipo inválido: `false`.
 - Archivo ilegible, versión desconocida u origen inválido: recuperación restrictiva. Los tres servicios quedan apagados, la ventana lo avisa y el archivo dañado no se pisa hasta que la persona cambie algo.
 - La escritura va a un archivo temporal en la misma carpeta y se mueve sobre el definitivo. Si falla, la preferencia vale para la sesión y la ventana avisa que no se pudo guardar.
@@ -53,10 +54,10 @@ Reglas de lectura y escritura:
 
 De mayor a menor:
 
-1. Variables de entorno: `VOCA_CLOUD=off`, `VOCA_LRCLIB=off`, `VOCA_AUTO_SEARCH=off`, `VOCA_PRIVACY_CONSENT=required`.
-2. `appsettings.json` junto a `Voca.exe`: `"VocaCloud": { "Enabled": false }`, `"Lrclib": { "Enabled": false }`, `"Privacy": { "AutoSearch": false, "RequireConsent": true }`.
+1. Variables de entorno: `VOCA_CLOUD=off`, `VOCA_LRCLIB=off`, `VOCA_AUTO_SEARCH=off`.
+2. `appsettings.json` junto a `Voca.exe`: `"VocaCloud": { "Enabled": false }`, `"Lrclib": { "Enabled": false }`, `"Privacy": { "AutoSearch": false }`.
 3. Preferencia de la persona en `privacy.json`.
-4. Valor por defecto: activado, salvo que rija `RequireConsent`.
+4. Sin elección: desactivado. Ver [First Run Experience](#first-run-experience).
 
 Las dos primeras son restricciones administrativas. Solo pueden apagar: ninguna variable ni clave enciende algo que la persona apagó, y la persona no puede encender algo restringido. En la ventana, una opción restringida aparece bloqueada con la leyenda «Desactivado por la configuración de este equipo».
 
@@ -92,7 +93,7 @@ Dependencias entre opciones:
 | Sí | Sí o No | No | Nada | Desactivado, con aviso | Disponibles para letras ya guardadas, sin «actualizar» | Funcionan |
 | No | Sí o No | No | Nada | Desactivado, con aviso | Ocultos | Funcionan |
 
-En ningún caso se borra una letra, un ajuste o una preferencia por cambiar una opción.
+Mientras falte la elección inicial, todo se comporta como la última fila. En ningún caso se borra una letra, un ajuste o una preferencia por cambiar una opción.
 
 Al desactivar una opción con una operación en curso, la búsqueda se cancela, la lista de candidatas pendientes se descarta y la ventana de búsqueda o de valoración abierta se cierra.
 
@@ -148,7 +149,11 @@ La sección de cuenta no duplica **Mi cuenta**: muestra el estado y da acceso a 
 
 La sección legal enlaza a `https://voca.lacasadelplan.com.ar/privacy` y `/terms`. No muestra versiones ni fechas: los textos son borradores sin aprobar (`web/src/config/legal.ts`) y el escritorio no tiene una fuente confiable de la versión vigente.
 
-## Preparación para First Run Experience
+## First Run Experience
+
+Voca no consulta ningún servicio externo hasta que la persona elige. Al abrir, si falta una elección, aparece el asistente de primera ejecución.
+
+![Asistente de primera ejecución](../images/privacy/primera-ejecucion-01-bienvenida.png)
 
 `PrivacyService` distingue tres estados por opción (`StateOf`):
 
@@ -158,21 +163,36 @@ La sección legal enlaza a `https://voca.lacasadelplan.com.ar/privacy` y `/terms
 | `Legacy` | La instalación ya existía antes de este control y la persona no eligió |
 | `Explicit` | La persona eligió, activando o desactivando |
 
-Un valor por defecto o una migración nunca se registran como elección: quedan en `null` hasta que la persona toque la opción o confirme.
+Un valor por defecto o una migración nunca se registran como elección: quedan en `null` hasta que la persona elija.
 
-- `NeedsReview`: hay al menos una opción sin elegir. Es la señal para mostrar el asistente.
-- `Confirm()`: convierte en explícitas las opciones sin elegir, con el valor que se ve en pantalla, y guarda `confirmedAtUtc`. Hoy lo usa el botón **Confirmar** del aviso de la ventana.
-- `RequireConsent` (`"Privacy": { "RequireConsent": true }` o `VOCA_PRIVACY_CONSENT=required`): mientras una opción esté sin elegir, se trata como desactivada. `ConsentPending` indica que hay algo bloqueado por ese motivo.
+Cómo se impone:
 
-Hoy `RequireConsent` viene apagado, para no cambiar el comportamiento de las instalaciones actuales. El asistente de primera ejecución queda para la etapa siguiente. Lo que le falta es interfaz, no arquitectura:
+- `PrivacyLimits.Load` devuelve siempre `RequireConsent`. Ninguna clave de `appsettings.json` ni variable de entorno lo desactiva. Con `RequireConsent`, una opción sin elegir vale como desactivada, y `PrivacyGate` rechaza la solicitud aunque alguna ruta se olvide de preguntar.
+- `FirstRunPending` (falta una elección, o `privacy.json` estaba dañado) hace que `LyricsWindow` abra `FirstRunWindow` al cargarse.
+- El asistente no escribe nada mientras se marcan opciones. **Guardar y continuar** llama a `Choose`, que guarda las tres decisiones juntas como explícitas, con `confirmedAtUtc`. Recién ahí `PrivacyService.Changed` habilita los servicios elegidos y empieza la búsqueda de la canción en curso.
+- Cerrar el asistente no elige nada: todo sigue detenido, la ventana principal avisa «Todavía no elegiste qué puede consultar Voca» y el asistente vuelve en el próximo arranque. La persona también puede elegir desde **Privacidad**; al completar las tres opciones ahí, el asistente se cierra solo.
+- La sesión de la cuenta tampoco se restaura hasta que haya una elección sobre Voca Cloud.
 
-1. Distribuir con `RequireConsent` activado. Desde ese momento ninguna solicitud sale antes de una elección: la compuerta ya lo impone.
-2. Al abrir, si `NeedsReview`, mostrar el asistente antes de la ventana principal, con los mismos textos de la ventana de privacidad y las opciones sin premarcar.
-3. Al terminar, llamar a `Set` por cada opción, o a `Confirm()`.
-4. Decidir si las instalaciones `Legacy` ven el asistente completo o un aviso corto. El estado ya las distingue.
-5. Si cambian las prácticas de datos, subir `version` o agregar la versión de la divulgación aceptada al archivo, y volver a pedir la elección.
+Qué muestra (`desktop/FirstRunViewModel.cs`, `desktop/FirstRunWindow.xaml`):
 
-La extensión no participa: no hace solicitudes ni guarda preferencias. Si Chrome Web Store exige la divulgación dentro de la extensión, hace falta una pantalla propia allí. Ver [la lista de publicación](../legal/release-checklist.md).
+- Qué lee la extensión del reproductor y que eso queda dentro del equipo.
+- Las tres opciones, con los mismos textos que la ventana de privacidad (`PrivacyCopy`), todas desactivadas. Nada viene premarcado. **Activar todo** solo marca: no guarda.
+- Un resumen, antes de guardar, de qué va a consultar Voca con lo marcado.
+- Enlaces a la Política de Privacidad y a los Términos de Uso, que se pueden abrir sin que eso cuente como elección.
+- Las opciones restringidas por el equipo aparecen bloqueadas y se guardan como desactivadas.
+
+![Opciones marcadas](../images/privacy/primera-ejecucion-02-opciones.png)
+
+Instalaciones anteriores: ven el mismo asistente con otro encabezado («Voca ahora te pregunta antes»). Lo que antes se consultaba sin preguntar queda detenido hasta que elijan. Las letras guardadas, los ajustes y la apariencia no cambian.
+
+![Instalación anterior](../images/privacy/primera-ejecucion-03-instalacion-anterior.png)
+
+![Ventana principal en espera](../images/privacy/primera-ejecucion-04-ventana-en-espera.png)
+
+Límites:
+
+- La extensión no participa: no hace solicitudes ni guarda preferencias, y sigue leyendo el reproductor y pasando esos datos al escritorio antes de la elección. Ese paso es local. Si Chrome Web Store exige la divulgación antes de esa lectura, hace falta una pantalla propia en la extensión. Ver [la lista de publicación](../legal/release-checklist.md).
+- `privacy.json` no guarda qué versión de la divulgación se aceptó, solo cuándo. Si cambian las prácticas de datos, hay que subir `version` y volver a preguntar.
 
 ## Pruebas
 
@@ -180,10 +200,11 @@ La extensión no participa: no hace solicitudes ni guarda preferencias. Si Chrom
 
 - Persistencia, origen nuevo o previo, escritura atómica, archivo dañado, campos inválidos.
 - Precedencia de variables de entorno y `appsettings.json` sobre la preferencia.
-- Consentimiento requerido: nada se permite hasta elegir o confirmar.
+- Consentimiento requerido: nada se permite hasta elegir o confirmar, y ninguna configuración lo desactiva.
 - La compuerta no deja pasar solicitudes con el servicio apagado y cancela las que están en curso.
 - Con cada servicio apagado, los contadores de solicitudes de los proveedores simulados quedan en cero, en búsqueda automática y manual.
 - Sin servicios externos, las letras guardadas, la importación de `.lrc` y los ajustes siguen funcionando.
 - Borrado selectivo: descargadas, importadas y ajustes por separado; el archivo original y los archivos ajenos quedan intactos.
 - La ventana: interruptores, bloqueo administrativo, confirmaciones, cancelación, cuenta.
+- El asistente (`tests/wpf/FirstRunChecks.cs`): se abre solo en instalaciones nuevas y anteriores, sin opciones premarcadas; cero solicitudes mientras espera; cerrar no autoriza; **Activar todo** no guarda; al continuar se guardan elecciones explícitas y empieza la búsqueda; no reaparece; restricciones del equipo; archivo dañado; cierre al elegir desde Privacidad.
 - El resto de la suite (búsqueda, sincronización, menú, cuenta, valoraciones, apariencia) sigue pasando con el servicio de privacidad conectado.

@@ -53,6 +53,7 @@ internal partial class LyricsWindow : Window
     private readonly PrivacyService privacy;
     private readonly LyricsStorage storage;
     private PrivacyWindow? privacyPanel;
+    private FirstRunWindow? firstRunPanel;
     private VocaMenuItem[] ratingItems = [];
     // Tema cuya letra se borró desde Privacidad: no se vuelve a buscar sola hasta que cambie la canción.
     private string? cleared;
@@ -118,6 +119,8 @@ internal partial class LyricsWindow : Window
         BuildMenu();
         if (account is not null) account.Changed += BuildMenu;
         this.privacy.Changed += PrivacyChanged;
+        // Primera ejecución: hasta que la persona elija no sale ninguna consulta, y se lo preguntamos al abrir.
+        Loaded += (_, _) => { if (this.privacy.FirstRunPending) ShowFirstRun(); };
         SetLyricsOnly(lyricsOnly);
         for (int i = 0; i < PastCount; i++) PastLines.Children.Add(RollLine());
         for (int i = 0; i < LaterCount; i++) LaterLines.Children.Add(RollLine());
@@ -193,6 +196,14 @@ internal partial class LyricsWindow : Window
         RenderLyrics();
     }
 
+    internal void ShowFirstRun()
+    {
+        if (firstRunPanel is not null) { firstRunPanel.Activate(); return; }
+        firstRunPanel = new FirstRunWindow(new FirstRunViewModel(privacy, openPage)) { Owner = this };
+        firstRunPanel.Closed += (_, _) => firstRunPanel = null;
+        firstRunPanel.Show();
+    }
+
     private void ShowPrivacy()
     {
         if (privacyPanel is not null) { privacyPanel.Activate(); return; }
@@ -266,7 +277,7 @@ internal partial class LyricsWindow : Window
             current = loadError ?? (search is not null && ReferenceEquals(autoLoading, search) ? "Cargando la letra…" :
                 search?.Results.Length > 0 ? "Elegí una versión en Buscar letra" :
                 privacy.Lrclib ? "Buscá una letra o vinculá un .lrc" : "Vinculá un .lrc para ver la letra");
-            next = search?.Message ?? (privacy.Lrclib ? "" : LyricsSearch.Disabled);
+            next = search?.Message ?? (privacy.Lrclib ? "" : privacy.ConsentPending ? LyricsSearch.Pending : LyricsSearch.Disabled);
         }
         if (rolled is null && Current.Text == current && NextLine.Text == next) return;
         if (rolled is not null) ShowMessageLayout();

@@ -161,7 +161,8 @@ internal static class AutoMatch
 // La configuración de privacidad decide en cada búsqueda qué servicios se consultan.
 internal sealed class LyricsSearch(LrclibClient client, VocaCloudClient? cloud = null, PrivacyService? privacy = null) : IDisposable
 {
-    public const string Disabled = "Las búsquedas en línea están desactivadas en Privacidad.";
+    public const string Disabled = "Las búsquedas en línea están desactivadas en Privacidad.",
+        Pending = "Todavía no elegiste qué puede consultar Voca. Abrí Privacidad en el menú.";
 
     private CancellationTokenSource? pending;
     public event Action? Changed;

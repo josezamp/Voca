@@ -5,6 +5,29 @@ using System.Windows.Input;
 
 namespace Voca;
 
+// Los mismos textos en la ventana de privacidad y en el asistente de primera ejecución: lo que se informa
+// antes de elegir es lo mismo que se puede releer después.
+internal static class PrivacyCopy
+{
+    public const string CloudTitle = "Voca Cloud", AutoTitle = "Búsqueda automática de letras", LrclibTitle = "LRCLIB";
+    public const string Cloud =
+        "Catálogo compartido de Voca. Cuando una canción no tiene letra guardada, Voca le envía el ID del video, el título, " +
+        "el artista y la duración para recibir versiones candidatas y sus valoraciones. No envía tus archivos, tus ajustes ni " +
+        "datos de tu cuenta. Desactivado, no se consulta el catálogo y no se puede ver valoraciones, valorar ni reportar. " +
+        "Las letras guardadas siguen funcionando y no se borra nada.";
+    public const string Auto =
+        "Busca la letra apenas empieza una canción que no tiene una guardada. Desactivada, Voca solo busca cuando elegís «Buscar letra».";
+    public const string Lrclib =
+        "Proveedor externo de letras. Recibe el título y el artista de cada búsqueda y el identificador de la letra que se descarga, " +
+        "además de tu dirección IP. Desactivado, Voca no busca ni descarga letras, ni directamente ni a través de Voca Cloud. " +
+        "Podés seguir usando las letras guardadas y vincular archivos .lrc.";
+    // Lo que la extensión lee del reproductor y a dónde va. Coincide con docs/privacy.md.
+    public const string Player =
+        "La extensión lee del reproductor de YouTube Music el ID del video, el título, el artista, la duración, la posición, " +
+        "la velocidad y el estado de reproducción, y se los pasa a esta aplicación dentro de tu equipo. No lee el audio, " +
+        "contraseñas ni otras pestañas, no guarda un historial y no hace solicitudes de red.";
+}
+
 // Un servicio externo en la ventana de privacidad: interruptor, explicación y de dónde sale su valor.
 internal sealed class PrivacyToggle(PrivacyService privacy, PrivacyFeature feature, string title, string description,
     Func<string?> dependency) : INotifyPropertyChanged
@@ -66,21 +89,13 @@ internal sealed class PrivacyViewModel : INotifyPropertyChanged, IDisposable
         (this.privacy, this.storage, this.appearance, this.account, this.openPage, this.openFolder, this.libraryChanged) =
             (privacy, storage, appearance, account, openPage, openFolder, libraryChanged);
         summary = storage.Summarize();
-        VocaCloud = new(privacy, PrivacyFeature.VocaCloud, "Voca Cloud",
-            "Catálogo compartido de Voca. Cuando una canción no tiene letra guardada, Voca le envía el ID del video, el título, " +
-            "el artista y la duración para recibir versiones candidatas y sus valoraciones. No envía tus archivos, tus ajustes ni " +
-            "datos de tu cuenta. Desactivado, no se consulta el catálogo y no se puede ver valoraciones, valorar ni reportar. " +
-            "Las letras guardadas siguen funcionando y no se borra nada.",
+        VocaCloud = new(privacy, PrivacyFeature.VocaCloud, PrivacyCopy.CloudTitle, PrivacyCopy.Cloud,
             () => privacy.Preference(PrivacyFeature.VocaCloud) && !privacy.Lrclib
                 ? "Con LRCLIB desactivado no se consulta el catálogo: el servidor le pasaría la búsqueda a LRCLIB. Podés seguir valorando y reportando letras ya guardadas."
                 : null);
-        AutoSearch = new(privacy, PrivacyFeature.AutoSearch, "Búsqueda automática de letras",
-            "Busca la letra apenas empieza una canción que no tiene una guardada. Desactivada, Voca solo busca cuando elegís «Buscar letra».",
+        AutoSearch = new(privacy, PrivacyFeature.AutoSearch, PrivacyCopy.AutoTitle, PrivacyCopy.Auto,
             () => privacy.Lrclib ? null : "No se usa mientras LRCLIB esté desactivado.");
-        Lrclib = new(privacy, PrivacyFeature.Lrclib, "LRCLIB",
-            "Proveedor externo de letras. Recibe el título y el artista de cada búsqueda y el identificador de la letra que se descarga, " +
-            "además de tu dirección IP. Desactivado, Voca no busca ni descarga letras, ni directamente ni a través de Voca Cloud. " +
-            "Podés seguir usando las letras guardadas y vincular archivos .lrc.",
+        Lrclib = new(privacy, PrivacyFeature.Lrclib, PrivacyCopy.LrclibTitle, PrivacyCopy.Lrclib,
             () => null);
         Services = [VocaCloud, AutoSearch, Lrclib];
         ConfirmChoicesCommand = new RelayCommand(() => privacy.Confirm(), () => privacy.NeedsReview);

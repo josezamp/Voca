@@ -50,7 +50,8 @@ Las etapas 1 y 2 están implementadas. La etapa 3 está implementada en el códi
 
 - **Punto de partida.** Solo Voca Cloud se podía desactivar, editando `appsettings.json` o con `VOCA_CLOUD=off`.
 - **Etapa 2 implementada, pendiente de validación en el binario distribuido.** Ventana **Privacidad** en Voca Desktop: interruptores de Voca Cloud, búsqueda automática y LRCLIB con efecto inmediato, restricciones administrativas que la preferencia no puede levantar, compuerta en todas las solicitudes del escritorio, resumen y borrado selectivo del almacenamiento local, accesos a la cuenta y a los documentos legales. `privacy.json` distingue lo elegido de lo que viene por defecto o de una instalación previa. Ver [docs/architecture/privacy-controls.md](docs/architecture/privacy-controls.md).
-- **Siguiente etapa: First Run Experience.** Asistente de primera ejecución que pide la elección antes de la primera consulta, con el consentimiento requerido activado en la distribución, tratamiento de las instalaciones previas y divulgación dentro de la extensión si Chrome Web Store la exige. Actualizar los borradores legales con estos controles antes de aprobarlos.
+- **First Run Experience implementado, pendiente de validación en el binario distribuido.** Asistente de primera ejecución en Voca Desktop: ninguna consulta sale antes de una elección explícita, las opciones vienen desactivadas, cerrar el asistente no autoriza nada y las instalaciones anteriores también eligen. Los borradores legales ya lo describen.
+- **Siguiente etapa.** Validar en una instalación limpia con el paquete real, decidir si Chrome Web Store exige además una divulgación dentro de la extensión antes de leer el reproductor, y registrar la versión de la divulgación aceptada para poder volver a preguntar si cambian las prácticas.
 
 ## Pendientes para abrir el registro al público
 

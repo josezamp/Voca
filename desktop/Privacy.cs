@@ -38,10 +38,11 @@ internal sealed record PrivacySettings(bool? VocaCloud, bool? AutoSearch, bool? 
 
 // Restricciones del equipo: appsettings.json junto a Voca.exe y variables de entorno. Solo pueden apagar.
 // Ninguna preferencia de la persona vuelve a encender lo que acá está apagado, y nada de acá enciende lo que
-// la persona apagó. Orden: variable de entorno, appsettings.json, preferencia, valor predeterminado.
-//   { "Lrclib": { "Enabled": false }, "Privacy": { "AutoSearch": false, "RequireConsent": true } }
-//   VOCA_LRCLIB=off · VOCA_AUTO_SEARCH=off · VOCA_PRIVACY_CONSENT=required (VOCA_CLOUD=off ya existía)
-// RequireConsent: lo que la persona todavía no eligió queda apagado hasta que lo elija.
+// la persona apagó. Orden: variable de entorno, appsettings.json, preferencia.
+//   { "Lrclib": { "Enabled": false }, "Privacy": { "AutoSearch": false } }
+//   VOCA_LRCLIB=off · VOCA_AUTO_SEARCH=off (VOCA_CLOUD=off ya existía)
+// RequireConsent: lo que la persona todavía no eligió queda apagado hasta que lo elija. La aplicación real
+// siempre lo exige y ninguna configuración lo desactiva: sin una elección no hay consulta.
 internal sealed record PrivacyLimits(bool VocaCloud, bool AutoSearch, bool Lrclib, bool RequireConsent)
 {
     public static readonly PrivacyLimits None = new(true, true, true, false);
@@ -54,7 +55,7 @@ internal sealed record PrivacyLimits(bool VocaCloud, bool AutoSearch, bool Lrcli
     // cloud: si Voca Cloud quedó configurado y habilitado (CloudSettings.Enabled).
     public static PrivacyLimits Load(string? file, Func<string, string?> read, bool cloud)
     {
-        bool lrclib = true, auto = true, consent = false;
+        bool lrclib = true, auto = true;
         try
         {
             if (file is not null && File.Exists(file))
@@ -66,7 +67,6 @@ internal sealed record PrivacyLimits(bool VocaCloud, bool AutoSearch, bool Lrcli
                     group.TryGetProperty(name, out var value) && value.ValueKind == kind;
                 if (Is("Lrclib", "Enabled", JsonValueKind.False)) lrclib = false;
                 if (Is("Privacy", "AutoSearch", JsonValueKind.False)) auto = false;
-                if (Is("Privacy", "RequireConsent", JsonValueKind.True)) consent = true;
             }
         }
         // Igual que CloudSettings: un archivo dañado no impide abrir Voca. Voca Cloud ya queda apagado en ese caso.
@@ -74,8 +74,7 @@ internal sealed record PrivacyLimits(bool VocaCloud, bool AutoSearch, bool Lrcli
         static bool Off(string? value) => value?.Trim().ToLowerInvariant() is "0" or "off" or "false" or "no";
         if (Off(read("VOCA_LRCLIB"))) lrclib = false;
         if (Off(read("VOCA_AUTO_SEARCH"))) auto = false;
-        if (read("VOCA_PRIVACY_CONSENT")?.Trim().ToLowerInvariant() is "required" or "1" or "on" or "true") consent = true;
-        return new(cloud, auto, lrclib, consent);
+        return new(cloud, auto, lrclib, RequireConsent: true);
     }
 }
 
@@ -202,8 +201,18 @@ internal sealed class PrivacyService
         Apply(Settings.With(feature, enabled));
     }
 
+    // Hay que mostrar el asistente de primera ejecución: falta una elección que detiene consultas, o las
+    // preferencias guardadas no se pudieron leer.
+    public bool FirstRunPending => ConsentPending || Recovered;
+
+    // Elección completa hecha en el asistente de primera ejecución: las tres decisiones se guardan juntas.
+    public void Choose(bool vocaCloud, bool autoSearch, bool lrclib, DateTimeOffset? now = null) => Apply(Settings with
+    {
+        VocaCloud = vocaCloud, AutoSearch = autoSearch, Lrclib = lrclib, ConfirmedAtUtc = now ?? DateTimeOffset.UtcNow
+    });
+
     // Deja como elección explícita lo que hoy se muestra en cada servicio. Lo llama la persona desde la ventana
-    // de privacidad y, más adelante, el asistente de primera ejecución al terminar.
+    // de privacidad.
     public void Confirm(DateTimeOffset? now = null)
     {
         var confirmed = Settings;

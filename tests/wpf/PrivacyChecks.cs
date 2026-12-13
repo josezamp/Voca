@@ -16,6 +16,7 @@ internal partial class Program
         VerifyStorage();
         await VerifyPrivacyServices();
         await VerifyPrivacyWindow();
+        await VerifyFirstRun();
     }
 
     private static void VerifyPrivacySettings()
@@ -72,18 +73,21 @@ internal partial class Program
             Check(unsaved.Unsaved && !unsaved.Lrclib, "si no se puede escribir, la elección vale igual durante la sesión");
 
             string app = Path.Combine(dir.FullName, "appsettings.json");
-            File.WriteAllText(app, "{ \"Lrclib\": { \"Enabled\": false }, \"Privacy\": { \"AutoSearch\": false, \"RequireConsent\": true } }");
+            File.WriteAllText(app, "{ \"Lrclib\": { \"Enabled\": false }, \"Privacy\": { \"AutoSearch\": false } }");
             var fromFile = PrivacyLimits.Load(app, none, cloud: true);
             var insist = PrivacyLimits.Load(app, k => k is "VOCA_LRCLIB" or "VOCA_AUTO_SEARCH" ? "on" : null, cloud: true);
-            File.WriteAllText(app, "{ \"Lrclib\": { \"Enabled\": true }, \"Privacy\": { \"AutoSearch\": true } }");
+            File.WriteAllText(app, "{ \"Lrclib\": { \"Enabled\": true }, \"Privacy\": { \"AutoSearch\": true, \"RequireConsent\": false } }");
             var open = PrivacyLimits.Load(app, none, cloud: true);
             var env = PrivacyLimits.Load(app, k => k switch
-                { "VOCA_LRCLIB" => "off", "VOCA_AUTO_SEARCH" => "0", "VOCA_PRIVACY_CONSENT" => "required", _ => null }, cloud: false);
+                { "VOCA_LRCLIB" => "off", "VOCA_AUTO_SEARCH" => "0", "VOCA_PRIVACY_CONSENT" => "off", _ => null }, cloud: false);
             File.WriteAllText(app, "{ dañado");
-            Check(fromFile == new PrivacyLimits(true, false, false, true) && insist == fromFile && open == PrivacyLimits.None &&
+            var required = PrivacyLimits.None with { RequireConsent = true };
+            Check(fromFile == new PrivacyLimits(true, false, false, true) && insist == fromFile && open == required &&
                 env == new PrivacyLimits(false, false, false, true) &&
-                PrivacyLimits.Load(app, none, cloud: false) == PrivacyLimits.None with { VocaCloud = false },
+                PrivacyLimits.Load(app, none, cloud: false) == required with { VocaCloud = false },
                 "appsettings.json y las variables de entorno solo restringen; ninguna vuelve a encender lo que la otra apagó");
+            Check(open.RequireConsent && env.RequireConsent && PrivacyLimits.Load(null, none, cloud: true).RequireConsent,
+                "la aplicación siempre exige una elección previa: ninguna configuración la desactiva");
 
             File.Delete(file);
             var locked = new PrivacyService(new PrivacyStore(file), new PrivacyLimits(false, true, false, false));

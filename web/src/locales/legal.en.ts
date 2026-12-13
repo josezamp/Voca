@@ -50,7 +50,7 @@ export const legalEn: typeof legalEs = {
       cloud: {
         title: 'Voca Cloud',
         paragraphs: [
-          'The shared catalog is optional and enabled by default. If local lyrics are missing, Desktop may search automatically. To look up the track or identify a version, it sends the provider, video ID, title, artist and available duration to Voca.Api. It does not send local files, settings or offsets.',
+          'The shared catalog is optional and disabled until you choose. The first time you open Voca Desktop, a setup screen explains what is sent and lets you choose whether to turn on Voca Cloud, automatic search and LRCLIB. Until you save your choice, Desktop contacts none of those services, and closing that screen authorizes nothing. With Voca Cloud and LRCLIB on, if local lyrics are missing, Desktop may search automatically. To look up the track or identify a version, it sends the provider, video ID, title, artist and available duration to Voca.Api. It does not send local files, settings or offsets.',
           'These catalog lookups carry no session tokens and are not linked to your account, even when you are signed in. The connection can reveal your IP address. Data from the first lookup may remain in the catalog and be shown to others.',
           'The catalog stores identifiers, recording and lyrics metadata such as title, artist, album and duration, external references, versions, hashes, creation and provider lookup dates and a mismatch counter. It processes external lyrics to compute their hash and discards the text.',
           'To avoid repeated searches, the API caches results by title and artist in memory for 30 minutes by default. Catalog records are kept independently of accounts, with no confirmed deletion schedule.',
@@ -141,7 +141,7 @@ export const legalEn: typeof legalEs = {
         title: 'What Voca offers',
         paragraphs: [
           'The extension connects YouTube Music to a Windows overlay. You can find and view synchronized lyrics, import LRC files, adjust timing and customize their appearance. Desktop saves lyrics and preferences on your PC. The website demo simulates playback without audio.',
-          'The shared Voca Cloud catalog is optional and enabled by default. You can disable it as explained in the Privacy Policy. Basic features do not require an account. Public registration remains closed. Personal ratings and reports require a verified account and are not yet available to everyone.',
+          'The shared Voca Cloud catalog is optional and disabled until you turn it on. You can turn it on or off as explained in the Privacy Policy. Basic features do not require an account. Public registration remains closed. Personal ratings and reports require a verified account and are not yet available to everyone.',
         ],
       },
       license: {

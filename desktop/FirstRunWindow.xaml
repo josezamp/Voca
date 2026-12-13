@@ -1,0 +1,205 @@
+<Window x:Class="Voca.FirstRunWindow" x:ClassModifier="internal"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:Voca"
+    Title="Privacidad · Voca" Width="432" Height="720" WindowStyle="None" ResizeMode="NoResize"
+    AllowsTransparency="True" Background="Transparent" ShowInTaskbar="True" WindowStartupLocation="Manual"
+    FontFamily="Segoe UI" Foreground="#EEEAF6" UseLayoutRounding="True">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Accent" Color="#CDB8FA"/>
+        <SolidColorBrush x:Key="Danger" Color="#F3A6B4"/>
+        <BooleanToVisibilityConverter x:Key="Show"/>
+
+        <!-- Mismos estilos que la ventana de privacidad. -->
+        <Style TargetType="Button">
+            <Setter Property="Foreground" Value="#EEEAF6"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Background" Value="#302D3F"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border Background="{TemplateBinding Background}" CornerRadius="7"/>
+                            <Border x:Name="Highlight" Background="White" CornerRadius="7" Opacity="0"/>
+                            <Border x:Name="FocusRing" CornerRadius="7" BorderThickness="1" BorderBrush="Transparent"
+                                    Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Highlight" Property="Opacity" Value=".10"/></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Highlight" Property="Opacity" Value=".20"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="FocusRing" Property="BorderBrush" Value="#F5EEFF"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#A99FBB"/>
+            <Setter Property="Margin" Value="0,18,0,9"/>
+        </Style>
+        <Style x:Key="Body" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="#B9B1C8"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="LineHeight" Value="17"/>
+        </Style>
+        <!-- Aviso que solo ocupa lugar cuando tiene texto. -->
+        <Style x:Key="Notice" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="#D7C6FA"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,8,0,0"/>
+            <Setter Property="AutomationProperties.LiveSetting" Value="Polite"/>
+            <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
+        </Style>
+
+        <!-- Barra de desplazamiento fina, igual que en Apariencia. -->
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="MinWidth" Value="8"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border CornerRadius="2" Background="#5A536B" Margin="2,0"/>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Interruptor. El estado se lee también sin color: la perilla cambia de lado. -->
+        <Style x:Key="Switch" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid Width="40" Height="24" Background="Transparent">
+                            <Border x:Name="Track" Width="38" Height="22" CornerRadius="11" Background="#3A3549" BorderThickness="1" BorderBrush="#5A536B"/>
+                            <Ellipse x:Name="Knob" Width="14" Height="14" Fill="#C6BED3" HorizontalAlignment="Left" Margin="5,0,0,0"/>
+                            <Border x:Name="FocusRing" CornerRadius="12" BorderThickness="1" BorderBrush="Transparent"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="{StaticResource Accent}"/>
+                                <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                <Setter TargetName="Knob" Property="Fill" Value="#261D37"/>
+                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                                <Setter TargetName="Knob" Property="Margin" Value="0,0,5,0"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="#F5EEFF"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="FocusRing" Property="BorderBrush" Value="#F5EEFF"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsLocked}" Value="True">
+                    <Setter Property="IsEnabled" Value="False"/>
+                    <Setter Property="Cursor" Value="Arrow"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <DataTemplate DataType="{x:Type local:FirstRunChoice}">
+            <Border CornerRadius="10" Background="#252231" Padding="12,10,12,11" Margin="0,0,0,8">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" Foreground="#FAF7FF" VerticalAlignment="Center"/>
+                        <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding IsOn, Mode=TwoWay}"
+                                  AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Description}"/>
+                    </Grid>
+                    <TextBlock Text="{Binding Description}" Style="{StaticResource Body}" Margin="0,6,0,0"/>
+                    <TextBlock Text="{Binding Status}" Style="{StaticResource Notice}" FontSize="11.5" Margin="0,7,0,0"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <!-- El margen deja lugar a la sombra, igual que en el menú. -->
+    <Grid Margin="10">
+        <Border CornerRadius="14" Background="#FA1B1926" BorderBrush="#514C63" BorderThickness="1">
+            <Border.Effect><DropShadowEffect Color="Black" BlurRadius="12" ShadowDepth="3" Direction="270" Opacity=".4"/></Border.Effect>
+        </Border>
+        <Grid Margin="16,12,16,14">
+            <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid x:Name="Header" Background="Transparent" MouseLeftButtonDown="DragHeader">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Path Data="M8,1.5 L13.5,3.5 V8 C13.5,11.4 11,13.6 8,14.6 C5,13.6 2.5,11.4 2.5,8 V3.5 Z M5.8,8 L7.4,9.6 L10.3,6.5"
+                      Stroke="#CBB7FF" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      VerticalAlignment="Center"/>
+                <TextBlock x:Name="TitleText" Grid.Column="1" Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Foreground="#FAF7FF"
+                           Margin="8,0,0,0" VerticalAlignment="Center"/>
+                <!-- Cerrar no elige nada: todo sigue detenido y el asistente vuelve la próxima vez. -->
+                <Button x:Name="CloseButton" Grid.Column="2" Width="26" Height="26" Padding="0" Background="Transparent" IsCancel="True"
+                        Click="CloseClick" ToolTip="Decidir más tarde" AutomationProperties.Name="Decidir más tarde">
+                    <Path Data="M1,1 L9,9 M9,1 L1,9" Stroke="#C6BED3" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                </Button>
+            </Grid>
+            <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          Focusable="False" Margin="0,0,-10,0" Padding="0,0,10,0">
+                <StackPanel>
+                    <TextBlock x:Name="IntroText" Text="{Binding Intro}" FontSize="12.5" Foreground="#EEEAF6" TextWrapping="Wrap" LineHeight="18"
+                               Margin="0,8,0,0"/>
+
+                    <TextBlock Text="QUÉ LEE VOCA" Style="{StaticResource SectionTitle}"/>
+                    <TextBlock x:Name="PlayerText" Text="{Binding Player}" Style="{StaticResource Body}"/>
+
+                    <Grid Margin="0,18,0,9">
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="ELEGÍ QUÉ PUEDE CONSULTAR" Style="{StaticResource SectionTitle}" Margin="0" VerticalAlignment="Center"/>
+                        <Button x:Name="EnableAllButton" Grid.Column="1" Content="Activar todo" Height="24" FontSize="11.5"
+                                Command="{Binding EnableAllCommand}" ToolTip="Marca los tres servicios. No guarda hasta que continúes."/>
+                    </Grid>
+                    <ItemsControl x:Name="ChoiceList" ItemsSource="{Binding Choices}" Focusable="False"/>
+                    <TextBlock Style="{StaticResource Body}" FontSize="11.5" Margin="0,2,0,2"
+                               Text="Voca no incluye telemetría, publicidad ni rastreadores. Podés cambiar estas opciones cuando quieras en el menú de Voca, opción Privacidad."/>
+                </StackPanel>
+            </ScrollViewer>
+            <StackPanel Grid.Row="2" Margin="0,10,0,0">
+                <TextBlock x:Name="SummaryText" Text="{Binding Summary}" FontSize="12" Foreground="#EEEAF6" TextWrapping="Wrap" LineHeight="17"
+                           AutomationProperties.LiveSetting="Polite"/>
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="PrivacyLink" Content="Política de Privacidad" Background="Transparent" Padding="0" FontWeight="Normal"
+                                Foreground="{StaticResource Accent}" Command="{Binding OpenPrivacyCommand}"
+                                ToolTip="https://voca.lacasadelplan.com.ar/privacy"/>
+                        <TextBlock Text="·" Foreground="#8F879F" Margin="7,0" VerticalAlignment="Center"/>
+                        <Button x:Name="TermsLink" Content="Términos de Uso" Background="Transparent" Padding="0" FontWeight="Normal"
+                                Foreground="{StaticResource Accent}" Command="{Binding OpenTermsCommand}"
+                                ToolTip="https://voca.lacasadelplan.com.ar/terms"/>
+                    </StackPanel>
+                    <Button x:Name="AcceptButton" Grid.Column="1" Content="Guardar y continuar" Height="32" Padding="14,0"
+                            Foreground="#261D37" Background="{StaticResource Accent}" Command="{Binding AcceptCommand}"/>
+                </Grid>
+                <TextBlock x:Name="LegalNoticeText" Text="{Binding LegalNotice}" Style="{StaticResource Notice}"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

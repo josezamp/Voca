@@ -48,7 +48,7 @@ export const legalEs = {
       cloud: {
         title: 'Voca Cloud',
         paragraphs: [
-          'El catálogo compartido es opcional y viene activado por defecto. Si falta una letra local, Desktop puede buscarla automáticamente. Para resolver la pista o identificar una versión envía a Voca.Api el proveedor, el ID de video, el título, el artista y la duración disponible. No envía archivos locales, ajustes ni desfases.',
+          'El catálogo compartido es opcional y viene desactivado. La primera vez que abrís Voca Desktop, un asistente te explica qué se envía y te deja elegir si activás Voca Cloud, la búsqueda automática y LRCLIB. Hasta que guardes tu elección, Desktop no consulta a ninguno de esos servicios, y cerrar el asistente no autoriza nada. Con Voca Cloud y LRCLIB activados, si falta una letra local, Desktop puede buscarla automáticamente. Para resolver la pista o identificar una versión envía a Voca.Api el proveedor, el ID de video, el título, el artista y la duración disponible. No envía archivos locales, ajustes ni desfases.',
           'Estas consultas al catálogo no llevan tokens de sesión ni se vinculan a tu cuenta, incluso si iniciaste sesión. La conexión puede revelar tu dirección IP. Los datos de la primera consulta pueden quedar en el catálogo y mostrarse a otras personas.',
           'El catálogo guarda identificadores, metadatos de grabaciones y letras como título, artista, álbum y duración, referencias externas, versiones, hashes, fechas de alta y consulta al proveedor y un contador de discrepancias. Procesa las letras externas para calcular su hash y descarta el texto.',
           'Para evitar búsquedas repetidas, la API mantiene en memoria resultados por título y artista durante 30 minutos por defecto. Los registros del catálogo se conservan independientemente de las cuentas, sin un plazo de eliminación confirmado.',
@@ -139,7 +139,7 @@ export const legalEs = {
         title: 'Qué ofrece Voca',
         paragraphs: [
           'La extensión conecta YouTube Music con una ventana de Windows. Podés buscar y ver letras sincronizadas, importar archivos LRC, ajustar el tiempo y personalizar el aspecto. Desktop guarda letras y preferencias en tu PC. La demostración de la web simula la reproducción sin audio.',
-          'El catálogo compartido de Voca Cloud es opcional y viene activado por defecto. Podés desactivarlo como se explica en la Política de Privacidad. Las funciones básicas no requieren cuenta. El registro público sigue cerrado. Las valoraciones y los reportes personales requieren una cuenta verificada y todavía no están abiertos a todos.',
+          'El catálogo compartido de Voca Cloud es opcional y viene desactivado hasta que lo actives. Podés activarlo o desactivarlo como se explica en la Política de Privacidad. Las funciones básicas no requieren cuenta. El registro público sigue cerrado. Las valoraciones y los reportes personales requieren una cuenta verificada y todavía no están abiertos a todos.',
         ],
       },
       license: {
