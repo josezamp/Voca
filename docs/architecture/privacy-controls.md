@@ -191,7 +191,7 @@ Instalaciones anteriores: ven el mismo asistente con otro encabezado («Voca aho
 
 Límites:
 
-- La extensión no participa: no hace solicitudes ni guarda preferencias, y sigue leyendo el reproductor y pasando esos datos al escritorio antes de la elección. Ese paso es local. Si Chrome Web Store exige la divulgación antes de esa lectura, hace falta una pantalla propia en la extensión. Ver [la lista de publicación](../legal/release-checklist.md).
+- La extensión tiene su propia pantalla de divulgación: no lee el reproductor ni abre Voca Desktop hasta que la persona acepta ahí. Son dos decisiones separadas: la extensión pregunta por la lectura y el paso local al escritorio, y el asistente pregunta por las consultas a servicios externos. Ver [la auditoría de la extensión](../chrome-web-store.md#divulgación-y-consentimiento).
 - `privacy.json` no guarda qué versión de la divulgación se aceptó, solo cuándo. Si cambian las prácticas de datos, hay que subir `version` y volver a preguntar.
 
 ## Pruebas

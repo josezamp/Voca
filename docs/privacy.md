@@ -2,7 +2,9 @@
 
 ## Qué lee la extensión
 
-Solo en el documento principal de `https://music.youtube.com/`, Voca observa el reproductor para sincronizar la letra. Lee el ID del video, título, artista, duración, posición, velocidad y estado de reproducción. Si falta el ID en los metadatos puede extraerlo del enlace del reproductor. Selecciona una pestaña en memoria y envía esos datos al proceso local de Voca Desktop mediante Native Messaging. Cuando no hay una pista activa le indica que está inactivo.
+Al instalarla, la extensión abre una pantalla que explica qué lee y a dónde va. Hasta que aceptes no lee el reproductor ni abre Voca Desktop. Si no aceptás queda inactiva, y podés retirar tu aceptación desde las opciones de la extensión. La decisión se guarda en el almacenamiento propio de la extensión en tu navegador, sin permisos adicionales.
+
+Una vez que aceptás, y solo en el documento principal de `https://music.youtube.com/`, Voca observa el reproductor para sincronizar la letra. Lee el ID del video, título, artista, duración, posición, velocidad y estado de reproducción. Si falta el ID en los metadatos puede extraerlo del enlace del reproductor. Selecciona una pestaña en memoria y envía esos datos al proceso local de Voca Desktop mediante Native Messaging. Cuando no hay una pista activa le indica que está inactivo.
 
 La extensión no guarda un historial ni envía el audio, la URL completa, cookies o credenciales. No realiza solicitudes de red propias. Las búsquedas de letras que puede iniciar el escritorio se detallan más abajo.
 

@@ -32,7 +32,7 @@ export const legalEs = {
       extension: {
         title: 'Datos del reproductor',
         paragraphs: [
-          'Los scripts de la extensión se ejecutan solo en la página principal de cada pestaña de music.youtube.com. Leen el identificador del video, el título, el artista, la duración, la posición, la velocidad y el estado de reproducción. Si falta el identificador, pueden extraerlo del enlace del reproductor.',
+          'Al instalarse, la extensión muestra una pantalla que explica qué lee y a dónde va. Hasta que aceptes no lee el reproductor ni abre Voca Desktop, y podés retirar tu aceptación desde las opciones de la extensión. La decisión se guarda en el almacenamiento de la extensión en tu navegador. Sus scripts se cargan solo en la página principal de cada pestaña de music.youtube.com y, una vez que aceptás, leen el identificador del video, el título, el artista, la duración, la posición, la velocidad y el estado de reproducción. Si falta el identificador, pueden extraerlo del enlace del reproductor.',
           'La extensión elige una pestaña en memoria y envía esos datos a Voca Desktop mediante Chrome Native Messaging, un canal local del navegador. Así la aplicación identifica la canción, busca la letra y sigue las pausas y los saltos. La posición, la velocidad y el estado quedan en el dispositivo.',
           'La extensión no hace solicitudes de red propias, no envía audio ni la URL completa y no accede a otros sitios. No obtiene contraseñas ni tokens de Google, no lee correos ni conversaciones privadas y no guarda un historial general de navegación.',
         ],

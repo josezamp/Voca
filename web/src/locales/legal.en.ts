@@ -34,7 +34,7 @@ export const legalEn: typeof legalEs = {
       extension: {
         title: 'Player data',
         paragraphs: [
-          'The extension’s scripts run only in the top-level page of each music.youtube.com tab. They read the video identifier, title, artist, duration, position, speed and playback state. If the identifier is missing, they may extract it from the player link.',
+          'When installed, the extension shows a screen explaining what it reads and where it goes. Until you accept, it does not read the player or open Voca Desktop, and you can withdraw your acceptance from the extension options. The decision is stored in the extension’s storage in your browser. Its scripts load only in the top-level page of each music.youtube.com tab and, once you accept, read the video identifier, title, artist, duration, position, speed and playback state. If the identifier is missing, they may extract it from the player link.',
           'The extension selects a tab in memory and sends this data to Voca Desktop through Chrome Native Messaging, a local browser channel. This lets the app identify the song, find lyrics and follow pauses and seeks. Position, speed and playback state stay on the device.',
           'The extension makes no network requests of its own, sends no audio or full URLs and does not access other websites. It does not obtain Google passwords or tokens, read emails or private conversations, or record general browsing history.',
         ],

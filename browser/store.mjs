@@ -42,13 +42,24 @@ export function validateStoreFiles(files) {
         icons,
         action: { default_title: "Abrir Voca", default_icon: { 16: icons[16], 32: icons[32] } },
         background: { service_worker: "background.js" },
+        options_page: "disclosure.html",
         content_scripts: [
             { matches, js: ["relay.js"], run_at: "document_start" },
             { matches, js: ["youtube-music.js"], world: "MAIN", run_at: "document_idle" }
         ]
     }), "El manifest difiere del perfil aprobado localmente en browser/store.mjs");
-    const scripts = [manifest.background.service_worker, ...manifest.content_scripts.flatMap(s => s.js)];
-    assert.deepEqual(new Set(files.keys()), new Set(["manifest.json", ...scripts, ...Object.values(icons)]));
+    // La página de divulgación y su único script. Sin código en línea ni recursos de otros orígenes.
+    const page = manifest.options_page;
+    const scripts = [manifest.background.service_worker, ...manifest.content_scripts.flatMap(s => s.js), "disclosure.js"];
+    assert.deepEqual(new Set(files.keys()), new Set(["manifest.json", page, ...scripts, ...Object.values(icons)]));
+    const html = files.get(page).toString("utf8");
+    assert.deepEqual([...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[0]),
+        ['<script src="disclosure.js"></script>'], "La página solo puede cargar disclosure.js");
+    assert.ok(!/\son\w+\s*=|javascript:|<(?:iframe|object|embed|form|base|meta\s+http-equiv)\b/i.test(html), "Revisar marcado activo en " + page);
+    const legal = ["https://voca.lacasadelplan.com.ar/privacy", "https://voca.lacasadelplan.com.ar/terms"];
+    assert.deepEqual([...html.matchAll(/https?:\/\/[^"'\s<>)]+/gi)].map(m => m[0]), legal, "Enlaces externos inesperados en " + page);
+    assert.deepEqual([...html.matchAll(/\b(?:src|href)="([^"]+)"/gi)].map(m => m[1]),
+        ["icons/32.png", "icons/128.png", ...legal, "disclosure.js"], "Recursos inesperados en " + page);
     for (const [size, name] of Object.entries(icons)) checkIcon(files.get(name), Number(size));
     for (const name of scripts) {
         const code = files.get(name).toString("utf8");

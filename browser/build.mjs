@@ -12,6 +12,8 @@ const files = new Map([
     ["manifest.json", Buffer.from(JSON.stringify(manifest, null, 2) + "\n")],
     ["background.js", Buffer.from(readText("background.js"))],
     ["relay.js", Buffer.from(readText("relay.js"))],
+    ["disclosure.html", Buffer.from(readText("disclosure.html"))],
+    ["disclosure.js", Buffer.from(readText("disclosure.js"))],
     ["youtube-music.js", Buffer.from(stripTypeScriptTypes(readText("youtube-music.ts")))]
 ]);
 for (const size of [16, 32, 48, 128]) {

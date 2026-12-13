@@ -9,7 +9,7 @@ Usá Windows x64 con .NET Desktop Runtime 10 y Chrome o Edge. Conservá la carpe
 1. Si partís del código fuente, instalá .NET SDK 10 y Node.js 24 o posterior y ejecutá `.\scripts\Preparar-Voca.ps1` en PowerShell desde esta carpeta. El paquete compilado ya incluye `artifacts`.
 2. Ejecutá `.\scripts\Registrar-Voca.ps1`. Registra el host en el usuario actual. Podés elegir un único navegador con `-Browser Edge` o `-Browser Chrome`.
 3. Abrí `chrome://extensions` o `edge://extensions`, activá **Modo desarrollador**, elegí **Cargar descomprimida** y seleccioná la carpeta **artifacts\extension**.
-4. Abrí o recargá YouTube Music y reproducí un tema. La primera vez, Voca te pregunta qué servicios externos puede consultar: hasta que elijas no busca letras en línea. Después elegí **Buscar letra** para ver las versiones disponibles en LRCLIB, o **Vincular .lrc** para abrir un archivo local.
+4. La extensión abre una pantalla que explica qué lee del reproductor: aceptala para que empiece a funcionar. Después abrí o recargá YouTube Music y reproducí un tema. La primera vez, Voca te pregunta qué servicios externos puede consultar: hasta que elijas no busca letras en línea. Después elegí **Buscar letra** para ver las versiones disponibles en LRCLIB, o **Vincular .lrc** para abrir un archivo local.
 
 Si PowerShell usa `RemoteSigned` y marca el script descargado como «no firmado», revisá el archivo y ejecutá `Unblock-File -LiteralPath .\scripts\Registrar-Voca.ps1` antes del paso 2. Si movés la carpeta, repetí el registro y volvé a cargar la extensión desde la nueva ubicación.
 
@@ -54,7 +54,7 @@ La API vive en `server/` (`Voca.Api`, ASP.NET Core 10 con SQL Server). Para ejec
 
 La extensión envía el identificador real de la pista, su posición, velocidad y estado mediante Native Messaging. El adaptador de YouTube Music vive en `browser/youtube-music.ts`. Lee el reproductor activo y observa eventos del elemento multimedia, incluidos cambios de posición, pausas y esperas de búfer. El worker elige la pestaña que se muestra. El escritorio WPF interpola el tiempo entre muestras con un reloj monotónico y lee las letras del disco. Los cambios en la estructura de YouTube Music pueden requerir actualizar el adaptador.
 
-Ejecutá `node --test tests/browser.test.mjs` y `dotnet run --project tests/CoreChecks.csproj` para verificar el adaptador, la selección de pestañas, la lectura de mensajes y los archivos LRC.
+Ejecutá `node --test tests/browser.test.mjs` y `dotnet run --project tests/CoreChecks.csproj` para verificar el adaptador, la divulgación previa de la extensión, la selección de pestañas, la lectura de mensajes y los archivos LRC.
 
 Después de compilar, `.\tests\Check-Window.ps1` abre el ejecutable real con una carpeta temporal, le envía mensajes por la entrada nativa y comprueba por accesibilidad el texto que muestra la ventana.
 

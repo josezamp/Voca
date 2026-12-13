@@ -3,6 +3,8 @@
     let port;
     let retry;
     let active = true;
+    // La extensión autoriza la lectura solo después de que la persona aceptó la divulgación.
+    let allowed = false;
 
     function connect() {
         if (!active || port || !chrome.runtime?.id) return;
@@ -15,15 +17,21 @@
                 port = undefined;
                 if (active && chrome.runtime?.id) retry = setTimeout(connect, 1000);
             });
-            channel.onMessage.addListener(() => document.dispatchEvent(new Event("voca-request-state")));
-            document.dispatchEvent(new Event("voca-request-state"));
+            channel.onMessage.addListener(message => {
+                allowed = message !== "stop";
+                document.dispatchEvent(new Event(allowed ? "voca-request-state" : "voca-stop"));
+            });
         } catch {
             // The browser invalidates the content script when the extension is reloaded.
         }
     }
 
+    // El adaptador carga después que este script: si ya hay autorización, se la repite.
+    document.addEventListener("voca-ready", () => {
+        if (allowed) document.dispatchEvent(new Event("voca-request-state"));
+    });
     document.addEventListener("voca-playback", event => {
-        if (!port || typeof event.detail !== "string" || event.detail.length > 4096) return;
+        if (!port || !allowed || typeof event.detail !== "string" || event.detail.length > 4096) return;
         try { port.postMessage(JSON.parse(event.detail)); } catch { /* Port is closing. */ }
     });
     window.addEventListener("pagehide", () => {

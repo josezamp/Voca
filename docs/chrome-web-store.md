@@ -16,15 +16,17 @@ node --test tests/browser.test.mjs tests/chrome-store.test.mjs tests/chrome-regi
 El script devuelve la ruta y el SHA-256 de **`artifacts/chrome/voca-chrome-extension.zip`**. Si falla, no uses una copia de una ejecución anterior. No hace falta compilar el escritorio, instalar paquetes de npm ni registrar el host.
 
 - `browser/build.mjs` genera el JavaScript de `youtube-music.ts` con Node y normaliza los saltos de línea. Usa una lista cerrada de fuentes. La opción interna `--store` omite la clave pública local solo en memoria. No lee ni modifica la carpeta de desarrollo.
-- `browser/store.mjs` comprueba el perfil MV3 de Voca, la versión de tres componentes, el permiso, los scripts, los sitios, los iconos PNG (tamaño, formato, CRC y datos comprimidos) y la sintaxis de los scripts. Rechaza archivos extra, rutas faltantes e indicadores comunes de credenciales y código remoto. Revisá los cambios de código y del perfil en cada entrega. Los patrones de búsqueda no detectan todos los secretos ni sustituyen la revisión de Google.
+- `browser/store.mjs` comprueba el perfil MV3 de Voca, la versión de tres componentes, el permiso, los scripts, la página de divulgación (un único script propio, sin código en línea y con solo los dos enlaces legales), los sitios, los iconos PNG (tamaño, formato, CRC y datos comprimidos) y la sintaxis de los scripts. Rechaza archivos extra, rutas faltantes e indicadores comunes de credenciales y código remoto. Revisá los cambios de código y del perfil en cada entrega. Los patrones de búsqueda no detectan todos los secretos ni sustituyen la revisión de Google.
 - PowerShell genera el ZIP con orden y fechas fijos, lo vuelve a abrir y compara nombres y bytes antes de reemplazar la salida. Para reproducir el hash usá las mismas versiones de Node, PowerShell y .NET. Windows PowerShell 5.1 y PowerShell 7 pueden escribir distintas cabeceras ZIP con el mismo contenido.
 
-El ZIP contiene ocho archivos, con `manifest.json` en la raíz según la [guía de preparación de Chrome](https://developer.chrome.com/docs/webstore/prepare).
+El ZIP contiene diez archivos, con `manifest.json` en la raíz según la [guía de preparación de Chrome](https://developer.chrome.com/docs/webstore/prepare).
 
 ```text
 manifest.json
 background.js
 relay.js
+disclosure.html
+disclosure.js
 youtube-music.js
 icons/16.png
 icons/32.png
@@ -43,10 +45,26 @@ Nombre y nombre corto **Voca**. Descripción **Enjoy synchronized lyrics for you
 | `permissions: ["nativeMessaging"]` | Único permiso de API. El worker conecta con `ar.voca.desktop` para sincronizar la ventana nativa y reabrirla desde el icono. |
 | `host_permissions` | Ausente. La extensión no necesita solicitudes de red, lectura de pestañas ni inyección programática. |
 | `content_scripts.matches` | Ambos scripts solo en `https://music.youtube.com/*`, documento principal. Se necesita acceso continuo al reproductor, incluso con la pestaña en segundo plano. El patrón puede generar una advertencia de acceso al sitio. |
-| `relay.js` | Mundo aislado, `document_start`. Escucha eventos de reproducción, limita el JSON a 4096 caracteres y abre el puerto de la extensión. Pide el estado al reconectar. |
-| `youtube-music.js` | Mundo `MAIN`, `document_idle`. Lee los métodos del reproductor y eventos multimedia para detectar la pista y su tiempo incluso con reproducción continua. |
+| `options_page: "disclosure.html"` | Pantalla de divulgación y consentimiento. Se abre sola al instalar o actualizar sin aceptación, con el icono mientras falte aceptar, y desde las opciones de la extensión para retirarla. No requiere permisos. |
+| `relay.js` | Mundo aislado, `document_start`. Abre el puerto de la extensión y espera su autorización. Solo entonces pide el estado al adaptador y reenvía los eventos de reproducción, con el JSON limitado a 4096 caracteres. |
+| `youtube-music.js` | Mundo `MAIN`, `document_idle`. No lee nada hasta recibir el pedido que el relay emite tras la aceptación. Después lee los métodos del reproductor y eventos multimedia para detectar la pista y su tiempo incluso con reproducción continua. |
 
-No se encontraron permisos sobrantes. No se usan `tabs`, `storage`, `scripting`, `<all_urls>`, recursos web accesibles ni excepciones a la política de seguridad predeterminada. Los tres scripts están incluidos en el paquete. No se encontró descarga o ejecución de JavaScript o WASM externo, evaluación dinámica ni instrucciones remotas. Las consultas de letras son operaciones de datos del escritorio. Ver [scripts de contenido](https://developer.chrome.com/docs/extensions/reference/manifest/content-scripts) y [código alojado remotamente](https://developer.chrome.com/docs/extensions/develop/migrate/remote-hosted-code).
+No se encontraron permisos sobrantes. No se usan `tabs`, `storage`, `scripting`, `<all_urls>`, recursos web accesibles ni excepciones a la política de seguridad predeterminada. La aceptación de la divulgación se guarda en IndexedDB del origen de la extensión, que no requiere permiso, y `chrome.tabs.create` abre la pantalla sin el permiso `tabs`. Los cuatro scripts están incluidos en el paquete. No se encontró descarga o ejecución de JavaScript o WASM externo, evaluación dinámica ni instrucciones remotas. Las consultas de letras son operaciones de datos del escritorio. Ver [scripts de contenido](https://developer.chrome.com/docs/extensions/reference/manifest/content-scripts) y [código alojado remotamente](https://developer.chrome.com/docs/extensions/develop/migrate/remote-hosted-code).
+
+### Divulgación y consentimiento
+
+![Pantalla de divulgación](images/privacy/extension-divulgacion.jpg)
+
+Hasta que la persona acepta en `disclosure.html`, la extensión no lee el reproductor ni abre Voca Desktop:
+
+- `background.js` lee la aceptación de IndexedDB al iniciar. Sin una aceptación válida de la versión vigente (`DISCLOSURE`), no envía a las pestañas el pedido de estado, descarta cualquier mensaje de reproducción y no conecta con el host nativo. Lo que no se puede leer no cuenta como aceptación.
+- `relay.js` no reenvía nada sin ese pedido y `youtube-music.js` no consulta el reproductor ni arranca su temporizador.
+- La pantalla se abre sola al instalar, o al actualizar si falta aceptar. Mientras falte, el icono muestra `!` y un clic abre la pantalla en lugar de Voca.
+- La pantalla explica, en español o inglés según el navegador, qué se lee, dónde, a dónde va y qué decide aparte Voca Desktop, con enlaces a la política y los términos. **Aceptar y continuar** habilita en el acto las pestañas abiertas. **No aceptar** deja la extensión inactiva.
+- Desde las opciones de la extensión se vuelve a la pantalla para **retirar la aceptación**: las pestañas dejan de leer, Voca Desktop recibe `idle` y se cierra el canal nativo.
+- Solo la página `disclosure.html` de la propia extensión puede consultar o cambiar la aceptación. Subir `DISCLOSURE` vuelve a preguntar a todos.
+
+Voca Desktop pregunta por separado antes de consultar Voca Cloud o LRCLIB. Ver [controles de privacidad](architecture/privacy-controls.md).
 
 ### Worker y mensajes nativos
 
@@ -101,6 +119,6 @@ Para verificar hoy el canal usá la instalación de desarrollo del [README](../R
 
 - Ejecutá `dotnet build Voca.slnx`, `dotnet run --project tests/CoreChecks.csproj` y `dotnet run --project tests/wpf/SearchChecks.csproj`. Con Desktop ya compilado en `artifacts/desktop`, ejecutá `.\tests\Check-Window.ps1` en Windows PowerShell para probar la ventana real por entrada nativa.
 - **Dependencia de Desktop y funcionalidad mínima.** Antes de enviar, probar en un equipo limpio con el origen oficial y YouTube Music real. Incluir en la ficha los requisitos de Windows x64, .NET Desktop Runtime 10 y Voca Desktop, un medio de instalación verificable y pasos para el revisor. Mostrar la sincronización, la pausa, los saltos, el cambio de pestaña, el cierre y la recuperación. Probar también sin el host. Un icono con `!` sin instrucciones puede parecer una extensión rota.
-- **Datos de reproducción.** Alinear la ficha, la interfaz y el formulario de privacidad con [los flujos de datos](privacy.md). Explicar el propósito único, los datos de la pista y su transferencia local, las búsquedas de Desktop en Voca Cloud (activo por defecto) y LRCLIB. Publicar una política accesible, declarar el uso limitado y verificar la información destacada y el consentimiento previo a la instalación. No declarar que todo permanece en el equipo.
+- **Datos de reproducción.** Alinear la ficha, la interfaz y el formulario de privacidad con [los flujos de datos](privacy.md). Explicar el propósito único, los datos de la pista y su transferencia local, las búsquedas de Desktop en Voca Cloud y LRCLIB (desactivadas hasta que la persona elija). Publicar una política accesible, declarar el uso limitado y verificar con el paquete real que la pantalla de divulgación aparece al instalar y que nada se lee antes de aceptar. No declarar que todo permanece en el equipo.
 - **Integridad de la página.** El sitio puede alterar el mundo `MAIN` o emitir eventos sintéticos. Mantener los límites y validaciones del puente. Probar cambios de reproductor, navegación interna, anuncios y pausas largas. El DOM de YouTube Music puede cambiar.
 - **Ficha, marca y contenido.** Preparar capturas reales con material autorizado, imágenes promocionales, soporte, distribución y justificaciones de permisos. Evitar sugerir afiliación con YouTube o Google. Revisar los derechos de uso de las letras y las [políticas del programa](https://developer.chrome.com/docs/webstore/program-policies/policies) antes de solicitar revisión.

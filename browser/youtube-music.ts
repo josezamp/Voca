@@ -33,7 +33,25 @@
         return value && /^[\w-]{11}$/.test(value) ? value : null;
     }
 
+    // Nothing is read from the player until the extension asks for it, which only happens after
+    // the person accepted the disclosure. "voca-stop" withdraws that permission.
+    let allowed = false;
+    let timer: number | undefined;
+
     function sample(event?: Event) {
+        if (event?.type === "voca-stop") {
+            allowed = false;
+            lastSnapshot = "";
+            window.clearInterval(timer);
+            timer = undefined;
+            return;
+        }
+        if (event?.type === "voca-request-state" && !allowed) {
+            allowed = true;
+            // Covers player replacement and metadata updates during SPA navigation and while paused.
+            timer = window.setInterval(sample, 1000);
+        }
+        if (!allowed) return;
         const player = document.querySelector<MusicPlayer>("#movie_player");
         const media = player?.querySelector<HTMLMediaElement>("video.html5-main-video, audio, video") ?? null;
         if (media !== observedMedia) {
@@ -82,8 +100,6 @@
         "seeking", "seeked", "ratechange", "timeupdate", "ended", "emptied"]) {
         document.addEventListener(type, sample, true);
     }
-    for (const type of ["yt-navigate-finish", "voca-request-state"]) document.addEventListener(type, sample);
-    // Covers player replacement and metadata updates during SPA navigation and while paused.
-    window.setInterval(sample, 1000);
-    sample();
+    for (const type of ["yt-navigate-finish", "voca-request-state", "voca-stop"]) document.addEventListener(type, sample);
+    document.dispatchEvent(new Event("voca-ready"));
 })();

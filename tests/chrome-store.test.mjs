@@ -14,14 +14,15 @@ test("el paquete conserva el manifiesto de desarrollo salvo la clave pública", 
     const { key, ...local } = JSON.parse(readFileSync(new URL("../browser/manifest.json", import.meta.url)));
     assert.ok(key);
     assert.deepEqual(manifest, local);
-    assert.equal(files.size, 8);
+    assert.equal(files.size, 10);
     validateStoreFiles(files);
 });
 
 test("el perfil de tienda rechaza cambios de identidad, permisos y alcance", () => {
     for (const changes of [
         { manifest_version: 2 }, { version: "0.3.65536" }, { key: "" },
-        { permissions: ["nativeMessaging", "tabs"] }, { host_permissions: ["<all_urls>"] },
+        { permissions: ["nativeMessaging", "tabs"] }, { permissions: ["nativeMessaging", "storage"] },
+        { host_permissions: ["<all_urls>"] }, { options_page: "other.html" },
         { content_scripts: [{ ...manifest.content_scripts[0], matches: ["https://*/*"] }, manifest.content_scripts[1]] }
     ]) {
         const changed = new Map(files);
@@ -38,6 +39,10 @@ test("se rechazan archivos extra, faltantes, iconos incorrectos, código remoto 
         ["desktop/Voca.exe", ""], ["icons/16.png", files.get("icons/32.png")],
         ["icons/48.png", files.get("icons/48.png").subarray(0, -12)],
         ["background.js", "importScripts('https://example.org/code.js')"],
+        ["disclosure.js", "fetch('/x')"],
+        ["disclosure.html", files.get("disclosure.html").toString().replace("</main>", '</main><script src="https://example.org/x.js"></script>')],
+        ["disclosure.html", files.get("disclosure.html").toString().replace("<main>", "<main onclick=\"x()\">")],
+        ["disclosure.html", files.get("disclosure.html").toString().replace("/privacy", "/privacy?next=https://example.org")],
         ["relay.js", "const apiKey = 'test'"], ["youtube-music.js", "const ="]
     ]) {
         const changed = new Map(files);
