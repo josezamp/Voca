@@ -32,10 +32,11 @@ Voca Privacy Hardening. Corrige diferencias entre lo que Voca informa y lo que h
 
 - **Nuevo instalador** `Voca-Setup-0.4.0-x64.exe` (Inno Setup): por usuario, sin permisos de administrador ni PowerShell, en `%LOCALAPPDATA%\Programs\Voca`, en español e inglés.
 - Incluye .NET Desktop Runtime 10 (publicación autocontenida, sin trimming).
-- Registra Native Messaging en Chrome y Edge con el único origen `chrome-extension://hjgmcgedhgcahdnnefepliobgclidfif/`. Pregunta antes de reemplazar el registro de otra instalación de Voca y reemplaza solo los registros huérfanos. Restaura el registro si la instalación falla.
+- Registra Native Messaging en Chrome y Edge con el único origen `chrome-extension://hjgmcgedhgcahdnnefepliobgclidfif/`. Pregunta antes de reemplazar el registro de otra instalación de Voca y reemplaza solo los registros huérfanos. Si falla, intenta recuperar el manifiesto y los valores anteriores, verifica el resultado e informa cualquier recuperación parcial.
 - Actualiza sobre la misma carpeta, cierra Voca de forma ordenada, conserva `appsettings.json` y bloquea versiones anteriores.
 - Desinstalación desde Aplicaciones instaladas: borra solo el registro propio y conserva los datos salvo pedido explícito.
-- No se conecta a internet, no cambia las elecciones de privacidad ni toca `%LOCALAPPDATA%\Voca`.
+- **Etapa 5.1.** Rechaza rutas redirigidas, compartidas o superpuestas con datos. Cancela la actualización si no puede retirar el manifiesto o comprobar el cierre de Voca. El borrado opcional valida los identificadores y temporales de Desktop y conserva los nombres desconocidos.
+- La instalación no se conecta a internet ni modifica datos o elecciones de privacidad.
 - `scripts/Empaquetar-Instalador.ps1` toma la versión de `Voca.Desktop.csproj`, valida identidad y contenido, genera `SHA256SUMS.txt` reproducible y firma si hay certificado configurado. Hoy se genera **sin firma**.
 - Voca.Web preparada para mostrar el instalador (versión, tamaño, SHA-256, requisitos) cuando esté publicado. Hasta entonces la descarga no cambia.
 

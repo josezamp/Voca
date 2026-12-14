@@ -66,6 +66,7 @@ foreach ($slug in 'privacy','terms') {
 ## Instalador de Windows
 
 - [x] Instalador por usuario implementado (`installer/Voca.iss`, `scripts/Empaquetar-Instalador.ps1`): Native Messaging para Chrome y Edge con el origen oficial, .NET incluido, actualización, desinstalación con conservación de datos por defecto. Pruebas en `tests/installer.test.mjs` y `tests/installer/Probar-Instalador.ps1`. Ver [Voca Windows Installer](../deployment/windows-installer.md).
+- [ ] Repetir la [validación de la etapa 5.1](../deployment/windows-installer-hardening.md) en un usuario aislado con posibilidad de crear enlaces simbólicos. Confirmar la conservación de archivos ajenos y el aviso de reparación ante un cambio concurrente o una recuperación parcial.
 - [ ] Decidir y contratar la firma de código (opción, titular, presupuesto). Compilar con `VOCA_SIGN_*` y comprobar que `Voca.exe`, `Voca.dll`, el instalador y el desinstalador tienen firma válida con sello de tiempo. Hasta entonces, el instalador es solo para pruebas.
 - [ ] Probar en Windows 10 y Windows 11 limpios, con un usuario sin privilegios: instalación, primera ejecución, consentimiento, YouTube Music real (pausa, saltos, cambio de canción, varias pestañas, cierre y recuperación), actualización y desinstalación, en Chrome y en Edge con la extensión de tienda. No usar el usuario habitual de desarrollo: el instalador reemplazaría su registro.
 - [ ] Observando la red durante la instalación y la primera ejecución, comprobar que no sale ninguna solicitud hasta la elección en el asistente de Voca Desktop.

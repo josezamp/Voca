@@ -83,6 +83,44 @@ test("no toca el consentimiento ni los datos salvo pedido explícito", () => {
     assert.match(code, /mbConfirmation, MB_YESNO, Labels, 0\) = IDNO/);
 });
 
+test("el borrado valida el ID ASCII de Desktop y el tipo de archivo, incluso para temporales", () => {
+    const names = code.slice(code.indexOf("function IsHex"), code.indexOf("procedure DeleteVocaData"));
+    assert.ok(read("desktop/Playback.cs").includes("[A-Za-z0-9_-]{11}"));
+    assert.match(read("desktop/Privacy.cs"), /PlaybackFrame\.ValidId\(System.Text.Encoding.ASCII.GetString\(Convert.FromHexString\(name\)\)\)/);
+    assert.match(names, /Length\(Name\) <> 11/);
+    assert.match(names, /IsHex\(Name, 22\)[\s\S]*Chr\(StrToInt[\s\S]*VideoId\(Decoded\)/);
+    assert.match(names, /\(Ext = '\.lrc'\) and VideoId\(Name\)/);
+    assert.match(names, /\(Ext = '\.tmp'\) and IsHex\(Name, 32\)/);
+    assert.match(names, /ATTR_DIRECTORY or ATTR_REPARSE[\s\S]*ManagedName\(Rec.Name, Songs\)/);
+    assert.doesNotMatch(code, /Length\(Rec.Name\) = 36|Pos\(Ext \+|DelTree\(/);
+    assert.match(code, /SafeDirectory\(Custom, False, Checked\) or Overlap\(Root, Checked\)/);
+});
+
+test("las rutas se resuelven con Windows y se vuelven a verificar antes de la copia", () => {
+    assert.match(code, /GetFinalPathNameByHandleW@kernel32/);
+    assert.match(code, /Attr := WinAttributes\(Part\)[\s\S]*ATTR_DIRECTORY or ATTR_REPARSE/);
+    assert.match(code, /SafeDirectory\(Location, False, Custom\)[\s\S]*Overlap\(Target, Custom\)/);
+    assert.match(code, /function PrepareToInstall[\s\S]*ValidateInstallDir\(PreparedDir\)[\s\S]*function ReadyToCopy[\s\S]*ValidateInstallDir\(PreparedDir\)/);
+    assert.match(code, /if CurStep = ssInstall then[\s\S]*Error := ReadyToCopy;[\s\S]*Abort;/);
+    assert.match(code, /Before\.OldValue <> Hosts\[I\]\.OldValue[\s\S]*Decided := False/);
+    assert.doesNotMatch(code, /SaveStringToFile\(Probe/);
+});
+
+test("el manifiesto queda fuera de servicio antes del cierre y la recuperación se verifica", () => {
+    assert.match(setup("Setup"), /^CloseApplications=no$/m);
+    assert.match(code, /if not RemoveManifestForUpdate\(PreparedDir\) then[\s\S]*?exit;[\s\S]*?RegisterHosts\(PreparedDir\)[\s\S]*?CloseVoca\(PreparedDir/);
+    assert.match(code, /if not DeleteFile\(Path\) then exit;\s*BackupTaken := True;\s*Result := Missing\(Path\)/);
+    assert.match(code, /PublishManifest\(Dir, ManifestBackup\) and SameBytes\(Path, ManifestBackup\)/);
+    assert.match(code, /if not Ok and Hosts\[I\]\.Written and HostValueIs/);
+    assert.match(code, /RecoveryFailed := not \(FileOk and RegistryOk and CheckHosts\)/);
+    assert.match(code, /if RecoveryFailed then Result := 11/);
+    assert.doesNotMatch(code, /RegDeleteKeyIncludingSubkeys/);
+    assert.equal(setup("UninstallDelete").trim(), "");
+    assert.equal(store.itemId, "hjgmcgedhgcahdnnefepliobgclidfif");
+    const production = code.replace(/#ifdef Test(?:Variant|FailAfterRegistry)[\s\S]*?#endif/g, "");
+    assert.doesNotMatch(production, /HasParam\('TEST|falla simulada/);
+});
+
 test("la versión sale de una sola fuente y el empaquetado no descarga herramientas", () => {
     for (const [name, text] of [["Voca.iss", iss], ["Empaquetar-Instalador.ps1", build], ["VocaInstaller.psm1", helpers]])
         assert.ok(!text.includes(version), `${name} repite la versión ${version}`);

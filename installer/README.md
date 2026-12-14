@@ -102,7 +102,9 @@ Además de los de [Inno Setup](https://jrsoftware.org/ishelp/index.php?topic=set
 | `/ALLOWDOWNGRADE` | Permite instalar una versión anterior sobre una más nueva. Sin él, se bloquea. |
 | `/DELETEUSERDATA` (desinstalador) | En modo silencioso, borra los datos propios de Voca. Sin él, se conservan. En modo interactivo se pregunta, con «Conservar» como opción predeterminada. |
 
-Códigos de salida: los de Inno Setup, más `10` si los archivos se copiaron pero no se pudo generar el manifiesto nativo (se restaura el registro anterior; volver a ejecutar el instalador lo repara).
+Usá una ruta absoluta de una unidad local fija, sin enlaces ni puntos de reanálisis. La instalación nueva requiere una carpeta vacía o inexistente. Para actualizar usá la ubicación registrada. Se rechazan las rutas que se superponen con los datos, incluso si solo cambia la capitalización. El borrado opcional reconoce los formatos de Desktop y conserva nombres dudosos. Ver [controles y límites de la etapa 5.1](../docs/deployment/windows-installer-hardening.md).
+
+Una falla antes de copiar o una cancelación devuelve un código de error de Inno Setup. Después de copiar, `10` indica fallo de registro con recuperación verificada y `11` indica recuperación parcial. Consultá el archivo de `/LOG=`, cerrá Voca y repetí la instalación en su ubicación original. Si otro programa cambió la asociación, verificá qué instalación querés registrar antes de autorizar un reemplazo.
 
 ## Pruebas
 
@@ -114,7 +116,7 @@ node --test tests/installer.test.mjs
 - `tests/installer.test.mjs`: sin elevación ni HKLM, AppId fijo, únicas escrituras de registro, host y origen, ausencia del ID de desarrollo, red y descargas, privacidad, versión de una sola fuente, mensajes en ambos idiomas, identidad de tienda y, si existe el instalador, SHA-256, información de compilación y contenido.
 - `tests/installer/Probar-Instalador.ps1`: compila la **variante de prueba** (mismo `.iss` y misma publicación, con otro AppId, otra raíz del registro bajo `HKCU\Software\VocaInstallerTests` y otra carpeta de datos en `%TEMP%`) y ejecuta instalaciones y desinstalaciones reales, sin elevación. No toca las claves reales de Chrome y Edge, `%LOCALAPPDATA%\Voca` ni la instalación pública: lo comprueba al principio y al final. Mientras corre aparece unos segundos «Voca (prueba del instalador)» en Aplicaciones instaladas. Resultados en `artifacts\installer\test\resultados.json`; `-KeepFiles` conserva los registros de Setup.
 
-La variante de prueba nunca se distribuye: el script la compila en `artifacts\installer\test\` con `PRUEBA` en el nombre y la marca `testVariant: true`.
+La variante de prueba se genera en `artifacts\installer\test\` con `testVariant: true`. Solo esta variante admite la simulación de errores. El arnés necesita poder crear enlaces simbólicos sin elevación, por ejemplo con el modo de desarrollador ya habilitado. Nunca se distribuye.
 
 ## Regenerar los recursos gráficos
 

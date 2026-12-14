@@ -26,8 +26,9 @@ scripts\Empaquetar-Instalador.ps1
  └─ verifica versión y firma, escribe SHA256SUMS.txt y Voca-Setup-<v>-x64.json
 
 Voca-Setup-<v>-x64.exe (sin elevación, por usuario)
- ├─ PrepareToInstall: valida la carpeta, clasifica el registro existente, retira el manifiesto, cierra Voca
- ├─ ssInstall: escribe y verifica HKCU\Software\{Google\Chrome,Microsoft\Edge}\NativeMessagingHosts\ar.voca.desktop
+ ├─ PrepareToInstall → valida la ruta y los registros, respalda y retira el manifiesto
+ ├─ verifica los valores predeterminados de Chrome y Edge, cierra solo el Voca afectado
+ ├─ ssInstall → comprueba otra vez destino, registro, ausencia del manifiesto y procesos
  ├─ copia de archivos a %LOCALAPPDATA%\Programs\Voca
  └─ ssPostInstall: genera ar.voca.desktop.json con la ruta real y lo verifica byte a byte
 ```
@@ -41,7 +42,7 @@ Voca-Setup-<v>-x64.exe (sin elevación, por usuario)
 - Solo lee HKLM para informar: si Chrome y Edge están instalados y si una directiva `NativeMessagingUserLevelHosts = 0` bloquea los hosts por usuario.
 - `MinVersion=10.0.17763` (Windows 10 1809 / LTSC 2019) y `ArchitecturesAllowed=x64compatible`.
 
-Si se elige otra carpeta, se valida que no sea la raíz de una unidad, que no sea ni contenga `%LOCALAPPDATA%\Voca` ni `VOCA_LYRICS_DIRECTORY`, y que el usuario pueda escribir en ella (se prueba en la carpeta existente más cercana, sin crear la de destino). La validación se repite antes de instalar, también en modo silencioso.
+En cualquier modo se verifica una ruta absoluta en una unidad fija local. Se comprueban los componentes existentes, la ubicación efectiva y los permisos sin crear archivos de prueba. El destino no puede coincidir ni superponerse con los datos habituales o personalizados. Se exige una carpeta vacía o nueva para instalar y la ubicación registrada para actualizar. Para cambiarla, desinstalá primero conservando los datos. Ver [controles y limitaciones](windows-installer-hardening.md).
 
 ### Asistente
 
@@ -105,19 +106,21 @@ Antes de escribir, el instalador clasifica la clave de cada navegador:
 
 Los datos de una instalación por ZIP ya están en `%LOCALAPPDATA%\Voca`: se usan sin migración.
 
-**Recuperación.** Las claves se escriben antes de copiar archivos, apuntando a un manifiesto que todavía no existe. Si la escritura o la verificación fallan, se restauran los valores anteriores (o se borran las claves nuevas) y la instalación se cancela sin copiar nada. Si la instalación se cancela o falla durante la copia, Inno Setup revierte los archivos nuevos y el instalador restaura claves y manifiesto. Si falla solo la generación del manifiesto al final, se restaura el registro, se informa y el instalador termina con código 10. Probado con una falla inyectada en una variante de prueba, sobre una instalación existente y sobre una limpia.
+**Recuperación.** Si no se puede determinar el estado de un registro o manifiesto, la actualización se detiene. Antes de cerrar Voca se verifica y retira el manifiesto. Las asociaciones elegidas se dirigen al archivo ausente, incluso cuando antes usaban un manifiesto alternativo para el mismo ejecutable. Los manifiestos externos quedan intactos.
+
+Al fallar o cancelar, Setup comprueba los bytes del manifiesto y los valores anteriores de ambas vistas. Un cambio concurrente detectado se conserva y se informa como recuperación parcial. Antes de copiar se usan los códigos de error de Inno Setup. Tras la copia, un error de registro devuelve 10 con recuperación verificada o 11 si fue parcial. Revisá el registro de Setup y repetí la instalación en la ubicación original. Los binarios ya copiados pueden corresponder a la versión nueva.
 
 ### Actualización
 
 - Mismo AppId y misma carpeta; la entrada de Aplicaciones instaladas pasa a la versión nueva.
-- **Voca en ejecución.** Se buscan por WMI los procesos `Voca.exe` cuya ruta está dentro de la carpeta de instalación; los de otras carpetas, Chrome, Edge y cualquier otro programa no se tocan. En modo interactivo se pide permiso; después se cierran con `taskkill /PID` sin `/F` (WM_CLOSE): Voca guarda su ventana y termina como si la persona la hubiera cerrado. Nunca se fuerza. Si en 10 s no cerró, la instalación se detiene. Restart Manager (`CloseApplications=yes`, sin reinicio de aplicaciones) queda como red de seguridad.
+- **Voca en ejecución.** Se consulta por WMI la ruta exacta de `Voca.exe`. En modo interactivo se pide permiso. Se envía WM_CLOSE mediante `taskkill` por PID y nombre, sin forzar. Si la consulta falla o Voca sigue abierta después de 10 segundos, se detiene la instalación. Se desactiva el cierre automático de otras aplicaciones de Inno Setup.
 - **Sin relanzamientos a mitad de la copia.** El manifiesto se retira antes de cerrar Voca y se genera recién cuando todos los archivos están copiados: si el navegador intenta abrir el host en ese intervalo, no lo encuentra y falla sin ejecutar archivos a medio copiar. Tras cerrar Voca, la extensión no reintenta sola hasta un clic en su icono.
 - **Versión anterior sobre una más nueva**: se bloquea con un mensaje. `/ALLOWDOWNGRADE` lo permite de forma explícita.
 - Limitación: los archivos que una versión vieja tenía y la nueva ya no incluye quedan en la carpeta hasta desinstalar. En 0.4.0, primera versión con instalador, no aplica.
 
 ### Conservación de datos y configuración
 
-El instalador no lee ni escribe `%LOCALAPPDATA%\Voca` (`Lyrics\`, `appearance.json`, `privacy.json`, `account.bin`, `window.txt`) ni `VOCA_LYRICS_DIRECTORY`. Las pruebas comparan el SHA-256 de cada archivo antes y después de instalar, actualizar y desinstalar.
+Durante la instalación se comprueban las rutas de los datos habituales y de `VOCA_LYRICS_DIRECTORY` sin modificar su contenido. Las pruebas comparan el SHA-256 de cada archivo antes y después de instalar, actualizar y desinstalar.
 
 - **Consentimiento.** El instalador no crea ni modifica `privacy.json`. Las migraciones las hace `PrivacyService` al abrir Voca: una instalación anterior a 0.4.0 vuelve a ver el asistente porque la divulgación del escritorio pasó a la versión 2 (ver [Privacy Hardening](../architecture/privacy-hardening.md#estados-del-consentimiento)).
 - **`appsettings.json`** es configuración de la instalación y puede tener restricciones administrativas (`VocaCloud.Enabled`, `Lrclib.Enabled`, `Privacy.AutoSearch`). Se instala solo si no existe (`onlyifdoesntexist`): una actualización nunca lo reemplaza, y así ninguna restricción se levanta en silencio. Probado con un archivo restringido y con comentarios.
@@ -127,14 +130,14 @@ El instalador no lee ni escribe `%LOCALAPPDATA%\Voca` (`Lyrics\`, `appearance.js
 
 1. Cierra Voca de la carpeta instalada (con permiso, sin forzar).
 2. Pide confirmación aclarando que los datos se conservan salvo que se pida lo contrario.
-3. Elimina las claves de Chrome y Edge **solo si apuntan al manifiesto de esta instalación**; las de otras instalaciones se conservan y se informa.
+3. Quita solo el valor predeterminado que apunta al manifiesto propio. Conserva valores adicionales y subclaves. Elimina la clave solo si está vacía.
 4. Pregunta qué hacer con los datos, con **Conservar mis datos** como primera opción y predeterminada. En modo silencioso se conservan salvo `/DELETEUSERDATA`.
 5. Elimina los archivos instalados, el manifiesto generado, la carpeta y la entrada de Aplicaciones instaladas.
 6. Recuerda que la extensión se quita desde el navegador.
 
 Borrado de datos, solo si se pidió:
 
-- Lista cerrada: `Lyrics\youtube-music\*.lrc|.offset|.json|.tmp`, `window.txt`, `appearance.json`, `privacy.json`, `privacy.invalid.json`, `account.bin`, `account.bin.tmp` y los temporales `<32 hex>.tmp`; después las carpetas, solo si quedaron vacías.
+- En `Lyrics\youtube-music` acepta `.lrc`, `.json` y `.offset` con 22 dígitos hexadecimales que representen un ID de video válido. Acepta el ID histórico sin codificar solo en `.lrc`. En esa carpeta y en la raíz admite temporales con 32 dígitos hexadecimales y sufijo `.tmp`. En la raíz reconoce además `window.txt`, `appearance.json`, `privacy.json`, `privacy.invalid.json`, `account.bin` y `account.bin.tmp`. Solo quita carpetas vacías.
 - No sigue enlaces simbólicos ni puntos de reanálisis (ni la carpeta raíz, ni subcarpetas, ni archivos). No entra en subcarpetas que Voca no crea. Conserva todo lo demás y lo informa.
 - No toca los `.lrc` originales vinculados desde otras carpetas (Voca guarda copias) ni `VOCA_LYRICS_DIRECTORY`.
 - Aclara que borrar `account.bin` no elimina la cuenta ni garantiza la revocación de la sesión en el servidor: para eso, cerrar sesión en Voca antes.
@@ -198,11 +201,7 @@ Mientras tanto la web sigue igual, con la descarga 0.3.0. Al publicar: subir el 
 
 ## Validación
 
-Hecha el 13 de diciembre de 2026 en Windows 11 Pro 26300 x64, usuario sin privilegios de administrador:
-
-- `tests/installer.test.mjs`: 9 pruebas, todas pasan (29 en total con las de la extensión y el registro).
-- `tests/installer/Probar-Instalador.ps1`: 42 comprobaciones con instalaciones y desinstalaciones reales de la variante de prueba, todas pasan: instalación limpia en ruta con espacios y Unicode, manifiesto y claves en ambas vistas, sin conexiones de red, First Run Experience en la versión instalada, cierre sin elegir que no autoriza nada, modo local sin conexiones, actualización desde 0.3.9 con Voca abierta (cierre ordenado), conservación de carpeta, datos y restricciones de `appsettings.json`, bloqueo de versión anterior, registros huérfanos y de otra instalación, recuperación ante una falla con registro y manifiesto restaurados, rechazo de la carpeta de datos, desinstalación selectiva del registro, conservación predeterminada de datos y borrado explícito sin seguir enlaces ni tocar `VOCA_LYRICS_DIRECTORY`. Las claves reales de Chrome y Edge, `%LOCALAPPDATA%\Voca` y la instalación pública quedaron intactas.
-- El instalador público se ejecutó en este equipo hasta «Listo para instalar» y se canceló, para las capturas y para ver la detección de la instalación de desarrollo. No se instaló.
+La [validación de la etapa 5.1](windows-installer-hardening.md) registra las pruebas actuales y sus límites. Las capturas corresponden a la etapa 5 del 13 de diciembre de 2026. En esa etapa se abrió el instalador público hasta «Listo para instalar» y se canceló. Las instalaciones automatizadas usan exclusivamente la variante aislada.
 
 **No se probó** (pendiente):
 

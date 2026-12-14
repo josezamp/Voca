@@ -93,11 +93,12 @@ function Compare-RealState($Before, $After) {
 }
 
 $script:step = 0
-function Invoke-Installer([string]$Exe, [string[]]$Arguments = @(), [switch]$WatchNetwork) {
+function Invoke-Installer([string]$Exe, [string[]]$Arguments = @(), [switch]$WatchNetwork, [scriptblock]$DuringSetup) {
     $script:step++
     $log = Join-Path $logs ("{0:D2}-setup.log" -f $script:step)
     $all = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`"") + $Arguments
-    $process = Start-Process -FilePath $Exe -ArgumentList $all -PassThru
+    $process = Start-Process -FilePath $Exe -WorkingDirectory $base -ArgumentList $all -PassThru -WindowStyle Hidden
+    if ($DuringSetup) { & $DuringSetup }
     $connections = @()
     while (!$process.HasExited) {
         if ($WatchNetwork) {
@@ -118,7 +119,7 @@ function Invoke-Uninstaller([string]$Folder, [string[]]$Arguments = @(), [hashta
     $saved = @{}
     foreach ($name in $Environment.Keys) { $saved[$name] = [Environment]::GetEnvironmentVariable($name); [Environment]::SetEnvironmentVariable($name, $Environment[$name]) }
     try {
-        $process = Start-Process -FilePath $exe -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`"") + $Arguments) -PassThru -Wait
+        $process = Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`"") + $Arguments) -PassThru -Wait
     } finally {
         foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
     }
@@ -169,7 +170,7 @@ function Stop-Voca($Process) {
 function New-Data([string]$Root) {
     $songs = Join-Path $Root 'Lyrics\youtube-music'
     [void][IO.Directory]::CreateDirectory($songs)
-    $id = '616161616161616161616161'
+    $id = '6161616161616161616161'
     [IO.File]::WriteAllText((Join-Path $songs "$id.lrc"), "[00:01.00]Letra de prueba")
     [IO.File]::WriteAllText((Join-Path $songs "$id.offset"), '-500')
     [IO.File]::WriteAllText((Join-Path $songs "$id.json"), '{"schemaVersion":1,"source":"local"}')
@@ -181,7 +182,11 @@ function New-Data([string]$Root) {
 
 $adminRole = [Security.Principal.WindowsBuiltInRole]::Administrator
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole($adminRole)
+if (Open-Key $testUninstallKey 'Registry64') { throw 'Ya existe una instalación de prueba. No se modificará.' }
 $real = Get-RealState
+$previousCustom = $env:VOCA_LYRICS_DIRECTORY
+$env:VOCA_LYRICS_DIRECTORY = $null
+$links = [Collections.Generic.List[string]]::new()
 $built = @{}
 try {
     Check 'Entorno' 'Se ejecuta sin privilegios de administrador' { if ($isAdmin) { throw 'la sesión está elevada' }; 'token sin elevar' }
@@ -196,10 +201,40 @@ try {
     New-Data $data
     $dataBefore = Get-Hashes $data
 
+    # Las rutas se prueban sin una instalación registrada para evitar rechazos por cambio de carpeta.
+    $redirect = Join-Path $base 'Redirección'
+    $links.Add($redirect)
+    New-Item -ItemType Junction -Path $redirect -Target $data | Out-Null
+    $shared = Join-Path $base 'Otra aplicación'
+    [void][IO.Directory]::CreateDirectory($shared)
+    [IO.File]::WriteAllText((Join-Path $shared 'Voca.dll'), 'ajeno')
+    $customDir = Join-Path $base 'Personalizada'
+    [void][IO.Directory]::CreateDirectory($customDir)
+    $env:VOCA_LYRICS_DIRECTORY = $customDir
+    $r = Invoke-Installer $built.Current @('/DIR=.\relativa\..\relativa')
+    Check 'Rutas' 'Rechaza /DIR relativo sin registrar el host' {
+        $r.ExitCode -ne 0 -and $null -eq (Get-Default $chrome) -and $null -eq (Open-Key $testUninstallKey 'Registry64')
+    }
+    foreach ($path in @($redirect, "$redirect\Sub", "$base\inexistente\..\Datos de Voca\Programa",
+                        $data.ToUpperInvariant(), $base, $customDir, "$customDir\Sub", $shared)) {
+        $r = Invoke-Installer $built.Current @("/DIR=""$path""")
+        Check 'Rutas' "Rechaza $path sin cambios" {
+            $r.ExitCode -ne 0 -and !(Test-Path -LiteralPath (Join-Path $path 'Voca.exe')) -and
+            !(Test-Path -LiteralPath "$data\Programa") -and !(Test-Path -LiteralPath "$data\Sub") -and
+            !(Test-Path -LiteralPath "$customDir\Sub") -and (Get-Hashes $data) -ceq $dataBefore -and
+            [IO.File]::ReadAllText("$shared\Voca.dll") -ceq 'ajeno' -and
+            $null -eq (Get-Default $chrome) -and $null -eq (Get-Default $edge) -and
+            $null -eq (Open-Key $testUninstallKey 'Registry64')
+        }
+        if (Open-Key $testUninstallKey 'Registry64') { throw "Se aceptó una ruta insegura. Ver $($r.Log)" }
+    }
+    $env:VOCA_LYRICS_DIRECTORY = $null
+
     # ------------------------------------------------------------ instalación limpia
     $r = Invoke-Installer $built.Old @("/DIR=`"$dir`"") -WatchNetwork
     Check 'Instalación' 'Instalación limpia en ruta con espacios y Unicode, sin elevación' { $r.ExitCode -eq 0 -and (Test-Path -LiteralPath (Join-Path $dir 'Voca.exe')) }
     Check 'Privacidad' 'El instalador no abre conexiones de red' { $r.Connections -eq 0 }
+    if ($r.ExitCode -ne 0) { throw "Falló la instalación inicial. Ver $($r.Log)" }
     $m = Read-Manifest $dir
     Check 'Native Messaging' 'Manifiesto: nombre, descripción, ruta absoluta, tipo y origen exacto' {
         $m.Json.name -ceq 'ar.voca.desktop' -and $m.Json.description -ceq 'Voca Desktop' -and
@@ -280,6 +315,78 @@ try {
     Check 'Instalaciones previas' 'Conserva sin confirmación el registro de otra instalación válida' { (Get-Default $edge) -eq $otherManifest -and (Test-Path -LiteralPath $other) }
     Check 'Instalaciones previas' 'Informa la decisión en el registro de Setup' { (Get-Content -LiteralPath $r.Log -Raw) -match 'Microsoft Edge: reemplazar=0' }
 
+    $alias = Join-Path $base 'Enlace a instalación'
+    New-Item -ItemType SymbolicLink -Path $alias -Target $dir | Out-Null
+    $links.Add($alias)
+    $before = Get-Hashes $dir
+    $r = Invoke-Installer $built.Current @("/DIR=""$alias""")
+    Check 'Rutas' 'Rechaza un enlace simbólico a la instalación sin modificarla' {
+        $r.ExitCode -ne 0 -and (Get-Hashes $dir) -ceq $before -and (Get-Default $chrome) -ceq $m.File -and (Get-Default $edge) -ceq $otherManifest
+    }
+    [IO.Directory]::Delete($alias)
+    $another = Join-Path $base 'Otra carpeta'
+    $r = Invoke-Installer $built.Current @("/DIR=""$another""")
+    Check 'Rutas' 'No traslada la instalación registrada ni sobrescribe otro programa' {
+        $r.ExitCode -ne 0 -and !(Test-Path -LiteralPath $another) -and (Get-Hashes $dir) -ceq $before
+    }
+
+    # Un bloqueo exclusivo impide la lectura. FileShare.Read permite respaldar, pero impide borrar.
+    foreach ($share in @([IO.FileShare]::None, [IO.FileShare]::Read)) {
+        $lock = [IO.File]::Open($m.File, 'Open', 'Read', $share)
+        try { $r = Invoke-Installer $built.Current @('/REPLACENATIVEHOST') }
+        finally { $lock.Dispose() }
+        Check 'Recuperación' "Manifiesto bloqueado ($share) impide actualizar sin alterar archivos ni claves" {
+            $r.ExitCode -ne 0 -and (Get-Hashes $dir) -ceq $before -and
+            (Get-Default $chrome) -ceq $m.File -and (Get-Default $edge) -ceq $otherManifest -and
+            (Get-Content -LiteralPath $r.Log -Raw) -match 'respaldar|back up'
+        }
+    }
+
+    # Cambia el contenido del manifiesto de Edge después de decidir conservar su asociación.
+    $externalBefore = [IO.File]::ReadAllBytes($otherManifest)
+    try {
+        $r = Invoke-Installer $built.Current @('/TESTDRIFT') -DuringSetup {
+            $timer = [Diagnostics.Stopwatch]::StartNew()
+            while ((Test-Path -LiteralPath $m.File) -and !$process.HasExited -and $timer.Elapsed.TotalSeconds -lt 15) {
+                Start-Sleep -Milliseconds 40
+            }
+            if (!(Test-Path -LiteralPath $m.File)) { [IO.File]::WriteAllBytes($otherManifest, $m.Bytes) }
+        }
+        Check 'Recuperación' 'Detecta cambio externo de manifiesto sin cambio de clave, cancela y conserva los bytes concurrentes' {
+            $r.ExitCode -ne 0 -and (Get-Hashes $dir) -ceq $before -and
+            (Get-Default $edge) -ceq $otherManifest -and (Get-FileHash $otherManifest).Hash -ceq (Get-FileHash $m.File).Hash -and
+            (Get-Content -LiteralPath $r.Log -Raw) -match 'Recuperación parcial|Partial Native Messaging recovery'
+        }
+    } finally { [IO.File]::WriteAllBytes($otherManifest, $externalBefore) }
+
+    $alternate = Join-Path $base 'alternativo.json'
+    [IO.File]::WriteAllBytes($alternate, $m.Bytes)
+    Set-Default $chrome $alternate
+    $originalHash = (Get-FileHash $m.File).Hash
+    foreach ($fault in 'TESTWRITE', 'TESTCANCEL', 'TESTCONCURRENT', 'TESTMANIFEST', 'TESTRESTORE') {
+        $before = Get-Hashes $dir
+        $r = Invoke-Installer $built.Current @('/REPLACENATIVEHOST', "/$fault")
+        $logText = Get-Content -LiteralPath $r.Log -Raw
+        $concurrent = $fault -eq 'TESTCONCURRENT'
+        $partial = $concurrent -or $fault -eq 'TESTRESTORE'
+        $expected = if ($concurrent) { 'concurrent' } else { $alternate }
+        Check 'Recuperación' "$fault devuelve error y respeta los valores anteriores o concurrentes" {
+            $r.ExitCode -ne 0 -and (Get-Default $chrome) -ceq $expected -and (Get-Default $edge) -ceq $otherManifest -and
+            (Get-FileHash $alternate).Hash -ceq $originalHash -and
+            ($fault -ne 'TESTMANIFEST' -or $r.ExitCode -eq 10) -and ($fault -ne 'TESTRESTORE' -or $r.ExitCode -eq 11)
+        }
+        Check 'Recuperación' "$fault verifica el manifiesto e informa el estado real" {
+            $verified = $logText -match 'Se verificaron el manifiesto|previous Native Messaging manifest'
+            $warned = $logText -match 'Recuperación parcial|Partial Native Messaging recovery'
+            $verified -ne $partial -and $warned -eq $partial -and
+            $(if ($fault -eq 'TESTRESTORE') { !(Test-Path -LiteralPath $m.File) }
+              elseif ($fault -eq 'TESTMANIFEST') { (Get-FileHash $m.File).Hash -ceq $originalHash }
+              else { (Get-Hashes $dir) -ceq $before })
+        }
+        if ($concurrent) { Set-Default $chrome $alternate }
+        if ($fault -eq 'TESTRESTORE') { [IO.File]::WriteAllBytes($m.File, $m.Bytes) }
+    }
+    Set-Default $chrome $m.File
     $before = @((Get-Default $chrome), (Get-Default $edge))
     $manifestBefore = [IO.File]::ReadAllBytes($m.File)
     $r = Invoke-Installer $built.Fail @('/REPLACENATIVEHOST')
@@ -301,7 +408,16 @@ try {
     # ------------------------------------------------------------ desinstalación
     Set-Default $edge $otherManifest
     Set-Default $chrome $m.File
+    $extra = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey("$chrome\ajena")
+    $extra.SetValue('', 'conservar'); $extra.Dispose()
+    $extra = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($chrome)
+    $extra.SetValue('ajeno', 'conservar'); $extra.Dispose()
     $r = Invoke-Uninstaller $dir
+    Check 'Desinstalación' 'Conserva subclaves y valores ajenos' {
+        $extra = Open-Key $chrome 'Registry64'
+        try { $extra.GetValue('ajeno') -ceq 'conservar' -and (Get-Default "$chrome\ajena") -ceq 'conservar' }
+        finally { $extra.Dispose() }
+    }
     Check 'Desinstalación' 'Elimina el programa y su carpeta' { -not (Test-Path -LiteralPath $dir) }
     Check 'Desinstalación' 'Elimina la entrada de Aplicaciones instaladas' { $null -eq (Open-Key $testUninstallKey 'Registry64') }
     Check 'Desinstalación' 'Elimina solo el registro que apunta a esta instalación' { $null -eq (Get-Default $chrome) -and $null -eq (Get-Default $chrome 'Registry32') }
@@ -314,6 +430,7 @@ try {
     $outside = Join-Path $base 'Fuera de Voca'
     [void][IO.Directory]::CreateDirectory($outside)
     [IO.File]::WriteAllText((Join-Path $outside 'original.lrc'), '[00:01.00]No borrar')
+    $links.Add((Join-Path $songs 'enlace'))
     New-Item -ItemType Junction -Path (Join-Path $songs 'enlace') -Target $outside | Out-Null
     [void][IO.Directory]::CreateDirectory((Join-Path $songs 'carpeta-ajena'))
     [IO.File]::WriteAllText((Join-Path $data 'notas.txt'), 'No es de Voca')
@@ -321,16 +438,55 @@ try {
     $custom = Join-Path $base 'Letras personalizadas'
     [void][IO.Directory]::CreateDirectory($custom)
     [IO.File]::WriteAllText((Join-Path $custom 'privacy.json'), '{}')
+    $foreign = @('mi-cancion.lrc', 'configuracion-personal.json', 'notas.offset', 'documento.tmp',
+        'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.tmp', 'aaaaaaaaaaa.offset', 'abcde_123-4.json', 'abcdefghij!.lrc',
+        '616161616161616161616161.lrc', '61616161616161616161GG.json', '616161616161616161612F.offset',
+        'ffffffffffffffffffffff.lrc', '6161616161616161616161.tmp', '6161616161616161616161.txt')
+    foreach ($name in $foreign) { [IO.File]::WriteAllText((Join-Path $songs $name), $name) }
+    $unrelatedTemp = Join-Path $data 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.tmp'
+    [IO.File]::WriteAllText($unrelatedTemp, 'personal')
+    $owned = @('abcde_123-4.lrc', '625A5F2D30313233343536.LRC', 'abcdef0123456789abcdef0123456789.tmp')
+    foreach ($name in $owned) { [IO.File]::WriteAllText((Join-Path $songs $name), 'propio') }
+    $symbolic = Join-Path $songs '6161616161616161616162.lrc'
+    New-Item -ItemType SymbolicLink -Path $symbolic -Target (Join-Path $outside 'original.lrc') | Out-Null
+    $links.Add($symbolic)
     $r = Invoke-Uninstaller $dir @('/DELETEUSERDATA') @{ VOCA_LYRICS_DIRECTORY = $custom }
     Check 'Desinstalación' 'Con /DELETEUSERDATA borra letras, ajustes, preferencias y sesión' {
         @('privacy.json', 'appearance.json', 'account.bin', 'window.txt', '0123456789abcdef0123456789abcdef.tmp',
-          'Lyrics\youtube-music\616161616161616161616161.lrc', 'Lyrics\youtube-music\616161616161616161616161.offset',
-          'Lyrics\youtube-music\616161616161616161616161.json') | Where-Object { Test-Path -LiteralPath (Join-Path $data $_) } | ForEach-Object { throw "sigue $_" }
+          'Lyrics\youtube-music\6161616161616161616161.lrc', 'Lyrics\youtube-music\6161616161616161616161.offset',
+          'Lyrics\youtube-music\6161616161616161616161.json') | Where-Object { Test-Path -LiteralPath (Join-Path $data $_) } | ForEach-Object { throw "sigue $_" }
         $true
+    }
+    Check 'Desinstalación' 'Conserva archivos ajenos aunque coincidan las extensiones o longitudes' {
+        foreach ($name in $foreign) { if ([IO.File]::ReadAllText((Join-Path $songs $name)) -cne $name) { throw $name } }
+        [IO.File]::ReadAllText($unrelatedTemp) -ceq 'personal'
+    }
+    Check 'Desinstalación' 'Elimina ID histórico, ID codificado y temporal válidos' {
+        foreach ($name in $owned) { if (Test-Path -LiteralPath (Join-Path $songs $name)) { throw $name } }
+        $true
+    }
+    Check 'Desinstalación' 'Conserva el enlace simbólico con ID válido, la junction y su destino' {
+        (Get-Item -LiteralPath $symbolic).LinkType -eq 'SymbolicLink' -and
+        (Get-Item -LiteralPath "$songs\enlace").LinkType -eq 'Junction' -and
+        [IO.File]::ReadAllText($symbolic) -ceq '[00:01.00]No borrar'
     }
     Check 'Desinstalación' 'No sigue enlaces: el .lrc original de otra carpeta sigue intacto' { Test-Path -LiteralPath (Join-Path $outside 'original.lrc') }
     Check 'Desinstalación' 'Conserva archivos y carpetas que Voca no creó' { (Test-Path (Join-Path $data 'notas.txt')) -and (Test-Path (Join-Path $songs 'carpeta-ajena')) }
     Check 'Desinstalación' 'No toca VOCA_LYRICS_DIRECTORY' { Test-Path -LiteralPath (Join-Path $custom 'privacy.json') }
+
+    $normal = Join-Path $base 'Normal'
+    [void][IO.Directory]::CreateDirectory($normal)
+    $r = Invoke-Installer $built.Current @("/DIR=""$normal\.""")
+    Check 'Rutas' 'Admite una carpeta local vacía con componente punto' {
+        $r.ExitCode -eq 0 -and (Read-Manifest $normal).Json.path -eq (Join-Path $normal 'Voca.exe')
+    }
+    if ($r.ExitCode -eq 0) {
+        [IO.File]::WriteAllText((Join-Path $data 'privacy.json'), 'conservar')
+        $r = Invoke-Uninstaller $normal @('/DELETEUSERDATA') @{ VOCA_LYRICS_DIRECTORY = $data }
+        Check 'Desinstalación' 'Conserva datos redirigidos aunque coincidan con la raíz habitual' {
+            $r.ExitCode -eq 0 -and [IO.File]::ReadAllText((Join-Path $data 'privacy.json')) -ceq 'conservar'
+        }
+    }
 
     # ------------------------------------------------------------ falla en una instalación limpia
     $failDir = Join-Path $base 'Falla limpia'
@@ -345,6 +501,7 @@ catch {
     Write-Host "[FALLA] $($_.Exception.Message)"
 }
 finally {
+    $env:VOCA_LYRICS_DIRECTORY = $previousCustom
     # Limpieza: desinstalar si quedó algo, borrar la raíz de prueba del registro y los temporales.
     if (Test-Path -LiteralPath (Join-Path $dir 'unins000.exe')) { Invoke-Uninstaller $dir | Out-Null }
     $key = Open-Key $testUninstallKey 'Registry64'
@@ -352,10 +509,13 @@ finally {
     [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($regRoot, $false)
     $parent = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\VocaInstallerTests')
     if ($parent) { $empty = $parent.SubKeyCount -eq 0; $parent.Dispose(); if ($empty) { [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKey('Software\VocaInstallerTests', $false) } }
-    $link = Join-Path $data 'Lyrics\youtube-music\enlace'
-    if (Test-Path -LiteralPath $link) { [IO.Directory]::Delete($link) }
+    foreach ($link in $links) {
+        if (Test-Path -LiteralPath $link -PathType Container) { [IO.Directory]::Delete($link) }
+        elseif (Test-Path -LiteralPath $link) { [IO.File]::Delete($link) }
+    }
     $after = Get-RealState
     Check 'Entorno' 'No modificó Chrome, Edge, %LOCALAPPDATA%\Voca ni la instalación pública' { Compare-RealState $real $after }
+    if ([IO.Path]::GetFullPath($base) -ne (Join-Path ([IO.Path]::GetTempPath()) "VocaInstallerTests-$run")) { throw 'Raíz temporal inesperada' }
     if (!$KeepFiles) { Remove-Item -LiteralPath $base -Recurse -Force -ErrorAction SilentlyContinue }
     else { Write-Host "Archivos y registros de Setup en $base" }
 }

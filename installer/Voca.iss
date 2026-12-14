@@ -111,8 +111,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 ; Windows 10 1809 (LTSC 2019) o posterior. .NET 10 no admite versiones anteriores en la práctica.
 MinVersion=10.0.17763
 SetupMutex=VocaSetup_{#AppIdGuid}
-CloseApplications=yes
-CloseApplicationsFilter=*.exe,*.dll
+CloseApplications=no
 RestartApplications=no
 ChangesAssociations=no
 ChangesEnvironment=no
@@ -223,14 +222,26 @@ es.VocaRunning=Voca está abierta. Para continuar hay que cerrarla. El navegador
 en.VocaRunning=Voca is open. It has to be closed to continue. The browser opens it again when you click the Voca icon.%n%nClose Voca now?
 es.VocaStillRunning=No se pudo cerrar Voca. Cerrá su ventana y volvé a intentarlo.
 en.VocaStillRunning=Voca could not be closed. Close its window and try again.
-es.RegistrationFailed=No se pudo registrar Voca en el navegador: %1%n%nSe restauró el registro anterior.
-en.RegistrationFailed=Voca could not be registered in the browser: %1%n%nThe previous registration was restored.
+es.RegistrationFailed=No se pudo completar el registro de Voca en el navegador. %1
+en.RegistrationFailed=Voca could not finish browser registration. %1
+es.Recovered=Se verificaron el manifiesto y los valores anteriores de Native Messaging.
+en.Recovered=The previous Native Messaging manifest and registry values were verified.
+es.Partial=Recuperación parcial de Native Messaging. Revisá el registro de Setup, cerrá Voca y volvé a ejecutar el instalador de la instalación que querés usar.
+en.Partial=Partial Native Messaging recovery. Check the Setup log, close Voca and rerun the installer for the installation you want to use.
+es.UnsafeDir=No se pudo verificar la ruta %1. Elegí una carpeta local absoluta sin enlaces ni redirecciones y revisá VOCA_LYRICS_DIRECTORY.
+en.UnsafeDir=Could not verify %1. Choose an absolute local folder without links or redirection and check VOCA_LYRICS_DIRECTORY.
+es.SharedDir=Elegí una carpeta vacía o la carpeta de la instalación registrada de Voca. Para cambiar de ubicación, desinstalá primero la versión anterior.
+en.SharedDir=Choose an empty folder or the registered Voca installation folder. To move Voca, uninstall the previous version first.
+es.HostChanged=El registro o el destino cambió o no pudo verificarse. Revisá la instalación y volvé a intentarlo.
+en.HostChanged=The registration or destination changed or could not be verified. Check the installation and try again.
+es.ManifestBlocked=No se pudo verificar, respaldar o retirar el manifiesto de Voca. Comprobá los permisos y cerrá los programas que lo estén usando.
+en.ManifestBlocked=Could not verify, back up or remove the Voca manifest. Check permissions and close programs using it.
 es.ResultCaption=Instalación completada
 en.ResultCaption=Installation complete
 es.ResultDescription=Voca Desktop quedó instalado y registrado.
 en.ResultDescription=Voca Desktop is installed and registered.
-es.ResultFailed=ATENCIÓN: Voca Desktop se copió, pero no se pudo registrar en el navegador. Se restauró el registro anterior. Volvé a ejecutar este instalador para repararlo.
-en.ResultFailed=WARNING: Voca Desktop was copied, but it could not be registered in the browser. The previous registration was restored. Run this installer again to repair it.
+es.ResultFailed=Registro incompleto. Volvé a ejecutar el instalador para reparar Voca.
+en.ResultFailed=Registration incomplete. Run the installer again to repair Voca.
 es.ResultFolder=Carpeta: %1
 en.ResultFolder=Folder: %1
 es.ResultManifest=Manifiesto de Native Messaging: %1
@@ -265,12 +276,12 @@ es.UninstallDeleteData=Borrar mis datos de Voca%nSe borran solo los archivos que
 en.UninstallDeleteData=Delete my Voca data%nOnly files created by Voca are deleted. This cannot be undone.
 es.UninstallDataDeleted=Se borraron tus datos de Voca en %1.
 en.UninstallDataDeleted=Your Voca data in %1 was deleted.
-es.UninstallDataPartial=Se borraron tus datos de Voca en %1, salvo archivos o carpetas que Voca no creó o que son enlaces, que se dejaron intactos.
-en.UninstallDataPartial=Your Voca data in %1 was deleted, except files or folders that Voca did not create or that are links, which were left untouched.
+es.UninstallDataPartial=Se conservaron algunos o todos los archivos de %1 por seguridad o porque no se pudieron borrar.
+en.UninstallDataPartial=Some or all files in %1 were kept for safety or could not be deleted.
 es.UninstallCustomData=VOCA_LYRICS_DIRECTORY apunta a %1. Esa carpeta no se tocó.
 en.UninstallCustomData=VOCA_LYRICS_DIRECTORY points to %1. That folder was not touched.
-es.UninstallHostKept=%1 seguía registrado para otra instalación de Voca. Ese registro se conservó.
-en.UninstallHostKept=%1 was registered for another Voca installation. That registration was kept.
+es.UninstallHostKept=Se conservó el registro de %1 porque apunta a otra instalación o no se pudo quitar con seguridad.
+en.UninstallHostKept=The registration for %1 was kept because it points elsewhere or could not be safely removed.
 
 [Files]
 ; appsettings.json es configuración de la instalación y puede contener restricciones administrativas
@@ -278,10 +289,6 @@ en.UninstallHostKept=%1 was registered for another Voca installation. That regis
 Source: "{#PayloadDir}\*"; DestDir: "{app}"; Excludes: "appsettings.json"; Flags: ignoreversion recursesubdirs createallsubdirs touch
 Source: "{#PayloadDir}\appsettings.json"; DestDir: "{app}"; Flags: onlyifdoesntexist touch
 Source: "assets\voca.ico"; DestDir: "{app}"; Flags: ignoreversion touch
-
-[UninstallDelete]
-; El manifiesto se genera al instalar (contiene la ruta real), así que Setup no lo tiene en su lista de archivos.
-Type: files; Name: "{app}\{#HostName}.json"
 
 #if StoreUrl != ""
 [Run]
@@ -302,6 +309,7 @@ const
   RuntimeUrl = '{#RuntimeUrl}';
   ATTR_DIRECTORY = $10;
   ATTR_REPARSE = $400;
+  HOST_UNKNOWN = -1;
   HOST_NONE = 0;
   HOST_OURS = 1;
   HOST_ORPHAN = 2;
@@ -313,10 +321,12 @@ type
     Vendor: String;    // Google\Chrome o Microsoft\Edge.
     Policy: String;    // Clave de directivas del navegador (solo lectura).
     AppPath: String;   // Ejecutable en App Paths, para informar si está instalado.
+    HadKey: Boolean;
     HadValue: Boolean; // Había una clave antes de instalar.
     OldValue: String;  // Valor anterior, para restaurarlo si la instalación falla.
     State: Integer;
     OtherExe: String;
+    ExternalBytes: AnsiString; // Manifiesto alternativo, nunca se escribe ni se borra.
     Decided: Boolean;
     Replace: Boolean;  // Escribir la clave de este navegador.
     Written: Boolean;  // La clave se modificó en esta ejecución.
@@ -329,8 +339,9 @@ var
   RequirementsMemo, ResultMemo: TNewMemo;
   RuntimeButton: TNewButton;
   PreviousVersion: String;
-  ManifestBackup: String;
-  BackupTaken, ManifestCreated, InstallSucceeded, RegistrationFailed: Boolean;
+  ManifestBackup, NewManifest: AnsiString;
+  PreparedDir, DecisionDir, PreviousDir, FailureText: String;
+  BackupTaken, ManifestCreated, Preparing, RegistrationFailed, RecoveryFailed: Boolean;
   DeleteUserData, UserDataPartial, UserDataDeleted: Boolean;
   UninstallNotes: String;
 
@@ -356,20 +367,20 @@ begin
   Result := RemoveBackslashUnlessRoot(ExpandConstant('{#DataRoot}'));
 end;
 
-function NormalizeDir(const Path: String): String;
-begin
-  Result := Lowercase(AddBackslash(ExpandFileName(Trim(Path))));
-end;
-
 function SamePath(const A, B: String): Boolean;
 begin
-  Result := CompareText(ExpandFileName(Trim(A)), ExpandFileName(Trim(B))) = 0;
+  Result := CompareText(RemoveBackslashUnlessRoot(ExpandFileName(A)),
+    RemoveBackslashUnlessRoot(ExpandFileName(B))) = 0;
 end;
 
-// True si Child es Parent o está dentro de él. Compara carpetas completas, no prefijos de texto.
 function IsInsideDir(const Child, Parent: String): Boolean;
 begin
-  Result := Pos(NormalizeDir(Parent), NormalizeDir(Child)) = 1;
+  Result := CompareText(Copy(AddBackslash(Child), 1, Length(AddBackslash(Parent))), AddBackslash(Parent)) = 0;
+end;
+
+function Overlap(const A, B: String): Boolean;
+begin
+  Result := IsInsideDir(A, B) or IsInsideDir(B, A);
 end;
 
 function ManifestFile(const Dir: String): String;
@@ -377,23 +388,86 @@ begin
   Result := AddBackslash(Dir) + HostName + '.json';
 end;
 
-function AttributesOf(const Path: String; var Attr: LongWord): Boolean;
+function WinAttributes(Path: String): Integer;
+  external 'GetFileAttributesW@kernel32.dll stdcall';
+function OpenDirectory(Path: String; Access, Share, Security, Disposition, Flags, Template: Cardinal): Integer;
+  external 'CreateFileW@kernel32.dll stdcall';
+function FinalPath(Handle: Integer; Buffer: String; Size, Flags: Cardinal): Cardinal;
+  external 'GetFinalPathNameByHandleW@kernel32.dll stdcall';
+function CloseHandle(Handle: Integer): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+function DriveType(Root: String): Cardinal;
+  external 'GetDriveTypeW@kernel32.dll stdcall';
+
+// No confundir acceso denegado, vínculos rotos ni errores de E/S con ausencia.
+function Missing(const Path: String): Boolean;
 var
-  Rec: TFindRec;
+  Code: Integer;
 begin
-  Result := FindFirst(RemoveBackslashUnlessRoot(Path), Rec);
-  if Result then
-  begin
-    Attr := Rec.Attributes;
-    FindClose(Rec);
-  end;
+  Result := WinAttributes(Path) = -1;
+  if not Result then exit;
+  Code := DLLGetLastError;
+  Result := (Code = 2) or (Code = 3);
 end;
 
 function IsReparsePoint(const Path: String): Boolean;
-var
-  Attr: LongWord;
 begin
-  Result := AttributesOf(Path, Attr) and ((Attr and ATTR_REPARSE) <> 0);
+  Result := (WinAttributes(Path) and ATTR_REPARSE) <> 0;
+end;
+
+function AbsoluteLocal(const Path: String): Boolean;
+begin
+  Result := (Length(Path) >= 3) and (Path[2] = ':') and (Path[3] = '\') and
+    (Pos(':', Copy(Path, 3, Length(Path))) = 0) and (DriveType(Copy(Path, 1, 3)) = 3);
+end;
+
+// Verifica cada componente existente y compara el nombre final de Windows con el solicitado.
+// Se rechazan también alias cortos y unidades sustituidas. El sufijo inexistente se valida sin crearlo.
+function SafeDirectory(const Path: String; CheckWrite: Boolean; var Normal: String): Boolean;
+var
+  Part, Existing, Buffer: String;
+  I, Start, Attr, Handle, Access: Integer;
+  Size: Cardinal;
+begin
+  Result := False;
+  if not AbsoluteLocal(Path) then exit;
+  Normal := RemoveBackslashUnlessRoot(ExpandFileName(Path));
+  Existing := Copy(Normal, 1, 3);
+  Start := 4;
+  for I := 4 to Length(Normal) + 1 do
+    if (I > Length(Normal)) or (Normal[I] = '\') then
+    begin
+      Part := Copy(Normal, Start, I - Start);
+      if (Part = '') or (Trim(Part) <> Part) or (Part[Length(Part)] = '.') then exit;
+      Start := I + 1;
+      Part := Copy(Normal, 1, I - 1);
+      Attr := WinAttributes(Part);
+      if Attr = -1 then
+      begin
+        if not Missing(Part) then exit;
+      end
+      else
+      begin
+        if (Attr and (ATTR_DIRECTORY or ATTR_REPARSE)) <> ATTR_DIRECTORY then exit;
+        Existing := Part;
+      end;
+    end;
+  Access := 0;
+  if CheckWrite then
+  begin
+    if Existing = Normal then Access := 3  // listar y agregar archivos
+    else Access := 4;                     // agregar subcarpeta
+  end;
+  Handle := OpenDirectory(Existing, Access, 7, 0, 3, $02000000, 0);
+  if Handle = -1 then exit;
+  try
+    Buffer := StringOfChar(' ', 32768);
+    Size := FinalPath(Handle, Buffer, Length(Buffer), 0);
+    Result := (Size > 4) and (Size < Length(Buffer)) and
+      (CompareText(Copy(Buffer, 1, Size), '\\?\' + Existing) = 0);
+  finally
+    CloseHandle(Handle);
+  end;
 end;
 
 // Chr solo admite 0-255: wsprintfW con %c arma cualquier unidad UTF-16 (los pares sustitutos llegan por separado).
@@ -476,27 +550,44 @@ begin
   end;
 end;
 
-function ReadManifestExe(const Manifest: String; var Exe: String): Boolean;
+// Leer solo REG_SZ, sin expandir variables ni tratar un error de permisos como valor ausente.
+function QueryValue(Key: Cardinal; SubKey, Name: String; Flags, Kind: Cardinal;
+  Buffer: String; var Size: Cardinal): Integer;
+  external 'RegGetValueW@advapi32.dll stdcall';
+
+function HostSnapshot(const Vendor: String; var Present: Boolean; var Value: String): Boolean;
 var
-  Raw: AnsiString;
+  Buffer: String;
+  Size: Cardinal;
+  Status: Integer;
 begin
-  Result := LoadStringFromFile(Manifest, Raw) and JsonReadString(UTF8Decode(Raw), 'path', Exe) and (Exe <> '');
+  Buffer := StringOfChar(' ', 32768);
+  Size := Length(Buffer) * 2;
+  Status := QueryValue($80000001, HostKey(Vendor), '', $10002, 0, Buffer, Size);
+  Present := Status = 0;
+  Value := '';
+  Result := Status = 2;
+  if not Present then
+  begin
+    Result := Result and not RegValueExists(HKCU32, HostKey(Vendor), '');
+    exit;
+  end;
+  Value := Copy(Buffer, 1, Size div 2 - 1);
+  Result := (Size >= 2) and (Pos(#0, Value) = 0) and
+    RegQueryStringValue(HKCU32, HostKey(Vendor), '', Buffer) and (Value = Buffer);
 end;
 
-// Chrome lee primero la vista de 32 bits del registro y después la de 64. En HKCU\Software ambas son la
-// misma clave, pero se consultan las dos para no depender de esa particularidad.
-function ReadHostValue(const Vendor: String; var Value: String): Boolean;
+function MatchesHost(const Vendor: String; Present: Boolean; const Expected: String): Boolean;
+var
+  Found: Boolean;
+  Value: String;
 begin
-  Result := RegQueryStringValue(HKCU32, HostKey(Vendor), '', Value);
-  if not Result then Result := RegQueryStringValue(HKCU64, HostKey(Vendor), '', Value);
+  Result := HostSnapshot(Vendor, Found, Value) and (Present = Found) and (Expected = Value);
 end;
 
 function HostValueIs(const Vendor, Expected: String): Boolean;
-var
-  V32, V64: String;
 begin
-  Result := RegQueryStringValue(HKCU32, HostKey(Vendor), '', V32) and SamePath(V32, Expected) and
-    RegQueryStringValue(HKCU64, HostKey(Vendor), '', V64) and SamePath(V64, Expected);
+  Result := MatchesHost(Vendor, True, Expected);
 end;
 
 function PolicyBlocksUserHosts(const PolicyKey: String): Boolean;
@@ -552,13 +643,14 @@ procedure OpenSite(Sender: TObject); begin OpenUrl(SiteUrl); end;
 
 // Procesos Voca.exe que se ejecutan desde Dir. Las instalaciones de otras carpetas y cualquier otro
 // programa (incluidos Chrome y Edge) quedan fuera.
-function VocaProcessIds(const Dir: String): TArrayOfString;
+function VocaProcessIds(const Dir: String; var Pids: TArrayOfString): Boolean;
 var
   Locator, Service, Items, Item: Variant;
   I, Count, Pid: Integer;
   Path: String;
 begin
-  SetArrayLength(Result, 0);
+  Result := False;
+  SetArrayLength(Pids, 0);
   try
     Locator := CreateOleObject('WbemScripting.SWbemLocator');
     Service := Locator.ConnectServer('.', 'root\CIMV2');
@@ -567,17 +659,16 @@ begin
     for I := 0 to Count - 1 do
     begin
       Item := Items.ItemIndex(I);
-      if not VarIsNull(Item.ExecutablePath) then
+      if VarIsNull(Item.ExecutablePath) then exit;
+      Path := Item.ExecutablePath;
+      if SamePath(Path, AddBackslash(Dir) + 'Voca.exe') then
       begin
-        Path := Item.ExecutablePath;
-        if IsInsideDir(ExtractFileDir(Path), Dir) then
-        begin
-          SetArrayLength(Result, GetArrayLength(Result) + 1);
-          Pid := Item.ProcessId;
-          Result[GetArrayLength(Result) - 1] := IntToStr(Pid);
-        end;
+        SetArrayLength(Pids, GetArrayLength(Pids) + 1);
+        Pid := Item.ProcessId;
+        Pids[GetArrayLength(Pids) - 1] := IntToStr(Pid);
       end;
     end;
+    Result := True;
   except
     Log('No se pudo consultar los procesos de Voca: ' + GetExceptionMessage);
   end;
@@ -590,7 +681,8 @@ var
   Pids: TArrayOfString;
   I, Code, Waited: Integer;
 begin
-  Pids := VocaProcessIds(Dir);
+  Result := False;
+  if not VocaProcessIds(Dir, Pids) then exit;
   Result := GetArrayLength(Pids) = 0;
   if Result then exit;
   if not Silent then
@@ -598,13 +690,13 @@ begin
   for I := 0 to GetArrayLength(Pids) - 1 do
   begin
     Log('Cerrando Voca, proceso ' + Pids[I]);
-    Exec(ExpandConstant('{sys}\taskkill.exe'), '/PID ' + Pids[I], '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/FI "IMAGENAME eq Voca.exe" /PID ' + Pids[I], '', SW_HIDE, ewWaitUntilTerminated, Code);
   end;
   Waited := 0;
   repeat
     Sleep(250);
     Waited := Waited + 250;
-    Result := GetArrayLength(VocaProcessIds(Dir)) = 0;
+    Result := VocaProcessIds(Dir, Pids) and (GetArrayLength(Pids) = 0);
   until Result or (Waited >= 10000);
   if not Result then Log('Voca sigue abierta después de pedirle que se cierre.');
 end;
@@ -624,37 +716,54 @@ begin
   Hosts[1].AppPath := 'msedge.exe';
 end;
 
-// Clasifica el registro existente de cada navegador respecto de la carpeta de instalación elegida.
+// Los manifiestos alternativos que lanzan el mismo ejecutable se deshabilitan cambiando
+// el valor predeterminado, sin editar el archivo externo. Ante una lectura dudosa se cancela.
+function ClassifyHost(const Dir: String; var Host: TBrowserHost): Integer;
+var
+  Value, Exe, Checked: String;
+begin
+  Result := HOST_UNKNOWN;
+  Host.OtherExe := '';
+  Host.ExternalBytes := '';
+  Host.HadKey := RegKeyExists(HKCU64, HostKey(Host.Vendor));
+  if not HostSnapshot(Host.Vendor, Host.HadValue, Host.OldValue) then exit;
+  Value := Host.OldValue;
+  if not Host.HadValue then Result := HOST_NONE
+  else if Value = '' then Result := HOST_ORPHAN
+  else if not AbsoluteLocal(Value) or not SafeDirectory(ExtractFileDir(Value), False, Checked) then exit
+  else if SamePath(Value, ManifestFile(Dir)) then Result := HOST_OURS
+  else if Missing(Value) then Result := HOST_ORPHAN
+  else
+  begin
+    if IsReparsePoint(Value) or not LoadStringFromFile(Value, Host.ExternalBytes) or
+      not JsonReadString(UTF8Decode(Host.ExternalBytes), 'path', Exe) or (Exe = '') then exit;
+    if ExtractFileDrive(Exe) = '' then Exe := ExpandFileName(AddBackslash(ExtractFileDir(Value)) + Exe);
+    if not AbsoluteLocal(Exe) or not SafeDirectory(ExtractFileDir(Exe), False, Checked) then exit;
+    if SamePath(Exe, AddBackslash(Dir) + 'Voca.exe') then Result := HOST_OURS
+    else if Missing(Exe) then Result := HOST_ORPHAN
+    else if not IsReparsePoint(Exe) and FileExists(Exe) then
+    begin
+      Host.OtherExe := Exe;
+      Result := HOST_OTHER;
+    end;
+  end;
+end;
+
 procedure ClassifyHosts(const Dir: String);
 var
   I: Integer;
-  Value, Exe: String;
+  Before: TBrowserHost;
 begin
   for I := 0 to GetArrayLength(Hosts) - 1 do
   begin
-    Hosts[I].OtherExe := '';
-    Hosts[I].HadValue := ReadHostValue(Hosts[I].Vendor, Value);
-    Hosts[I].OldValue := Value;
-    if not Hosts[I].HadValue then
-      Hosts[I].State := HOST_NONE
-    else if SamePath(Value, ManifestFile(Dir)) then
-      Hosts[I].State := HOST_OURS
-    else if (Trim(Value) = '') or not FileExists(Value) then
-      Hosts[I].State := HOST_ORPHAN
-    else if not ReadManifestExe(Value, Exe) or not FileExists(Exe) then
-    begin
-      Hosts[I].State := HOST_ORPHAN;
-      Hosts[I].OtherExe := Exe;
-    end
-    else if IsInsideDir(ExtractFileDir(Exe), Dir) then
-      Hosts[I].State := HOST_OURS
-    else
-    begin
-      Hosts[I].State := HOST_OTHER;
-      Hosts[I].OtherExe := Exe;
-    end;
-    Log(Format('Native Messaging %s: estado %d, valor anterior "%s"', [Hosts[I].Browser, Hosts[I].State, Value]));
+    Before := Hosts[I];
+    Hosts[I].State := ClassifyHost(Dir, Hosts[I]);
+    if (Dir <> DecisionDir) or (Before.State <> Hosts[I].State) or
+      (Before.OldValue <> Hosts[I].OldValue) or (Before.OtherExe <> Hosts[I].OtherExe) or
+      (Before.ExternalBytes <> Hosts[I].ExternalBytes) or (Before.HadValue <> Hosts[I].HadValue) then Hosts[I].Decided := False;
+    Log(Format('Native Messaging %s: estado %d, valor anterior "%s"', [Hosts[I].Browser, Hosts[I].State, Hosts[I].OldValue]));
   end;
+  DecisionDir := Dir;
 end;
 
 // Decide qué claves se escriben. Otra instalación válida solo se reemplaza con confirmación expresa; en modo
@@ -666,7 +775,8 @@ begin
   for I := 0 to GetArrayLength(Hosts) - 1 do
   begin
     if Hosts[I].Decided then continue;
-    if Hosts[I].State <> HOST_OTHER then
+    if Hosts[I].State = HOST_UNKNOWN then Hosts[I].Replace := False
+    else if Hosts[I].State <> HOST_OTHER then
       Hosts[I].Replace := True
     else if WizardSilent then
       Hosts[I].Replace := HasParam('REPLACENATIVEHOST')
@@ -683,57 +793,142 @@ begin
   Result := RegWriteStringValue(HKCU64, HostKey(Vendor), '', Value);
 end;
 
-procedure DeleteHostKey(const Vendor: String);
+function RemoveHostValue(const Vendor, Expected: String; RemoveEmpty: Boolean): Boolean;
 begin
-  RegDeleteKeyIncludingSubkeys(HKCU64, HostKey(Vendor));
-  RegDeleteKeyIncludingSubkeys(HKCU32, HostKey(Vendor));
+  Result := HostValueIs(Vendor, Expected) and RegDeleteValue(HKCU64, HostKey(Vendor), '');
+  if not Result then exit;
+  if RemoveEmpty then RegDeleteKeyIfEmpty(HKCU64, HostKey(Vendor));
+  Result := MatchesHost(Vendor, False, '');
 end;
 
-// Deja cada clave como estaba antes de esta ejecución.
-procedure RestoreHosts;
-var
-  I: Integer;
-begin
-  for I := 0 to GetArrayLength(Hosts) - 1 do
-    if Hosts[I].Written then
-    begin
-      if Hosts[I].HadValue then WriteHostValue(Hosts[I].Vendor, Hosts[I].OldValue)
-      else DeleteHostKey(Hosts[I].Vendor);
-      Hosts[I].Written := False;
-      Log('Native Messaging restaurado: ' + Hosts[I].Browser);
-    end;
-end;
-
-// Antes de reemplazar archivos se retira el manifiesto: si el navegador intenta abrir Voca mientras se copian,
-// no encuentra el host y falla sin ejecutar archivos a medio copiar. Se conserva su contenido para restaurarlo.
-procedure RemoveManifestForUpdate(const Dir: String);
+function SameBytes(const Path: String; const Expected: AnsiString): Boolean;
 var
   Raw: AnsiString;
 begin
-  if BackupTaken or not FileExists(ManifestFile(Dir)) then exit;
-  if not LoadStringFromFile(ManifestFile(Dir), Raw) then exit;
-  ManifestBackup := Raw;
-  if DeleteFile(ManifestFile(Dir)) then
+  Result := not IsReparsePoint(Path) and LoadStringFromFile(Path, Raw) and (Raw = Expected);
+end;
+
+function ExternalUnchanged(I: Integer): Boolean;
+var
+  Checked: String;
+begin
+  Result := True;
+  if Hosts[I].ExternalBytes <> '' then
+    Result := SafeDirectory(ExtractFileDir(Hosts[I].OldValue), False, Checked) and
+      SameBytes(Hosts[I].OldValue, Hosts[I].ExternalBytes)
+  else if (Hosts[I].State = HOST_ORPHAN) and (Hosts[I].OldValue <> '') then
+    Result := Missing(Hosts[I].OldValue);
+end;
+
+function OriginalHost(I: Integer): Boolean;
+begin
+  Result := MatchesHost(Hosts[I].Vendor, Hosts[I].HadValue, Hosts[I].OldValue) and ExternalUnchanged(I);
+end;
+
+function CheckHosts: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 0 to GetArrayLength(Hosts) - 1 do
+    if Hosts[I].Written then
+    begin
+      if not HostValueIs(Hosts[I].Vendor, ManifestFile(PreparedDir)) or not ExternalUnchanged(I) then exit;
+    end
+    else if not OriginalHost(I) then exit;
+  Result := True;
+end;
+
+function RestoreHosts: Boolean;
+var
+  I: Integer;
+  Ok: Boolean;
+begin
+  Result := True;
+  for I := 0 to GetArrayLength(Hosts) - 1 do
   begin
-    BackupTaken := True;
-    Log('Manifiesto retirado durante la actualización.');
+    Ok := OriginalHost(I);
+    if not Ok and Hosts[I].Written and HostValueIs(Hosts[I].Vendor, ManifestFile(PreparedDir)) then
+    begin
+      if Hosts[I].HadValue then Ok := ExternalUnchanged(I) and WriteHostValue(Hosts[I].Vendor, Hosts[I].OldValue)
+      else Ok := RemoveHostValue(Hosts[I].Vendor, ManifestFile(PreparedDir), not Hosts[I].HadKey);
+    end;
+    if not Ok or not OriginalHost(I) then
+    begin
+      Log('No se pudo restaurar o verificar el registro, posible cambio concurrente: ' + Hosts[I].Browser);
+      Result := False;
+    end;
+    Hosts[I].Written := False;
   end;
 end;
 
-// Deshace lo hecho con el manifiesto en esta ejecución: borra el generado y repone el anterior, si había.
-procedure RestoreManifest(const Dir: String);
+// El archivo temporal se crea en el mismo volumen. MoveFileW nunca reemplaza un destino concurrente.
+function TempFile(Dir, Prefix: String; Unique: Cardinal; Buffer: String): Cardinal;
+  external 'GetTempFileNameW@kernel32.dll stdcall';
+function PublishFile(Source, Dest: String): Boolean;
+  external 'MoveFileW@kernel32.dll stdcall';
+
+function PublishManifest(const Dir: String; const Bytes: AnsiString): Boolean;
+var
+  Temp: String;
 begin
-  if ManifestCreated then
-  begin
-    DeleteFile(ManifestFile(Dir));
-    ManifestCreated := False;
+  Result := False;
+  Temp := StringOfChar(' ', 261);
+  if TempFile(Dir, 'voc', 0, Temp) = 0 then exit;
+  Temp := Copy(Temp, 1, Pos(#0, Temp) - 1);
+  try
+    Result := SaveStringToFile(Temp, Bytes, False) and SameBytes(Temp, Bytes) and
+      PublishFile(Temp, ManifestFile(Dir));
+  finally
+    if not Result then DeleteFile(Temp);
   end;
-  if BackupTaken and DirExists(Dir) then
-    if SaveStringToFile(ManifestFile(Dir), ManifestBackup, False) then
-    begin
-      BackupTaken := False;
-      Log('Manifiesto anterior restaurado.');
-    end;
+end;
+
+function OwnManifest(const Dir: String; var Raw: AnsiString): Boolean;
+var
+  Exe, Name: String;
+begin
+  Result := not IsReparsePoint(ManifestFile(Dir)) and LoadStringFromFile(ManifestFile(Dir), Raw) and
+    JsonReadString(UTF8Decode(Raw), 'name', Name) and (Name = HostName) and
+    JsonReadString(UTF8Decode(Raw), 'path', Exe) and AbsoluteLocal(Exe) and
+    SamePath(Exe, AddBackslash(Dir) + 'Voca.exe');
+end;
+
+function RemoveManifestForUpdate(const Dir: String): Boolean;
+var
+  Path: String;
+begin
+  Path := ManifestFile(Dir);
+  Result := Missing(Path);
+  if Result then exit;
+  if not OwnManifest(Dir, ManifestBackup) or not SameBytes(Path, ManifestBackup) then exit;
+  if not DeleteFile(Path) then exit;
+  BackupTaken := True;
+  Result := Missing(Path);
+  if Result then Log('Manifiesto retirado y ausencia verificada.');
+end;
+
+function RestoreManifest(const Dir: String): Boolean;
+var
+  Path, Checked: String;
+begin
+  Result := False;
+  if not SafeDirectory(Dir, False, Checked) then exit;
+  Path := ManifestFile(Dir);
+  if BackupTaken and SameBytes(Path, ManifestBackup) then
+  begin
+    Result := True;
+    exit;
+  end;
+  if ManifestCreated and not Missing(Path) then
+    if not SameBytes(Path, NewManifest) or not DeleteFile(Path) then exit;
+  if not Missing(Path) then exit;
+#ifdef TestVariant
+  if HasParam('TESTRESTORE') then exit;
+#endif
+  if BackupTaken then
+    Result := PublishManifest(Dir, ManifestBackup) and SameBytes(Path, ManifestBackup)
+  else Result := Missing(Path);
 end;
 
 function BuildManifest(const Exe: String): String;
@@ -749,50 +944,41 @@ begin
     '}' + #13#10;
 end;
 
-// Antes de copiar archivos: escribe y verifica las claves de los navegadores elegidos. Apuntan al manifiesto,
-// que todavía no existe, así que el navegador no puede iniciar Voca hasta que la copia termine. Si algo falla,
-// se restauran las claves anteriores y se cancela la instalación antes de tocar ningún archivo.
+// El destino no existe hasta terminar la copia. No reescribir valores que ya son correctos.
 function RegisterHosts(const Dir: String): String;
 var
   I: Integer;
 begin
-  Result := '';
+  Result := CustomMessage('HostChanged');
   for I := 0 to GetArrayLength(Hosts) - 1 do
-    if Hosts[I].Replace then
-    begin
-      Hosts[I].Written := True;
-      if not WriteHostValue(Hosts[I].Vendor, ManifestFile(Dir)) then
-        Result := 'no se pudo escribir ' + HostKey(Hosts[I].Vendor)
-      else if not HostValueIs(Hosts[I].Vendor, ManifestFile(Dir)) then
-        Result := 'la clave de ' + Hosts[I].Browser + ' no quedó verificada';
-      if Result <> '' then break;
-      Log('Native Messaging registrado: ' + Hosts[I].Browser + ' -> ' + ManifestFile(Dir));
-    end;
-#ifdef TestFailAfterRegistry
-  if Result = '' then Result := 'falla simulada por la prueba';
+  begin
+    if not OriginalHost(I) then exit;
+    if not Hosts[I].Replace or (Hosts[I].OldValue = ManifestFile(Dir)) then continue;
+#ifdef TestVariant
+    if HasParam('TESTWRITE') and (I = 1) then exit;
 #endif
-  if Result <> '' then RestoreHosts;
+    if not WriteHostValue(Hosts[I].Vendor, ManifestFile(Dir)) then exit;
+    Hosts[I].Written := True;
+    if not HostValueIs(Hosts[I].Vendor, ManifestFile(Dir)) then exit;
+  end;
+  if CheckHosts and Missing(ManifestFile(Dir)) then Result := '';
 end;
 
-// Después de copiar archivos: genera el manifiesto con la ruta real de Voca.exe y lo verifica byte a byte.
 function WriteManifest(const Dir: String): String;
 var
-  Exe: String;
-  Expected, Raw: AnsiString;
+  Exe, Checked: String;
 begin
-  Result := '';
+  Result := CustomMessage('HostChanged');
+  if not CheckHosts or not SafeDirectory(Dir, False, Checked) then exit;
+  Result := CustomMessage('ResultFailed');
   Exe := AddBackslash(Dir) + 'Voca.exe';
-  // BuildManifest solo produce ASCII (JsonEscape): la conversión a AnsiString no pierde nada y el archivo es
-  // UTF-8 válido sin BOM.
-  Expected := BuildManifest(Exe);
-  if not FileExists(Exe) then Result := 'falta ' + Exe
-  else if not SaveStringToFile(ManifestFile(Dir), Expected, False) then Result := 'no se pudo escribir ' + ManifestFile(Dir)
-  else
-  begin
-    ManifestCreated := True;
-    if not LoadStringFromFile(ManifestFile(Dir), Raw) or (Raw <> Expected) then
-      Result := 'el manifiesto escrito no coincide con el esperado';
-  end;
+  NewManifest := BuildManifest(Exe);
+  if not FileExists(Exe) or IsReparsePoint(Exe) then exit;
+#ifdef TestVariant
+  if HasParam('TESTMANIFEST') or HasParam('TESTRESTORE') then exit;
+#endif
+  ManifestCreated := PublishManifest(Dir, NewManifest);
+  if ManifestCreated and SameBytes(ManifestFile(Dir), NewManifest) and CheckHosts then Result := '';
 end;
 
 // ---------------------------------------------------------------- validaciones
@@ -802,42 +988,79 @@ begin
   if not RegQueryStringValue(HKCU, UninstallKey, 'DisplayVersion', Result) then Result := '';
 end;
 
+function InstalledDir: String;
+begin
+  if not RegQueryStringValue(HKCU, UninstallKey, 'Inno Setup: App Path', Result) then Result := '';
+end;
+
+// La publicación es plana. Una carpeta no vacía solo sirve para reparar la instalación registrada.
+function DedicatedDir(const Dir: String): Boolean;
+var
+  Rec: TFindRec;
+  Upgrade: Boolean;
+begin
+  Result := False;
+  Upgrade := PreviousDir <> '';
+  if Upgrade and not SamePath(PreviousDir, Dir) then exit;
+  if Missing(Dir) then
+  begin
+    Result := True;
+    exit;
+  end;
+  if not FindFirst(AddBackslash(Dir) + '*', Rec) then exit;
+  try
+    repeat
+      if (Rec.Name = '.') or (Rec.Name = '..') then continue;
+      if not Upgrade or ((Rec.Attributes and (ATTR_REPARSE or ATTR_DIRECTORY)) <> 0) then exit;
+      if (CompareText(ExtractFileExt(Rec.Name), '.exe') = 0) and
+        (CompareText(Rec.Name, 'Voca.exe') <> 0) and (CompareText(Rec.Name, 'createdump.exe') <> 0) and
+        (CompareText(Rec.Name, 'unins000.exe') <> 0) then exit;
+    until not FindNext(Rec);
+  finally
+    FindClose(Rec);
+  end;
+  Result := not Upgrade or (FileExists(AddBackslash(Dir) + 'unins000.dat') and
+    FileExists(AddBackslash(Dir) + 'unins000.exe'));
+end;
+
 function ValidateInstallDir(const Dir: String): String;
 var
-  Data, Custom, Probe, Existing: String;
+  Target, Data, Custom, Location: String;
 begin
-  Result := '';
-  Data := DataRoot;
-  if NormalizeDir(Dir) = NormalizeDir(ExtractFileDrive(Dir)) then
+  Result := FmtMessage(CustomMessage('UnsafeDir'), [Dir]);
+  if not SafeDirectory(Dir, False, Target) or not SafeDirectory(DataRoot, False, Data) then exit;
+  if Length(Target) <= 3 then
   begin
     Result := CustomMessage('DirRoot');
     exit;
   end;
-  if IsInsideDir(Dir, Data) then
+  if IsInsideDir(Target, Data) then
   begin
     Result := FmtMessage(CustomMessage('DirInsideData'), [Data]);
     exit;
   end;
-  if IsInsideDir(Data, Dir) then
+  if IsInsideDir(Data, Target) then
   begin
     Result := FmtMessage(CustomMessage('DirContainsData'), [Data, ExpandConstant('{userpf}\Voca')]);
     exit;
   end;
-  Custom := GetEnv('VOCA_LYRICS_DIRECTORY');
-  if (Custom <> '') and (IsInsideDir(Dir, Custom) or IsInsideDir(Custom, Dir)) then
+  Location := GetEnv('VOCA_LYRICS_DIRECTORY');
+  if Location <> '' then
   begin
-    Result := FmtMessage(CustomMessage('DirInsideData'), [Custom]);
-    exit;
+    if not SafeDirectory(Location, False, Custom) then exit;
+    if Overlap(Target, Custom) then
+    begin
+      Result := FmtMessage(CustomMessage('DirInsideData'), [Custom]);
+      exit;
+    end;
   end;
-  // Permiso de escritura: se prueba en la carpeta existente más cercana, sin crear la de destino.
-  Existing := RemoveBackslashUnlessRoot(ExpandFileName(Dir));
-  while (Existing <> '') and not DirExists(Existing) and (ExtractFileDir(Existing) <> Existing) do
-    Existing := ExtractFileDir(Existing);
-  Probe := AddBackslash(Existing) + '.voca-setup-' + GetDateTimeString('yyyymmddhhnnsszzz', #0, #0) + '.tmp';
-  if not SaveStringToFile(Probe, '', False) then
-    Result := FmtMessage(CustomMessage('DirNotWritable'), [Dir, ExpandConstant('{userpf}\Voca')])
-  else
-    DeleteFile(Probe);
+  Result := CustomMessage('HostChanged');
+  if (InstalledVersion <> PreviousVersion) or (InstalledDir <> PreviousDir) or
+    (RegKeyExists(HKCU, UninstallKey) <> (PreviousDir <> '')) then exit;
+  Result := CustomMessage('SharedDir');
+  if not DedicatedDir(Target) then exit;
+  Result := FmtMessage(CustomMessage('DirNotWritable'), [Dir, ExpandConstant('{userpf}\Voca')]);
+  if SafeDirectory(Target, True, Location) then Result := '';
 end;
 
 // ---------------------------------------------------------------- asistente
@@ -877,6 +1100,7 @@ begin
     if PolicyBlocksUserHosts(Hosts[I].Policy) then
       Text := AddLine(Text, FmtMessage(CustomMessage('ReqPolicyBlocked'), [Hosts[I].Browser]));
     case Hosts[I].State of
+      HOST_UNKNOWN: Text := AddLine(Text, CustomMessage('HostChanged'));
       HOST_NONE: Text := AddLine(Text, FmtMessage(CustomMessage('ReqHostNone'), [Hosts[I].Browser]));
       HOST_OURS: Text := AddLine(Text, FmtMessage(CustomMessage('ReqHostOurs'), [Hosts[I].Browser]));
       HOST_ORPHAN: Text := AddLine(Text, FmtMessage(CustomMessage('ReqHostOrphan'), [Hosts[I].Browser, Hosts[I].OldValue]));
@@ -896,7 +1120,13 @@ var
 begin
   Dir := ExpandConstant('{app}');
   Text := '';
-  if RegistrationFailed then Text := AddLine(Text, CustomMessage('ResultFailed'));
+  if RegistrationFailed then
+  begin
+    ResultPage.Caption := CustomMessage('ResultFailed');
+    ResultPage.Description := '';
+    ResultMemo.Text := FailureText;
+    exit;
+  end;
   Text := AddLine(Text, FmtMessage(CustomMessage('ResultFolder'), [Dir]));
   Text := AddLine(Text, FmtMessage(CustomMessage('ResultManifest'), [ManifestFile(Dir)]));
   Text := AddLine(Text, FmtMessage(CustomMessage('ResultOrigin'), [ExtensionOrigin]));
@@ -982,10 +1212,25 @@ end;
 function InitializeSetup: Boolean;
 var
   Installed, Current: Int64;
+  I: Integer;
+  Argument: String;
 begin
+  Result := False;
+  // Inno puede resolver /DIR relativo contra el directorio actual antes de mostrar el asistente.
+  for I := 1 to ParamCount do
+  begin
+    Argument := ParamStr(I);
+    if (CompareText(Copy(Argument, 1, 5), '/DIR=') = 0) and
+      not AbsoluteLocal(Copy(Argument, 6, Length(Argument))) then
+    begin
+      SuppressibleMsgBox(FmtMessage(CustomMessage('UnsafeDir'), [Argument]), mbCriticalError, MB_OK, IDOK);
+      exit;
+    end;
+  end;
   Result := True;
   InitHosts;
   PreviousVersion := InstalledVersion;
+  PreviousDir := InstalledDir;
   if (PreviousVersion <> '') and StrToVersion(PreviousVersion, Installed) and StrToVersion(AppVersionText, Current) and
     (ComparePackedVersion(Installed, Current) > 0) and not HasParam('ALLOWDOWNGRADE') then
   begin
@@ -997,7 +1242,12 @@ end;
 procedure CurPageChanged(CurPageID: Integer);
 begin
   if CurPageID = RequirementsPage.ID then FillRequirements
-  else if CurPageID = ResultPage.ID then FillResult;
+  else if CurPageID = ResultPage.ID then FillResult
+  else if (CurPageID = wpFinished) and RegistrationFailed then
+  begin
+    WizardForm.FinishedHeadingLabel.Caption := CustomMessage('ResultFailed');
+    WizardForm.FinishedLabel.Caption := FailureText;
+  end;
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
@@ -1015,22 +1265,88 @@ begin
     end;
   end
   else if CurPageID = RequirementsPage.ID then
+  begin
+    ClassifyHosts(WizardDirValue);
     DecideHosts;
+  end;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := RegistrationFailed and (PageID = ExtensionPage.ID);
+end;
+
+// Una sola recuperación, siempre sobre la ruta preparada, incluso al cancelar el asistente.
+function Recover: String;
+var
+  FileOk, RegistryOk: Boolean;
+begin
+  Preparing := False;
+  FileOk := RestoreManifest(PreparedDir);
+  if not FileOk then Log('No se pudo restaurar o verificar el manifiesto: ' + ManifestFile(PreparedDir));
+  RegistryOk := RestoreHosts;
+  BackupTaken := False;
+  ManifestCreated := False;
+  RecoveryFailed := not (FileOk and RegistryOk and CheckHosts);
+  if RecoveryFailed then Result := CustomMessage('Partial')
+  else Result := CustomMessage('Recovered');
+  Log(Result);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  I: Integer;
 begin
-  // Se repite todo acá: en modo silencioso las páginas no se muestran, y entre páginas pudo cambiar el equipo.
-  Result := ValidateInstallDir(WizardDirValue);
-  if Result <> '' then exit;
-  ClassifyHosts(WizardDirValue);
-  DecideHosts;
-  RemoveManifestForUpdate(WizardDirValue);
-  if not CloseVoca(WizardDirValue, WizardSilent) then
+  Result := CustomMessage('Partial');
+  if RecoveryFailed then exit;
+  if Preparing then
   begin
-    RestoreManifest(WizardDirValue);
-    Result := CustomMessage('VocaStillRunning');
+    Result := Recover;
+    if RecoveryFailed then exit;
   end;
+  PreparedDir := WizardDirValue;
+  Result := ValidateInstallDir(PreparedDir);
+  if Result <> '' then exit;
+  ClassifyHosts(PreparedDir);
+  for I := 0 to GetArrayLength(Hosts) - 1 do
+    if Hosts[I].State = HOST_UNKNOWN then
+    begin
+      Result := CustomMessage('HostChanged');
+      exit;
+    end;
+  DecideHosts;
+  Result := ValidateInstallDir(PreparedDir);
+  if Result <> '' then exit;
+  Result := CustomMessage('HostChanged');
+  if not CheckHosts then exit;
+  if not RemoveManifestForUpdate(PreparedDir) then
+  begin
+    Result := CustomMessage('ManifestBlocked');
+    if BackupTaken then Result := Result + #13#10 + Recover;
+    Log(Result);
+    exit;
+  end;
+  Preparing := True;
+  Result := RegisterHosts(PreparedDir);
+  if Result = '' then
+    if not CloseVoca(PreparedDir, WizardSilent) then Result := CustomMessage('VocaStillRunning');
+  if Result <> '' then
+  begin
+    Log(Result);
+    Result := Result + #13#10 + Recover;
+  end;
+end;
+
+function ReadyToCopy: String;
+var
+  Pids: TArrayOfString;
+begin
+  Result := CustomMessage('HostChanged');
+  if not Preparing or (WizardDirValue <> PreparedDir) or not CheckHosts or
+    not Missing(ManifestFile(PreparedDir)) then exit;
+  Result := CustomMessage('VocaStillRunning');
+  if not VocaProcessIds(PreparedDir, Pids) or (GetArrayLength(Pids) <> 0) then exit;
+  Result := ValidateInstallDir(PreparedDir);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -1039,47 +1355,51 @@ var
 begin
   if CurStep = ssInstall then
   begin
-    Error := RegisterHosts(WizardDirValue);
+#ifdef TestVariant
+    if HasParam('TESTCANCEL') then Abort;
+    if HasParam('TESTDRIFT') then Sleep(2000);
+    if HasParam('TESTCONCURRENT') then WriteHostValue(Hosts[0].Vendor, 'concurrent');
+#endif
+    Error := ReadyToCopy;
+#ifdef TestFailAfterRegistry
+    if Error = '' then Error := 'falla simulada por la prueba';
+#endif
     if Error <> '' then
     begin
-      RestoreManifest(WizardDirValue);
+      if Preparing then Error := Error + #13#10 + Recover;
       Log('Instalación cancelada: ' + Error);
-      SuppressibleMsgBox(FmtMessage(CustomMessage('RegistrationFailed'), [Error]), mbCriticalError, MB_OK, IDOK);
+      SuppressibleMsgBox(Error, mbCriticalError, MB_OK, IDOK);
       Abort;
     end;
   end
   else if CurStep = ssPostInstall then
   begin
-    Error := WriteManifest(ExpandConstant('{app}'));
+    Error := WriteManifest(PreparedDir);
     if Error <> '' then
     begin
-      // Los archivos ya están copiados: se deshace el registro y se informa. Volver a ejecutar el instalador
-      // lo repara. GetCustomSetupExitCode devuelve un código distinto de cero.
-      RestoreHosts;
-      RestoreManifest(ExpandConstant('{app}'));
       RegistrationFailed := True;
-      Log('Registro de Native Messaging fallido: ' + Error);
-      SuppressibleMsgBox(FmtMessage(CustomMessage('RegistrationFailed'), [Error]), mbCriticalError, MB_OK, IDOK);
+      FailureText := FmtMessage(CustomMessage('RegistrationFailed'), [Error]) + #13#10 + Recover;
+      Log(FailureText);
+      SuppressibleMsgBox(FailureText, mbCriticalError, MB_OK, IDOK);
     end;
-    InstallSucceeded := True;
+    Preparing := False;
   end;
 end;
 
 function GetCustomSetupExitCode: Integer;
 begin
-  if RegistrationFailed then Result := 10 else Result := 0;
+  if RecoveryFailed then Result := 11
+  else if RegistrationFailed then Result := 10
+  else Result := 0;
 end;
 
 procedure DeinitializeSetup;
+var
+  MessageText: String;
 begin
-  // Instalación cancelada o fallida después de tocar algo: claves y manifiesto vuelven a su estado anterior.
-  if InstallSucceeded then exit;
-  RestoreHosts;
-  if BackupTaken or ManifestCreated then
-  begin
-    RestoreManifest(WizardDirValue);
-    RemoveDir(WizardDirValue);
-  end;
+  if not Preparing then exit;
+  MessageText := Recover;
+  if RecoveryFailed then SuppressibleMsgBox(MessageText, mbCriticalError, MB_OK, IDOK);
 end;
 
 // Resumen con lo que ya se decidió: carpeta, tipo de instalación y qué navegador queda registrado.
@@ -1116,50 +1436,85 @@ begin
   end;
 end;
 
-// Borra en Folder solo archivos con las extensiones que crea Voca. No entra en subcarpetas ni sigue enlaces.
-procedure DeleteOwnFiles(const Folder: String; const Extensions: String);
+function IsHex(const Name: String; Count: Integer): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  if Length(Name) <> Count then exit;
+  for I := 1 to Count do
+    if Pos(Name[I], '0123456789abcdefABCDEF') = 0 then exit;
+  Result := True;
+end;
+
+// PlaybackFrame.ValidId y LyricsStorage.IsEncodedId: validar también el ASCII decodificado.
+function VideoId(const Name: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  if Length(Name) <> 11 then exit;
+  for I := 1 to 11 do
+    if Pos(Name[I], 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-') = 0 then exit;
+  Result := True;
+end;
+
+function ManagedName(const FileName: String; Songs: Boolean): Boolean;
+var
+  Name, Ext, Decoded: String;
+  I: Integer;
+begin
+  Ext := Lowercase(ExtractFileExt(FileName));
+  Name := ChangeFileExt(FileName, '');
+  Result := (Ext = '.tmp') and IsHex(Name, 32);
+  if Result or not Songs then exit;
+  if (Ext = '.lrc') and VideoId(Name) then
+  begin
+    Result := True;
+    exit;
+  end;
+  if ((Ext <> '.lrc') and (Ext <> '.json') and (Ext <> '.offset')) or not IsHex(Name, 22) then exit;
+  Decoded := '';
+  for I := 0 to 10 do
+    Decoded := Decoded + Chr(StrToInt('$' + Copy(Name, 2 * I + 1, 2)));
+  Result := VideoId(Decoded);
+end;
+
+procedure DeleteOwnFiles(const Folder: String; Songs: Boolean);
 var
   Rec: TFindRec;
-  Ext: String;
 begin
   if FindFirst(AddBackslash(Folder) + '*', Rec) then
   try
     repeat
-      if (Rec.Name = '.') or (Rec.Name = '..') then continue;
-      Ext := Lowercase(ExtractFileExt(Rec.Name));
-      if ((Rec.Attributes and (ATTR_DIRECTORY or ATTR_REPARSE)) = 0) and (Ext <> '') and (Pos(Ext + ';', Extensions) > 0) then
-        DeleteOwnFile(AddBackslash(Folder) + Rec.Name)
-      else
-      begin
-        UserDataPartial := True;
-        Log('Se conserva lo que Voca no creó: ' + AddBackslash(Folder) + Rec.Name);
-      end;
+      if ((Rec.Attributes and (ATTR_DIRECTORY or ATTR_REPARSE)) = 0) and ManagedName(Rec.Name, Songs) then
+        DeleteOwnFile(AddBackslash(Folder) + Rec.Name);
     until not FindNext(Rec);
   finally
     FindClose(Rec);
   end;
 end;
 
-// Borrado explícito de los datos de Voca: lista cerrada de archivos y carpetas propias, sin seguir enlaces
-// simbólicos ni puntos de reanálisis, sin tocar VOCA_LYRICS_DIRECTORY ni archivos que Voca no creó.
 procedure DeleteVocaData;
 var
-  Root, Lyrics, Songs: String;
-  Rec: TFindRec;
+  Root, Lyrics, Songs, Custom, Checked: String;
 begin
   Root := DataRoot;
-  if not DirExists(Root) then exit;
-  if IsReparsePoint(Root) then
+  if Missing(Root) then exit;
+  UserDataDeleted := True;
+  Custom := GetEnv('VOCA_LYRICS_DIRECTORY');
+  if IsReparsePoint(Root) or not SafeDirectory(Root, False, Checked) or
+    ((Custom <> '') and (not SafeDirectory(Custom, False, Checked) or Overlap(Root, Checked))) then
   begin
     UserDataPartial := True;
-    Log('La carpeta de datos es un enlace; no se borra: ' + Root);
+    Log('Se conserva la carpeta de datos por redirección o ruta no verificable: ' + Root);
     exit;
   end;
   Lyrics := AddBackslash(Root) + 'Lyrics';
   Songs := AddBackslash(Lyrics) + 'youtube-music';
-  if DirExists(Songs) and not IsReparsePoint(Lyrics) and not IsReparsePoint(Songs) then
+  if SafeDirectory(Songs, False, Checked) and DirExists(Songs) then
   begin
-    DeleteOwnFiles(Songs, '.lrc;.offset;.json;.tmp;');
+    DeleteOwnFiles(Songs, True);
     RemoveDir(Songs);
   end;
   if DirExists(Lyrics) and not IsReparsePoint(Lyrics) then RemoveDir(Lyrics);
@@ -1169,27 +1524,25 @@ begin
   DeleteOwnFile(AddBackslash(Root) + 'privacy.invalid.json');
   DeleteOwnFile(AddBackslash(Root) + 'account.bin');
   DeleteOwnFile(AddBackslash(Root) + 'account.bin.tmp');
-  // Temporales de escritura atómica de Voca: <32 dígitos hexadecimales>.tmp.
-  if FindFirst(AddBackslash(Root) + '*.tmp', Rec) then
-  try
-    repeat
-      if (Length(Rec.Name) = 36) and ((Rec.Attributes and (ATTR_DIRECTORY or ATTR_REPARSE)) = 0) then
-        DeleteOwnFile(AddBackslash(Root) + Rec.Name);
-    until not FindNext(Rec);
-  finally
-    FindClose(Rec);
-  end;
+  DeleteOwnFiles(Root, False);
   if not RemoveDir(Root) then
   begin
     UserDataPartial := True;
     Log('La carpeta de datos no quedó vacía; se conserva: ' + Root);
   end;
-  UserDataDeleted := True;
 end;
 
 function InitializeUninstall: Boolean;
+var
+  Checked: String;
 begin
   InitHosts;
+  Result := SafeDirectory(ExpandConstant('{app}'), False, Checked);
+  if not Result then
+  begin
+    SuppressibleMsgBox(FmtMessage(CustomMessage('UnsafeDir'), [ExpandConstant('{app}')]), mbError, MB_OK, IDOK);
+    exit;
+  end;
   Result := CloseVoca(ExpandConstant('{app}'), UninstallSilent);
   if not Result then SuppressibleMsgBox(CustomMessage('VocaStillRunning'), mbError, MB_OK, IDOK);
 end;
@@ -1197,22 +1550,29 @@ end;
 procedure UnregisterHosts;
 var
   I: Integer;
-  Value: String;
+  Value, Dir, Path: String;
+  Present, Own: Boolean;
+  Raw: AnsiString;
 begin
+  Dir := ExpandConstant('{app}');
+  Path := ManifestFile(Dir);
+  Own := OwnManifest(Dir, Raw);
   for I := 0 to GetArrayLength(Hosts) - 1 do
-    if ReadHostValue(Hosts[I].Vendor, Value) then
+  begin
+    if HostSnapshot(Hosts[I].Vendor, Present, Value) then
     begin
-      if SamePath(Value, ManifestFile(ExpandConstant('{app}'))) then
+      if not Present then continue;
+      if (CompareText(Value, Path) = 0) and (Own or Missing(Path)) and RemoveHostValue(Hosts[I].Vendor, Value, True) then
       begin
-        DeleteHostKey(Hosts[I].Vendor);
         Log('Native Messaging eliminado: ' + Hosts[I].Browser);
-      end
-      else
-      begin
-        UninstallNotes := UninstallNotes + FmtMessage(CustomMessage('UninstallHostKept'), [Hosts[I].Browser]) + #13#10#13#10;
-        Log('Native Messaging de otra instalación, se conserva: ' + Hosts[I].Browser + ' -> ' + Value);
+        continue;
       end;
     end;
+    UninstallNotes := UninstallNotes + FmtMessage(CustomMessage('UninstallHostKept'), [Hosts[I].Browser]) + #13#10#13#10;
+    Log('Se conserva el registro de ' + Hosts[I].Browser);
+  end;
+  if Own and SameBytes(Path, Raw) then
+    if not DeleteFile(Path) then Log('No se pudo eliminar ' + Path);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
