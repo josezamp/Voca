@@ -21,28 +21,43 @@ public enum CredentialCheck { Invalid, Unconfirmed, Valid }
 // Reglas de las cuentas, compartidas por la API REST y por las pantallas web. Las respuestas a pedidos por
 // correo son siempre las mismas, exista o no la cuenta; el nombre de usuario es público y sí informa si está en uso.
 public sealed class AccountService(UserManager<VocaUser> users, SessionService sessions, IAccountEmailSender mail,
-    IOptions<AccountOptions> options, IHostEnvironment environment, IHttpContextAccessor http, TimeProvider time,
+    IOptions<AccountOptions> options, IHttpContextAccessor http, TimeProvider time,
     BoundedCache cache, IdentitySeedState seed, VocaDbContext db, ILogger<AccountService> logger)
 {
     private const string LinkError = "El enlace no es válido o venció. Pedí uno nuevo.";
     private AccountOptions Options => options.Value;
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
-    // Sin proveedor de correo nadie podría confirmar su cuenta. En producción, además, hacen falta los
-    // términos y la política de privacidad publicados: no se registra a nadie sin poder mostrárselos.
-    // Tampoco se abre hasta que los roles estén en la base (ver IdentityMaintenance).
-    public bool RegistrationOpen => mail.IsConfigured && seed.Ready && (Options.HasTerms || !environment.IsProduction());
-    public bool RequiresTerms => Options.HasTerms;
+    public bool RegistrationOpen => Options.RegistrationEnabled && Options.HasTerms && mail.IsConfigured && seed.Ready;
+    public bool HasAcceptedTerms(VocaUser user) => Options.HasTerms && user.TermsAcceptedAtUtc is not null &&
+        user.TermsVersion == Options.TermsVersion;
+
+    private string? ValidateAcceptance(bool accepted, string? version)
+    {
+        if (!Options.HasTerms || version != Options.TermsVersion)
+            return "Revisá la versión vigente de los términos y volvé a elegir.";
+        return accepted ? null : "Para continuar tenés que aceptar los términos de uso.";
+    }
+
+    public async Task<string?> AcceptTermsAsync(VocaUser user, bool accepted, string? version)
+    {
+        if (ValidateAcceptance(accepted, version) is { } error) return error;
+        if (HasAcceptedTerms(user)) return null; // Repetir el envío no cambia la fecha.
+        user.TermsVersion = Options.TermsVersion;
+        user.TermsAcceptedAtUtc = user.UpdatedAtUtc = Now;
+        return (await users.UpdateAsync(user)).Succeeded ? null : "No se pudo guardar la aceptación. Volvé a iniciar sesión.";
+    }
 
     public async Task<Dictionary<string, string[]>> RegisterAsync(RegisterRequest? request)
     {
+        if (!RegistrationOpen) return new() { ["registration"] = ["El registro todavía no está habilitado."] };
         var errors = new Dictionary<string, string[]>();
         string username = request?.Username?.Trim() ?? "", email = request?.Email?.Trim() ?? "";
         if (Usernames.Validate(username) is { } invalid) errors["username"] = [invalid];
         if (!IsEmail(email)) errors["email"] = ["Ingresá un correo válido."];
         ValidatePassword(request?.Password, request?.ConfirmPassword, "password", errors);
-        if (RequiresTerms && request?.AcceptTerms != true)
-            errors["acceptTerms"] = ["Para crear la cuenta tenés que aceptar los términos y la política de privacidad."];
+        if (ValidateAcceptance(request?.AcceptTerms == true, request?.TermsVersion) is { } errorMessage)
+            errors[request?.TermsVersion == Options.TermsVersion ? "acceptTerms" : "termsVersion"] = [errorMessage];
         if (errors.Count > 0) return errors;
 
         // Una cuenta que nunca se confirmó y cuyo enlace venció no retiene el nombre ni el correo.
@@ -65,7 +80,7 @@ public sealed class AccountService(UserManager<VocaUser> users, SessionService s
         var user = new VocaUser
         {
             UserName = username, Email = email, CreatedAtUtc = Now, UpdatedAtUtc = Now,
-            TermsVersion = RequiresTerms ? Options.TermsVersion : null, TermsAcceptedAtUtc = RequiresTerms ? Now : null
+            TermsVersion = Options.TermsVersion, TermsAcceptedAtUtc = Now
         };
         IdentityResult created;
         try { created = await users.CreateAsync(user, request!.Password!); }
@@ -245,7 +260,9 @@ public sealed class AccountService(UserManager<VocaUser> users, SessionService s
     }
 
     public async Task<VocaUser?> FindActiveAsync(ClaimsPrincipal principal) =>
-        await FindAsync(principal.GetClaim(OpenIddictConstants.Claims.Subject)) is { Status: AccountStatus.Active, EmailConfirmed: true } user ? user : null;
+        principal.GetClaim(VocaAuth.TermsClaim) == Options.TermsVersion &&
+        await FindAsync(principal.GetClaim(OpenIddictConstants.Claims.Subject)) is { Status: AccountStatus.Active, EmailConfirmed: true } user &&
+        HasAcceptedTerms(user) ? user : null;
 
     // Se consulta la base, no el token: un rol retirado deja de servir aunque el access token siga vigente.
     public async Task<bool> IsModeratorAsync(VocaUser user) =>

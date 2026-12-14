@@ -21,7 +21,7 @@ Ni la criptografía ni el protocolo están hechos a mano: los resuelven Identity
 
 ## Modelo
 
-`VocaUser` extiende `IdentityUser<Guid>`: `Id` (UUID v7, estable), `UserName`, `DisplayName`, `Email`, `EmailConfirmed`, `Status` (`Active` o `Suspended`), `CreatedAtUtc`, `UpdatedAtUtc`, y la versión y fecha de los términos aceptados cuando existen. Las etapas futuras (valoraciones, contribuciones, denuncias, preferencias, insignias) se vinculan a `VocaUser.Id`; esas tablas no existen todavía.
+`VocaUser` extiende `IdentityUser<Guid>`: `Id` (UUID v7, estable), `UserName`, `DisplayName`, `Email`, `EmailConfirmed`, `Status` (`Active` o `Suspended`), `CreatedAtUtc`, `UpdatedAtUtc`, y el último par de versión y fecha UTC de aceptación. Las valoraciones y los reportes se vinculan a `VocaUser.Id`.
 
 Roles: `User`, `Moderator`, `Administrator`. Quien se registra recibe solo `User` y no puede elegir otro. No se crea ningún administrador. Políticas `user`, `moderator` y `administrator` disponibles para endpoints futuros.
 
@@ -34,6 +34,8 @@ Voca Desktop                      Navegador                         Voca.Api
      |                                |   state, nonce) ---------------> |
      |                                | <------- /account/login          |
      |                                | usuario o correo + contraseña -> |
+     |                                | <--- /account/terms si hace falta|
+     |                                | aceptación de esa versión -----> |
      |                                | <------- redirección con código  |
      | <-- 127.0.0.1:<puerto>/callback|                                  |
      | POST /connect/token (código + verificador) ---------------------> |
@@ -94,6 +96,14 @@ Menú del logo, grupo de cuenta:
 - Límites por IP (`ApiLimits:AccountsPerMinute`, `ApiLimits:SignInPerMinute`), espera entre correos por cuenta y bloqueo temporal tras 5 contraseñas incorrectas.
 - Las contraseñas no se registran. Los registros usan el identificador interno de la cuenta.
 
+## Registro y reaceptación (etapa 7.1)
+
+La página y el alta JSON usan las reglas de `AccountService`. El servidor comprueba la versión presentada y exige una aceptación explícita de los términos. La política es informativa. Un formulario desactualizado vuelve a mostrar la versión vigente sin premarcar la decisión. El alta duplicada no modifica las condiciones aceptadas por una cuenta existente.
+
+Antes de emitir el código, `/connect/authorize` comprueba la cuenta y la cookie temporal de Identity. Si falta la constancia o cambió la versión, deriva a `/account/terms`. Solo el envío protegido contra falsificación con esa cookie, la casilla marcada y la versión correcta puede actualizar la constancia. Se conserva la última aceptación, sin historial adicional. Cancelar descarta la cookie. El regreso se limita a la autorización local original.
+
+El código y los tokens de acceso y renovación incluyen la versión. Al canjear o renovar, y en los endpoints personales, se comprueba que coincida con la configuración y con la última aceptación de la cuenta. Una sesión de otra versión no revive al reaceptar. Ver [contrato](../api/accounts.md) y [despliegue](../deployment/voca-api.md).
+
 ## Correo y Conecta
 
 `IAccountEmailSender` separa el envío del resto. Hay cuatro mensajes: verificación, recuperación, aviso de contraseña cambiada y aviso de cuenta eliminada (más el aviso de «ya tenés cuenta»).
@@ -109,7 +119,7 @@ Para integrar Conecta hace falta su contrato (URL, autenticación, formato del m
 
 ## Pendientes y decisiones
 
-- **Registro público cerrado** hasta tener proveedor de correo y, en producción, términos y política de privacidad (`Accounts:TermsUrl`, `Accounts:PrivacyUrl`). No se redactaron textos legales ni se simula su aceptación.
+- **Registro público cerrado** por defecto. Requiere habilitación explícita, correo, inicialización y documentos vigentes con versión. Los textos web siguen como borradores.
 - **Una sola instancia.** La espera entre correos y los límites por IP viven en la memoria del proceso, igual que el presupuesto de LRCLIB. La limpieza de tokens vencidos es una tarea del mismo proceso.
 - **Eliminación de cuenta.** Hoy borra el usuario y sus sesiones. Cuando existan datos vinculados a `VocaUser.Id`, la etapa que los cree define si se borran o se desvinculan.
 - **Cambio de correo y de nombre de usuario:** fuera de esta versión.

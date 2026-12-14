@@ -1,0 +1,8 @@
+@model Voca.Api.Configuration.AccountOptions
+@* Siempre mostrar la versión vigente y una casilla vacía, incluso tras un envío con la versión anterior. *@
+<input type="hidden" name="TermsVersion" value="@Model.TermsVersion">
+<label class="check">
+    <input type="checkbox" name="AcceptTerms" value="true" required>
+    <span>Acepto los <a href="@Model.TermsUrl" target="_blank" rel="noopener">Términos de Uso</a> (versión @Model.TermsVersion).</span>
+</label>
+<p class="hint">Consultá la <a href="@Model.PrivacyUrl" target="_blank" rel="noopener">Política de Privacidad</a> para saber cómo tratamos tus datos.</p>

@@ -2,13 +2,13 @@
 
 Voca crece por etapas. Cada una deja la app usable sin cuenta y sin servidor, y prepara la siguiente sin adelantarla.
 
-Las etapas 1 y 2 están implementadas. La etapa 3 está implementada en el código y falta validarla con las pruebas automáticas. Las etapas 4 a 9 son una propuesta de orden: hay que confirmarlas antes de empezar cada una.
+Las etapas funcionales 1 a 3 están implementadas. Ratings pasó las pruebas locales con SQLite y SQL Server. Queda pendiente su despliegue. Las etapas 4 a 9 son una propuesta de orden: hay que confirmarlas antes de empezar cada una.
 
 | # | Etapa | Estado | Alcance |
 | --- | --- | --- | --- |
 | 1 | **Voca Cloud** | Implementada | Catálogo de grabaciones por identificador externo, referencias a letras de LRCLIB, versiones identificables por hash, consulta opcional desde el escritorio con respaldo directo en LRCLIB. |
 | 2 | **Voca Accounts** | Implementada, sin abrir al público | Cuentas opcionales con verificación de correo, inicio de sesión desde el navegador (OpenID Connect con PKCE), sesiones renovables y perfil. La app sigue funcionando sin iniciar sesión. El registro público espera el proveedor de correo y los textos legales. |
-| 3 | **Voca Ratings** | Implementada, pendiente de validación | Valoraciones de 1 a 5 estrellas de una versión concreta (`LyricsVersion.Id`) para una grabación concreta (`TrackLyrics`), ranking bayesiano y «Recomendada», asociaciones verificadas por moderación y reportes de problemas. Falta ejecutar las pruebas (API en SQLite y SQL Server, y escritorio) y aplicar la migración `Ratings`. Valorar requiere una cuenta, así que en la práctica depende de que se abra el registro. |
+| 3 | **Voca Ratings** | Validada en pruebas locales | Valoraciones de 1 a 5 estrellas de una versión concreta (`LyricsVersion.Id`) para una grabación concreta (`TrackLyrics`), ranking bayesiano y «Recomendada», asociaciones verificadas por moderación y reportes de problemas. Se probó la API en SQLite temporal y SQL Server LocalDB con las migraciones, incluido el cliente de escritorio. Falta aplicar `Ratings` en el entorno de destino. Valorar requiere una cuenta, así que en la práctica depende de que se abra el registro. |
 | 4 | Contribuciones | Propuesta | Publicación explícita de letras propias, de dominio público o autorizadas (`LyricsSourceType.Community` y `Official`) y correcciones. |
 | 5 | Moderación y reputación | Propuesta | Revisión de aportes, denuncias y reputación de quienes contribuyen. |
 | 6 | Voca Studio | Propuesta | Editor para sincronizar letras línea por línea. |
@@ -44,7 +44,8 @@ Las etapas 1 y 2 están implementadas. La etapa 3 está implementada en el códi
 ## Voca Legal
 
 - **Etapa 1 implementada en la web, pendiente de aprobación y publicación.** Borradores bilingües independientes 1.0.0 en `/privacy` y `/terms`, archivo de textos aprobados, [matriz de datos](docs/legal/data-matrix.md) y [controles de lanzamiento](docs/legal/release-checklist.md). No habilita cuentas ni publica la extensión.
-- **Siguiente etapa.** Probar el correo del responsable, revisar el domicilio declarado y confirmar licencia, infraestructura, medición de Cloudflare, retención y prácticas de uso limitado. Aprobar, archivar y validar las URL públicas. Separar aviso de privacidad y aceptación en el registro, exigir una versión, definir reaceptación, resolver la validación de Ratings y probar divulgación y consentimiento de la extensión antes de solicitar revisión.
+- **Etapa 7.1 de preparación para publicación · Legal Technical Hardening.** Implementada en la API, con altas cerradas. Se separan el aviso de privacidad y la aceptación de términos. La versión es obligatoria y se vuelve a pedir aceptación en el navegador si cambió o falta la constancia. Ratings conserva los límites por IP y cuenta. Ver [cuentas](docs/api/accounts.md) y [despliegue](docs/deployment/voca-api.md). Esta numeración corresponde al lanzamiento y es independiente de las etapas funcionales de la tabla.
+- **Pendientes.** Probar el correo del responsable, revisar domicilio, licencia, proveedores, medición de Cloudflare, retención y uso limitado. Faltan la revisión bilingüe, la aprobación expresa, el archivo y la validación de las URL públicas. Verificar en el entorno de destino la reaceptación, la migración de Ratings, la divulgación y el consentimiento de la extensión.
 
 ## Voca Privacy Controls
 
@@ -63,7 +64,7 @@ Las etapas 1 y 2 están implementadas. La etapa 3 está implementada en el códi
 | Pendiente | Efecto hasta resolverlo |
 | --- | --- |
 | Contrato de Conecta (endpoint, credenciales, formato). No existe en el repositorio y no se inventó. | Sin proveedor de correo real, el registro y la recuperación de contraseña quedan cerrados fuera de Development. |
-| [Documentos legales](docs/legal/README.md) vigentes y configuración de URLs y versión. | En Production las URL faltantes bloquean el registro. La versión vacía por sí sola no lo bloquea. Ver [despliegue de la API](docs/deployment/voca-api.md). |
+| [Documentos legales](docs/legal/README.md) vigentes y configuración de URLs y versión. | Las altas requieren `Accounts:RegistrationEnabled`, dos URL HTTPS válidas, versión y aceptación expresa. La configuración legal incompleta también impide sesiones personales. Ver [despliegue de la API](docs/deployment/voca-api.md). |
 | Certificados de firma y cifrado de tokens en el servidor. | En Production la API no inicia sin ellos. Ver [docs/deployment/voca-api.md](docs/deployment/voca-api.md). |
 | Designación del primer moderador o administrador. | No hay credenciales predeterminadas: se asigna el rol a mano en la base. El procedimiento está en [docs/deployment/voca-api.md](docs/deployment/voca-api.md). |
 | Qué pasa con los aportes de una cuenta eliminada. | Resuelto para la etapa 3: las valoraciones se borran, los reportes quedan sin autor ni texto y las verificaciones quedan sin el dato de quién las hizo. Las contribuciones de la etapa 4 lo deciden cuando existan. |

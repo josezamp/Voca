@@ -21,14 +21,16 @@ Voca.Api es un servidor OpenID Connect (OpenIddict). El documento de descubrimie
 - `/connect/authorize` muestra `/account/login` si hace falta. La contraseña se escribe solo en esa página. Al emitirse el código, la cookie del navegador se elimina: iniciar sesión otra vez vuelve a pedir las credenciales.
 - Canjear dos veces un código o reutilizar un token de renovación ya canjeado (pasados 30 segundos de margen) revoca la sesión completa.
 - `POST /connect/revoke` con el token de renovación cierra esa sesión: sus tokens de acceso dejan de servir de inmediato.
-- Cada solicitud autenticada verifica en la base que el token y su sesión sigan vigentes.
+- Cada solicitud personal verifica la vigencia del token y la sesión, la cuenta activa y verificada, la fecha de aceptación y la versión de los términos en la cuenta y en el token (`voca_terms_version`). La versión no se incluye en el ID token ni en el perfil público.
+- Si faltan la aceptación o su fecha, o cambió la versión, el navegador pasa por `/account/terms` después de autenticar las credenciales. Al aceptar se retoma la autorización con el mismo PKCE y `state`. Cancelar cierra la sesión temporal sin emitir código. No hace falta reaceptar para usar `/account/delete` con contraseña.
+- Un código o token de renovación de otra versión devuelve `invalid_grant`. Un token de acceso desactualizado no habilita operaciones personales (401). Volvé a iniciar sesión en el navegador. La revocación sigue disponible.
 - El token lleva `sub` (identificador de la cuenta), `preferred_username`, `name` y los roles. No lleva el correo.
 
 ## Páginas web
 
 Las acciones que piden una contraseña o llegan desde un correo se hacen en páginas de la API, en el navegador:
 
-`/account/login`, `/account/register`, `/account/confirm-email`, `/account/resend-confirmation`, `/account/forgot-password`, `/account/reset-password`, `/account/change-password`, `/account/delete`.
+`/account/login`, `/account/register`, `/account/terms`, `/account/confirm-email`, `/account/resend-confirmation`, `/account/forgot-password`, `/account/reset-password`, `/account/change-password`, `/account/delete`.
 
 Los enlaces de los correos no cambian nada al abrirse: la página pide apretar un botón, así los antivirus y vistas previas que visitan enlaces no confirman ni consumen nada. Las páginas se sirven sin caché, sin `Referer` y sin scripts.
 
@@ -48,16 +50,18 @@ Límite: 6 solicitudes por minuto por IP (429 con `Retry-After`).
 ### POST /api/v1/accounts/register
 
 ```json
-{ "username": "lucia_m", "email": "lucia@example.com", "password": "…", "confirmPassword": "…", "acceptTerms": true }
+{ "username": "lucia_m", "email": "lucia@example.com", "password": "…", "confirmPassword": "…", "acceptTerms": true, "termsVersion": "test-1" }
 ```
 
 | Respuesta | Significado |
 | --- | --- |
 | 202 | Datos válidos. Si el correo ya tenía cuenta, la respuesta es la misma y esa persona recibe un aviso en lugar de un enlace |
 | 400 | Datos inválidos, con `errors` por campo. Un nombre de usuario en uso se informa aquí: los nombres son públicos |
-| 503 | El registro no está habilitado (sin proveedor de correo, sin términos configurados en producción, o con los roles todavía sin registrar al iniciar) |
+| 503 | El registro no está habilitado (interruptor cerrado, correo ausente, configuración legal inválida o inicialización incompleta) |
 
-La cuenta queda pendiente hasta confirmar el correo; antes no se puede iniciar sesión. `acceptTerms` solo se exige y se registra cuando hay términos configurados. Una cuenta nunca confirmada cuyo enlace venció libera su nombre y su correo.
+El ejemplo usa una versión ficticia. El cliente debe mostrar los términos de la versión vigente y el aviso de privacidad por separado. Enviar `acceptTerms: true` solo tras una elección explícita y `termsVersion` con la versión mostrada, respetando mayúsculas. Si falta o cambió la versión se responde 400 y hay que volver a presentar el documento. El servidor guarda la versión configurada y su propia fecha UTC. La aceptación contractual no otorga permisos de privacidad.
+
+La cuenta queda pendiente hasta confirmar el correo. Una cuenta nunca confirmada cuyo enlace venció libera su nombre y su correo.
 
 ### POST /api/v1/accounts/resend-confirmation y /forgot-password
 

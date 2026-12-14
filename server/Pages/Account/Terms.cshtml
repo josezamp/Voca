@@ -1,0 +1,20 @@
+@page "/account/terms"
+@model TermsModel
+@{ ViewData["Title"] = "Revisar los términos"; }
+<h1>Revisar los términos</h1>
+@if (Model.Done is not null)
+{
+    <p class="done">@Model.Done</p>
+}
+else
+{
+    <p>Para continuar con la cuenta <strong>@Model.Username</strong>, revisá y aceptá la versión vigente. Podés cancelar y seguir usando Voca sin cuenta.</p>
+    <form method="post">
+        <div asp-validation-summary="All" class="errors" role="alert"></div>
+        <input type="hidden" asp-for="ReturnUrl">
+        <partial name="_Terms" model="Model.Documents" />
+        <button type="submit">Aceptar y continuar</button>
+        <button type="submit" name="Decline" value="true" formnovalidate>Cancelar inicio de sesión</button>
+    </form>
+    <p class="links"><a asp-page="Delete">Eliminar mi cuenta</a></p>
+}

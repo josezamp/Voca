@@ -93,7 +93,7 @@ internal static class RatingChecks
         var mine = await Flow.Get(http, first.Route + "/ratings/me", ana.Access);
         var others = await Flow.Get(http, first.Route + "/ratings/me", beto.Access);
         Check(changed.Status == HttpStatusCode.OK && changed.Body!["stars"]!.GetValue<int>() == 3 &&
-            changed.Body["createdAtUtc"]!.ToJsonString() == created.Body["createdAtUtc"]!.ToJsonString() &&
+            changed.Body["createdAtUtc"]!.ToJsonString() == created.Body!["createdAtUtc"]!.ToJsonString() &&
             changed.Body["updatedAtUtc"]!.ToJsonString() != created.Body["updatedAtUtc"]!.ToJsonString() &&
             mine.Body!["stars"]!.GetValue<int>() == 3 && others.Status == HttpStatusCode.OK && others.Body!["stars"] is null &&
             await api.Any(db => db.LyricsRatings.Single().UserId == anaId && db.LyricsRatings.Single().TrackLyricsId == first.Link),
@@ -180,6 +180,11 @@ internal static class RatingChecks
                 db.LyricsRatings.Single().LyricsVersionId == old.Version),
             "una versión nueva empieza sin valoraciones ni verificación; los votos quedan con la versión anterior");
 
+        // Después de quince días los tokens de acceso vencieron. El 409 debe medir la versión, no la sesión.
+        Check((await Flow.Get(http, old.Route + "/ratings/me", ana.Access)).Status == HttpStatusCode.Unauthorized,
+            "el token anterior ya no permite consultar la valoración tras avanzar el reloj");
+        ana = await Flow.SignIn(api, "ana", Password);
+        moni = await Flow.SignIn(api, "moni", Password);
         var stale = await Flow.Send(http, HttpMethod.Put, old.Route + "/ratings/me", ana.Access, new { stars = 2, contentHash = old.Hash });
         var staleVerify = await Flow.Send(http, HttpMethod.Put, $"/api/v1/moderation/track-lyrics/{old.Link}/verification", moni.Access, new { versionId = old.Version });
         var mineOld = await Flow.Get(http, old.Route + "/ratings/me", ana.Access);
@@ -356,7 +361,7 @@ internal static class RatingChecks
         await using var api = new Api();
         api.Lrclib.Respond = _ => Ok(Rows(Row(2, "Tema", "Banda", "Estudio", 185, synced: Uno)));
         var http = api.CreateClient();
-        var resolved = await Resolve(http, "reports0001", "Tema", "Banda", 185_000);
+        var resolved = await Resolve(http, "avisos00001", "Tema", "Banda", 185_000);
         var candidate = Candidate.Read(resolved["candidates"]![0]!);
         await Flow.Register(api, "ana", "ana@voca.test", Password);
         await Flow.Register(api, "moni", "moni@voca.test", Password);
@@ -385,7 +390,7 @@ internal static class RatingChecks
             "categorías desconocidas, descripciones de más de 500 caracteres o asociaciones inexistentes se rechazan");
 
         string summary = await http.GetStringAsync(candidate.Route + "/ratings");
-        string catalog = (await Resolve(http, "reports0001", "Tema", "Banda", 185_000)).ToJsonString();
+        string catalog = (await Resolve(http, "avisos00001", "Tema", "Banda", 185_000)).ToJsonString();
         var hidden = await Flow.Get(http, url, ana.Access);
         var list = await Flow.Get(http, "/api/v1/moderation/reports", moni.Access);
         var rows = list.Body!["reports"]!.AsArray();
@@ -519,6 +524,7 @@ internal static class RatingChecks
 
         // El cuerpo se ignora: el servidor no acepta contenido ni hashes del cliente para crear versiones.
         api.Time.Advance(TimeSpan.FromMinutes(61));
+        ana = await Flow.SignIn(api, "ana", Password);
         var done = await Flow.Send(http, HttpMethod.Post, url, ana.Access, new { contentHash = UnoHash, syncedLyrics = "[00:00.00]inventada" });
         var current = Candidate.Read(done.Body!["candidates"]![0]!);
         Check(done.Status == HttpStatusCode.OK && done.Body["lyricsLookup"]!.GetValue<string>() == "fresh" && api.Lrclib.Requests.Count == 2 &&

@@ -509,6 +509,8 @@ internal sealed class Api : WebApplicationFactory<Program>
         ClientOptions.BaseAddress = new Uri("https://localhost");
     }
 
+    public const string TestTerms = "test-1";
+
     public static string? SqlServer { get; } =
         Environment.GetEnvironmentVariable("VOCA_TEST_SQLSERVER") is { Length: > 0 } value ? value : null;
     private readonly string name = $"voca-api-{Guid.NewGuid():N}";
@@ -527,6 +529,11 @@ internal sealed class Api : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:Voca", "Server=no-se-usa-en-pruebas");
         // Las pruebas de cuentas hacen muchos accesos seguidos desde la misma dirección: cada caso que prueba
         // un límite o la espera entre correos los fija en sus propios ajustes.
+        // Documentos ficticios, exclusivos del servidor de pruebas.
+        builder.UseSetting("Accounts:RegistrationEnabled", "true");
+        builder.UseSetting("Accounts:TermsUrl", "https://voca.test/terms");
+        builder.UseSetting("Accounts:PrivacyUrl", "https://voca.test/privacy");
+        builder.UseSetting("Accounts:TermsVersion", TestTerms);
         builder.UseSetting("Accounts:EmailCooldownSeconds", "0");
         builder.UseSetting("ApiLimits:AccountsPerMinute", "100000");
         builder.UseSetting("ApiLimits:SignInPerMinute", "100000");

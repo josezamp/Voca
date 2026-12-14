@@ -21,6 +21,7 @@ public static class VocaAuth
 {
     public const string DesktopClientId = "voca-desktop", ApiResource = "voca-api";
     public const string UserPolicy = "user", ModeratorPolicy = "moderator", AdministratorPolicy = "administrator";
+    public const string TermsClaim = "voca_terms_version";
     public const string ConfirmationTokens = "VocaEmailConfirmation";
     public const int MaxPasswordLength = 128;
 

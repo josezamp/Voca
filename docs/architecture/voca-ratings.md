@@ -96,7 +96,7 @@ Entidad aparte de las valoraciones. Un reporte no cambia la puntuación, no ocul
 
 - Escrituras con `VocaAuth.UserPolicy` y `AccountService.FindActiveAsync`: cuenta activa, con correo verificado, consultada en la base en cada solicitud.
 - Moderación con `VocaAuth.ModeratorPolicy` y, además, el rol comprobado en la base: quitar un rol surte efecto aunque el token siga vigente.
-- Límites por cuenta para valorar, reportar y pedir actualizaciones. El rate limiting corre antes que la autorización, así que `UseRateLimitIdentity` valida el token solo en esos endpoints y deja la identidad disponible para elegir el cupo. Sin token válido, el cupo es el de la IP.
+- Límites por cuenta para valorar, reportar y pedir actualizaciones. En esas rutas, OpenIddict inicializa el contexto antes de que `UseRateLimitIdentity` valide el token y seleccione el cupo por cuenta o, sin token válido, por IP. La autorización se comprueba a continuación. Las demás rutas aplican el cupo por IP antes de autenticar, incluso si OpenIddict rechaza la petición a `/connect/token`.
 - CORS sin cambios: `PUT` y `DELETE` no se habilitaron para orígenes web.
 - Los registros llevan identificadores internos, nunca estrellas ni el texto de un reporte.
 

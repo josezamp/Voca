@@ -8,7 +8,7 @@ using Voca.Api.Infrastructure.Authentication;
 
 namespace Voca.Api.Features.Accounts;
 
-public sealed record RegisterRequest(string? Username, string? Email, string? Password, string? ConfirmPassword, bool AcceptTerms);
+public sealed record RegisterRequest(string? Username, string? Email, string? Password, string? ConfirmPassword, bool AcceptTerms, string? TermsVersion);
 public sealed record EmailRequest(string? Email);
 public sealed record ResetPasswordRequest(string? UserId, string? Token, string? Password, string? ConfirmPassword);
 public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword, string? ConfirmPassword);
@@ -34,7 +34,7 @@ public static class AccountEndpoints
         open.MapPost("/register", RegisterAsync).WithName("RegisterAccount")
             .WithSummary("Crea una cuenta pendiente de verificación y envía el correo de confirmación.")
             .WithDescription("La respuesta es la misma si el correo ya estaba registrado. La cuenta no puede iniciar sesión " +
-                "hasta confirmar el correo. El rol no se elige: toda cuenta nueva es un usuario común.")
+                "hasta confirmar el correo. Requiere acceptTerms=true y la versión exacta en termsVersion. Toda cuenta nueva es un usuario común.")
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         open.MapPost("/resend-confirmation", ResendAsync).WithName("ResendConfirmation")
             .WithSummary("Reenvía el correo de confirmación. Responde igual exista o no la cuenta.");

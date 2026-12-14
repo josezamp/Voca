@@ -70,17 +70,16 @@ public static class ApiSecurity
             PermitLimit = Math.Max(1, permits), Window = window, QueueLimit = 0
         });
 
-    // El rate limiting corre antes que la autorización, para frenar también las solicitudes sin sesión. A esa altura
-    // nadie validó todavía el access token, así que en los endpoints con límite por cuenta se valida aquí y se deja
-    // la identidad a mano para calcular la partición. La autorización posterior reutiliza ese mismo resultado.
+    public static bool HasAccountLimit(HttpContext context) =>
+        context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName is RatingsPolicy or ReportsPolicy or RefreshPolicy;
+
+    // Solo en la rama con cupos por cuenta, después de UseAuthentication. La autorización posterior
+    // reutiliza la validación del bearer. Ni una cookie ni un token inválido identifican la partición.
     public static IApplicationBuilder UseRateLimitIdentity(this IApplicationBuilder app) => app.Use(async (context, next) =>
     {
-        if (context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName is RatingsPolicy or ReportsPolicy or RefreshPolicy)
-        {
-            var result = await context.AuthenticateAsync(OpenIddict.Validation.AspNetCore.OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme);
-            if (result.Succeeded && result.Principal.FindFirst(OpenIddict.Abstractions.OpenIddictConstants.Claims.Subject)?.Value is { Length: > 0 } subject)
-                context.Items[RateLimitUser] = subject;
-        }
+        var result = await context.AuthenticateAsync(OpenIddict.Validation.AspNetCore.OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme);
+        if (result.Succeeded && result.Principal.FindFirst(OpenIddict.Abstractions.OpenIddictConstants.Claims.Subject)?.Value is { Length: > 0 } subject)
+            context.Items[RateLimitUser] = subject;
         await next(context);
     });
 

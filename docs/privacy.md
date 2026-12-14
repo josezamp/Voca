@@ -64,7 +64,7 @@ La cuenta es opcional. Si creás una, el servidor guarda:
 | Correo y si está verificado | Verificación, recuperación y avisos de seguridad | No |
 | Contraseña | Solo su hash (ASP.NET Core Identity). Nunca el texto | No |
 | Fechas de registro y de última modificación, estado de la cuenta | Administración | No |
-| Versión de los términos aceptados y fecha, cuando existan | Constancia | No |
+| Última versión de los términos aceptada y fecha UTC | Constancia y control de acceso. Si falta o cambia la versión, se pide reaceptación al iniciar sesión. La baja sigue disponible sin reaceptar | No |
 | Sesiones: autorizaciones y tokens emitidos, con fechas y estado | Renovar, revocar y detectar reutilización | No |
 | Intentos fallidos y bloqueo temporal | Protección contra abuso | No |
 | Valoraciones: asociación, versión, estrellas y fechas | Calcular promedios y mostrarte tu voto | Solo el promedio, la cantidad y la distribución. Nunca quién votó qué |

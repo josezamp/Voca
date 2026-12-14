@@ -13,7 +13,7 @@ public sealed class VocaUser : IdentityUser<Guid>
     public AccountStatus Status { get; set; } = AccountStatus.Active;
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
-    // Versión de los términos aceptada al registrarse. Vacío mientras no haya términos publicados.
+    // Última aceptación explícita, en el registro o al volver a iniciar sesión. Puede faltar en cuentas anteriores.
     public string? TermsVersion { get; set; }
     public DateTime? TermsAcceptedAtUtc { get; set; }
 }

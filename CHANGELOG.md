@@ -2,6 +2,13 @@
 
 Versiones de Voca Desktop y de la extensión, que comparten número. Voca.Api y Voca.Web se versionan aparte. Las versiones de la divulgación, del formato de `privacy.json` y de los documentos legales son independientes de este número (ver [docs/architecture/privacy-hardening.md](docs/architecture/privacy-hardening.md#estados-del-consentimiento)).
 
+## Voca.Api · etapa 7.1, sin publicar
+
+- Ratings valida el token después de inicializar OpenIddict, manteniendo los límites por cuenta y por IP.
+- El alta queda cerrada por defecto. Para abrirla se necesitan habilitación explícita, correo, inicialización y documentos válidos. El registro JSON ahora exige `acceptTerms` y `termsVersion`.
+- La aceptación corresponde solo a los términos. Una nueva versión o una constancia incompleta requieren revisar los términos en el navegador. Los códigos y tokens anteriores sin versión vigente dejan de servir. Se mantiene la baja con contraseña.
+- Se actualizó la explicación de la última aceptación en el borrador de privacidad en ambos idiomas. Los documentos siguen sin aprobación ni vigencia.
+
 ## 0.4.0 · sin publicar
 
 Voca Privacy Hardening. Corrige diferencias entre lo que Voca informa y lo que hace. No agrega funciones, permisos, telemetría ni publicidad.

@@ -19,7 +19,7 @@ namespace Voca.Api.Tests;
 
 // Pruebas de Voca Accounts. El «navegador» es un HttpClient con cookies que recorre las pantallas reales; el
 // cliente OAuth de estas pruebas arma PKCE a mano solo para poder enviar también solicitudes inválidas.
-internal static class AccountChecks
+internal static partial class AccountChecks
 {
     private const string Password = "una frase larga y simple", Other = "otra frase distinta y larga";
 
@@ -28,6 +28,8 @@ internal static class AccountChecks
         Usernames();
         await Registration();
         await RegistrationGates();
+        await TermsRegistration();
+        await Reacceptance();
         await SignIn();
         await Sessions();
         await SessionLifetime();
@@ -54,7 +56,10 @@ internal static class AccountChecks
         var http = api.CreateClient();
         async Task<(HttpStatusCode Status, JsonObject? Body)> Post(object body)
         {
-            var response = await http.PostAsJsonAsync("/api/v1/accounts/register", body);
+            var data = System.Text.Json.JsonSerializer.SerializeToNode(body)!.AsObject();
+            data["termsVersion"] = Api.TestTerms;
+            data["acceptTerms"] = true;
+            var response = await http.PostAsJsonAsync("/api/v1/accounts/register", data);
             var text = await response.Content.ReadAsStringAsync();
             return (response.StatusCode, text.Length > 0 ? JsonNode.Parse(text) as JsonObject : null);
         }
@@ -172,10 +177,10 @@ internal static class AccountChecks
             var seed = api.Services.GetRequiredService<Voca.Api.Infrastructure.Authentication.IdentitySeedState>();
             bool seeded = seed.Ready;
             seed.Ready = false;
-            var early = await http.PostAsJsonAsync("/api/v1/accounts/register", new { username = "ana", email = "ana@voca.test", password = Password, confirmPassword = Password });
+            var early = await http.PostAsJsonAsync("/api/v1/accounts/register", new { username = "ana", email = "ana@voca.test", password = Password, confirmPassword = Password, acceptTerms = true, termsVersion = Api.TestTerms });
             int during = await api.Count<VocaUser>();
             seed.Ready = true;
-            var later = await http.PostAsJsonAsync("/api/v1/accounts/register", new { username = "ana", email = "ana@voca.test", password = Password, confirmPassword = Password });
+            var later = await http.PostAsJsonAsync("/api/v1/accounts/register", new { username = "ana", email = "ana@voca.test", password = Password, confirmPassword = Password, acceptTerms = true, termsVersion = Api.TestTerms });
             Check(seeded && early.StatusCode == HttpStatusCode.ServiceUnavailable && during == 0 && later.StatusCode == HttpStatusCode.Accepted &&
                 (await api.Roles("ana")).SequenceEqual(["User"]),
                 "hasta que los roles estén en la base el registro permanece cerrado y no deja cuentas a medias");
@@ -187,19 +192,22 @@ internal static class AccountChecks
         {
             var http = api.CreateClient();
             var refused = await http.PostAsJsonAsync("/api/v1/accounts/register", new { username = "ana", email = "ana@voca.test", password = Password, confirmPassword = Password });
-            var accepted = await http.PostAsJsonAsync("/api/v1/accounts/register", new { username = "ana", email = "ana@voca.test", password = Password, confirmPassword = Password, acceptTerms = true });
+            var accepted = await http.PostAsJsonAsync("/api/v1/accounts/register", new { username = "ana", email = "ana@voca.test", password = Password, confirmPassword = Password, acceptTerms = true, termsVersion = "2027-01" });
             var page = await http.GetStringAsync("/account/register");
             Check(refused.StatusCode == HttpStatusCode.BadRequest && accepted.StatusCode == HttpStatusCode.Accepted &&
                 await api.User("ana") is { TermsVersion: "2027-01", TermsAcceptedAtUtc: not null } &&
                 page.Contains("https://voca.test/terminos") && page.Contains("https://voca.test/privacidad"),
                 "con términos publicados, el registro exige aceptarlos y guarda la versión aceptada");
         }
-        await using (var api = new Api())
+        await using (var api = new Api(settings: new() { ["Accounts:TermsVersion"] = "" }))
         {
-            var page = await api.CreateClient().GetStringAsync("/account/register");
-            await Flow.Register(api, "ana", "ana@voca.test", Password);
-            Check(!page.Contains("Acepto los") && await api.User("ana") is { TermsVersion: null, TermsAcceptedAtUtc: null },
-                "sin términos publicados no se muestra ni se registra una aceptación");
+            var http = api.CreateClient();
+            var page = await http.GetStringAsync("/account/register");
+            var response = await http.PostAsJsonAsync("/api/v1/accounts/register", new { username = "ana", email = "ana@voca.test",
+                password = Password, confirmPassword = Password, acceptTerms = true, termsVersion = Api.TestTerms });
+            Check(!page.Contains("Acepto los") && response.StatusCode == HttpStatusCode.ServiceUnavailable &&
+                await api.Count<VocaUser>() == 0 && api.Mail.Sent.Count == 0,
+                "sin versión no se ofrece el alta ni se puede crear una cuenta por JSON");
         }
     }
 
@@ -580,6 +588,7 @@ internal static partial class Flow
         var issued = await browser.GetAsync(back);
         if (issued.StatusCode != HttpStatusCode.Redirect) return new(null, null, null, await issued.Content.ReadAsStringAsync());
         var location = issued.Headers.Location!;
+        if (!location.IsAbsoluteUri) return new(null, null, location.OriginalString, ""); // Revisión de términos antes del código.
         var query = System.Web.HttpUtility.ParseQueryString(location.Query);
         return new(query["code"], query["state"], location.ToString(), "");
     }
@@ -646,7 +655,7 @@ internal static partial class Flow
     public static async Task Register(Api api, string username, string email, string password)
     {
         int before = api.Mail.Sent.Count;
-        var response = await api.CreateClient().PostAsJsonAsync("/api/v1/accounts/register", new { username, email, password, confirmPassword = password });
+        var response = await api.CreateClient().PostAsJsonAsync("/api/v1/accounts/register", new { username, email, password, confirmPassword = password, acceptTerms = true, termsVersion = Api.TestTerms });
         if (response.StatusCode != HttpStatusCode.Accepted || api.Mail.Sent.Count != before + 1)
             throw new InvalidOperationException($"registro de {username}: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
         var confirmed = await Submit(Browser(api), Link(api.Mail.Sent[^1]), []);

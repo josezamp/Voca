@@ -51,7 +51,8 @@ Toda la configuración se puede sobrescribir con variables de entorno, usando `_
 | | `TrustedProxies` | vacío | IPs o redes CIDR de los proxies delante de la API |
 
 | `Accounts` | `PublicUrl` | vacío | URL pública de la API, sin barra final. Emisor de los tokens y base de los enlaces de los correos. Configurala en producción |
-| | `TermsUrl` / `PrivacyUrl` / `TermsVersion` | vacío | Términos y política vigentes. Sin ambos, en Production el registro queda cerrado |
+| | `RegistrationEnabled` | `false` | Habilitación explícita de altas, independiente del acceso de cuentas existentes |
+| | `TermsUrl` / `PrivacyUrl` / `TermsVersion` | vacío | Dos URL HTTPS distintas y versión obligatoria para altas y sesiones en cualquier ambiente |
 | | `AccessTokenMinutes` | 15 | |
 | | `RefreshTokenDays` | 30 | Inactividad máxima de una sesión |
 | | `MaxSessionDays` | 90 | Duración máxima de una sesión aunque se renueve |
@@ -93,13 +94,13 @@ Arquitectura en [docs/architecture/voca-accounts.md](../architecture/voca-accoun
 3. **Claves de Data Protection.** Protegen la cookie de acceso y los enlaces de verificación y recuperación. Definí `Accounts:KeysPath` con una carpeta fuera de la publicación, con escritura solo para la identidad del grupo de aplicaciones. Sin una ubicación persistente, cada reciclado invalida los enlaces enviados.
 4. **`Accounts:PublicUrl`** con la dirección HTTPS pública. En Production OpenIddict rechaza las solicitudes sin HTTPS.
 5. **Correo.** No hay todavía un proveedor de producción: el contrato de Conecta no está definido. Con `Email:Provider=None` el registro responde 503 y no se envían correos de recuperación. `Pickup` no se admite fuera de Development: la API se niega a iniciar. No existe ningún mecanismo para obtener enlaces de confirmación o recuperación en producción sin el correo.
-6. **Términos.** En Production, si falta alguna URL, el registro permanece cerrado. Ver el procedimiento de aprobación y el riesgo de apertura al completar las claves más abajo.
+6. **Términos.** Comprobar la versión vigente y las URL. Mantener las altas cerradas hasta la autorización del responsable.
 7. **Roles y cliente.** Al iniciar, la API crea si faltan los roles `User`, `Moderator` y `Administrator` y el cliente público `voca-desktop` (sin secreto). No crea usuarios ni administradores. Si la base no está disponible o falta la migración, reintenta cada minuto; hasta lograrlo el registro responde 503 y el catálogo funciona normalmente.
 8. **Limpieza.** Después de inicializar roles y cliente, una tarea diaria pide a OpenIddict la poda de tokens y autorizaciones elegibles con un umbral de `PruneAfterDays`. Verificar la ejecución y retención efectivas.
 
 Las cookies y los límites por IP de las pantallas de cuenta dependen de que `ApiLimits:TrustedProxies` esté bien configurado si hay un proxy delante.
 
-En Development, `appsettings.Development.json` usa `Email:Provider=Pickup`: cada correo queda como archivo HTML en `%TEMP%\voca-mail` y el registro funciona completo en `http://localhost:5187/account/register`.
+En Development, `appsettings.Development.json` usa `Email:Provider=Pickup`: cada correo queda como archivo HTML en `%TEMP%\voca-mail` si se habilita el registro de prueba. La suite `tests/api` configura documentos ficticios y correo en memoria sin abrir el registro del servidor.
 
 ### Documentos legales y alta pública
 
@@ -108,6 +109,7 @@ En Development, `appsettings.Development.json` usa `Email:Provider=Pickup`: cada
 ```json
 {
   "Accounts": {
+    "RegistrationEnabled": false,
     "PrivacyUrl": "https://voca.lacasadelplan.com.ar/privacy",
     "TermsUrl": "https://voca.lacasadelplan.com.ar/terms",
     "TermsVersion": "1.0.0"
@@ -117,10 +119,10 @@ En Development, `appsettings.Development.json` usa `Email:Provider=Pickup`: cada
 
 Los nombres equivalentes en IIS son `Accounts__PrivacyUrl`, `Accounts__TermsUrl` y `Accounts__TermsVersion`. No usar la versión de Desktop ni la de privacidad. No cambiar `Accounts:PublicUrl`, que identifica a la API.
 
-- `AccountService.RegistrationOpen` requiere correo operativo y roles/cliente inicializados. En Production también exige `AccountOptions.HasTerms`. Este último solo comprueba dos cadenas no vacías. **No valida HTTPS, disponibilidad ni TermsVersion**. Completar las URL con los demás requisitos satisfechos puede abrir el registro sin otra acción. Mantenerlo cerrado hasta autorización expresa y prever un control de habilitación independiente.
-- En `/account/register`, `Register.cshtml` muestra ambos enlaces en otra pestaña con la casilla `AcceptTerms` cuando el alta está abierta y hay términos. La página y `POST /api/v1/accounts/register` delegan en `RegisterAsync`. Se rechaza la falta de aceptación cuando se requiere y la nueva cuenta recibe `TermsVersion` y `TermsAcceptedAtUtc`. No se almacena una aceptación independiente de privacidad.
-- **Antes de abrir** exigir versión no vacía y URL válidas, distinguir aceptación de términos de la información de privacidad en el texto de la casilla y su error, y tratar por separado todo consentimiento específico. Resolver el caso en que cambie la versión entre mostrar el formulario y enviarlo, y definir reaceptación e historial si corresponde. Hoy solo se envía un booleano y se guarda la versión configurada al procesar el alta. Eliminar el usuario borra esa constancia.
-- Validar primero en pruebas aisladas con correo de desarrollo. `tests/api/AccountChecks.cs` cubre enlaces, rechazo y guardado con configuración completa y ausencia de aceptación sin documentos. Añadir casos de versión vacía y transición de versiones al reforzar la API. Confirmar también el registro cerrado en producción después de actualizar únicamente la web.
+- Dejar `Accounts__RegistrationEnabled=false`. Completar la configuración legal no abre el registro. Las altas requieren, además del interruptor, correo operativo y roles/cliente inicializados. Apagar el interruptor cierra web y JSON sin impedir el acceso de cuentas existentes.
+- Los documentos necesitan URL absolutas HTTPS distintas y sin credenciales. La versión requiere de 1 a 32 caracteres ASCII, empieza por letra o dígito y admite además punto, guion, guion bajo y `+`. Se compara de forma exacta. Para producción usar la versión de tres componentes numéricos que exige el archivo legal de la web (`web/prerender.mjs`). La API no comprueba el contenido remoto, las fechas ni la aprobación. El responsable verifica esas condiciones antes de configurar la versión en cada instancia y reiniciar el servicio.
+- Una configuración legal incompleta también bloquea la emisión, la renovación y el uso de sesiones personales. El catálogo público, la revocación y la baja en el navegador siguen disponibles. No quitar las URL para detener solo las altas.
+- Al activar una nueva versión, coordinar la web y todas las instancias de la API. No reutilizar identificadores. Los clientes vuelven a iniciar sesión y las cuentas pendientes revisan los términos. También deberán iniciar sesión de nuevo quienes tengan tokens previos a 7.1 sin versión. Ver [contrato de cuentas](../api/accounts.md) y [comprobaciones](../legal/release-checklist.md). Ante una reversión, no reemplazar constancias ni restaurar una versión previa sin revisar las aceptaciones ya registradas.
 
 ## Voca Ratings
 

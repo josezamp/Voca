@@ -1,3 +1,5 @@
+using Voca.Api.Infrastructure.Persistence;
+
 namespace Voca.Api.Configuration;
 
 public sealed class CatalogOptions
@@ -74,8 +76,8 @@ public sealed class AccountOptions
     // URL pública de la API, sin barra final. Es el emisor de los tokens y la base de los enlaces de los correos.
     // Vacío: se usa la dirección de cada solicitud (AllowedHosts la restringe en producción).
     public string? PublicUrl { get; set; }
-    // Términos y política de privacidad vigentes. Sin ambos, el registro no pide ni guarda una aceptación,
-    // y en producción permanece cerrado.
+    // Habilitar altas y declarar documentos vigentes son decisiones independientes.
+    public bool RegistrationEnabled { get; set; }
     public string? TermsUrl { get; set; }
     public string? PrivacyUrl { get; set; }
     public string? TermsVersion { get; set; }
@@ -104,7 +106,13 @@ public sealed class AccountOptions
     // Días que se conservan los tokens y sesiones vencidos o revocados antes de borrarlos.
     public int PruneAfterDays { get; set; } = 14;
 
-    public bool HasTerms => !string.IsNullOrWhiteSpace(TermsUrl) && !string.IsNullOrWhiteSpace(PrivacyUrl);
+    public bool HasTerms => TermsVersion is { Length: > 0 and <= FieldLimits.Enum } version &&
+        char.IsAsciiLetterOrDigit(version[0]) && version.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_' or '+') &&
+        IsDocument(TermsUrl, out var terms) && IsDocument(PrivacyUrl, out var privacy) && terms != privacy;
+
+    private static bool IsDocument(string? value, out Uri? uri) =>
+        Uri.TryCreate(value, UriKind.Absolute, out uri) && uri.IsWellFormedOriginalString() &&
+        uri.Scheme == Uri.UriSchemeHttps && uri.Host.Length > 0 && uri.UserInfo.Length == 0;
 }
 
 public sealed class EmailOptions

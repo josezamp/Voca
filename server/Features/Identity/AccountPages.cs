@@ -19,6 +19,9 @@ public abstract class AccountPageModel : PageModel
     // Mensaje final: reemplaza al formulario.
     public string? Done { get; protected set; }
 
+    protected bool IsAuthorizationReturn(string? url) => url is { Length: > 0 } && Url.IsLocalUrl(url) &&
+        url.StartsWith(Request.PathBase + "/connect/authorize?", StringComparison.Ordinal);
+
     protected IActionResult Fail(string message)
     {
         ModelState.AddModelError("", message);
@@ -47,8 +50,7 @@ public sealed class LoginModel(AccountService accounts, SignInManager<VocaUser> 
     public bool Unconfirmed { get; private set; }
 
     // Solo se inicia sesión para continuar un pedido de autorización de Voca: no hay sesión web que mantener.
-    public bool CanContinue => ReturnUrl is { Length: > 0 } url && Url.IsLocalUrl(url) &&
-        url.StartsWith(Request.PathBase + "/connect/authorize?", StringComparison.Ordinal);
+    public bool CanContinue => IsAuthorizationReturn(ReturnUrl);
 
     public void OnGet() { }
 
@@ -76,20 +78,52 @@ public sealed class RegisterModel(AccountService accounts, IOptions<AccountOptio
     [BindProperty] public string? Email { get; set; }
     [BindProperty] public string? Password { get; set; }
     [BindProperty] public string? ConfirmPassword { get; set; }
-    [BindProperty] public bool AcceptTerms { get; set; }
+    [BindProperty, FromForm] public bool AcceptTerms { get; set; }
+    [BindProperty, FromForm] public string? TermsVersion { get; set; }
     public bool Open => accounts.RegistrationOpen;
-    public bool RequiresTerms => accounts.RequiresTerms;
-    public string? TermsUrl => options.Value.TermsUrl;
-    public string? PrivacyUrl => options.Value.PrivacyUrl;
+    public AccountOptions Documents => options.Value;
 
     public void OnGet() { }
 
     public async Task<IActionResult> OnPostAsync()
     {
         if (!Open) return Page();
-        var errors = await accounts.RegisterAsync(new RegisterRequest(Username, Email, Password, ConfirmPassword, AcceptTerms));
+        var errors = await accounts.RegisterAsync(new RegisterRequest(Username, Email, Password, ConfirmPassword, AcceptTerms, TermsVersion));
         return errors.Count > 0 ? Fail(errors)
             : Finish("Te enviamos un correo para confirmar tu cuenta. Abrilo, confirmá y volvé a Voca para iniciar sesión. Revisá también el correo no deseado.");
+    }
+}
+
+// La cookie de Identity une el acceso con el pedido de código. Nunca se acepta un identificador de cuenta del formulario.
+[EnableRateLimiting(ApiSecurity.SignInPolicy)]
+public sealed class TermsModel(AccountService accounts, IOptions<AccountOptions> options, SignInManager<VocaUser> signIn) : AccountPageModel
+{
+    [BindProperty(SupportsGet = true)] public string? ReturnUrl { get; set; }
+    [BindProperty, FromForm] public string? TermsVersion { get; set; }
+    [BindProperty, FromForm] public bool AcceptTerms { get; set; }
+    [BindProperty, FromForm] public bool Decline { get; set; }
+    public AccountOptions Documents => options.Value;
+    public string? Username { get; private set; }
+
+    public Task<IActionResult> OnGetAsync() => ReviewAsync(submitted: false);
+    public Task<IActionResult> OnPostAsync() => ReviewAsync(submitted: true);
+
+    private async Task<IActionResult> ReviewAsync(bool submitted)
+    {
+        if (!IsAuthorizationReturn(ReturnUrl)) return BadRequest();
+        if (await signIn.ValidateSecurityStampAsync(User) is not { Status: AccountStatus.Active, EmailConfirmed: true } user)
+            return Unauthorized();
+        if (!Documents.HasTerms || (submitted && Decline))
+        {
+            await signIn.SignOutAsync();
+            return Finish(!Documents.HasTerms
+                ? "Los términos no están disponibles. Volvé a iniciar sesión más tarde."
+                : "Cancelaste el inicio de sesión. Podés seguir usando Voca sin cuenta.");
+        }
+        Username = user.UserName;
+        if (!submitted) return Page();
+        if (await accounts.AcceptTermsAsync(user, AcceptTerms, TermsVersion) is { } error) return Fail(error);
+        return LocalRedirect(ReturnUrl!);
     }
 }
 

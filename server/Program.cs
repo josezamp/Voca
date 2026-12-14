@@ -150,11 +150,12 @@ if (!app.Environment.IsDevelopment())
 app.UseRequestBodyLimit(limits.MaxRequestBodyBytes);
 if (limits.CorsOrigins.Length > 0) app.UseCors(ApiSecurity.CorsPolicy);
 app.UseAccountPageHeaders();
-// El límite se aplica antes de autorizar; donde es por cuenta, UseRateLimitIdentity le deja la identidad disponible.
-app.UseRateLimitIdentity();
-app.UseRateLimiter();
+// Una solicitud inválida a /connect/token puede terminar en OpenIddict. Aplicar antes los cupos por IP.
+// Solo los cupos por cuenta necesitan esperar al contexto de validación. Cada ruta pasa por un solo limitador.
+app.UseWhen(http => !ApiSecurity.HasAccountLimit(http), branch => branch.UseRateLimiter());
 app.UseRequestTimeouts();
 app.UseAuthentication();
+app.UseWhen(ApiSecurity.HasAccountLimit, branch => branch.UseRateLimitIdentity().UseRateLimiter());
 app.UseAuthorization();
 
 app.MapOpenApi();

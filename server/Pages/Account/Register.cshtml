@@ -27,13 +27,7 @@ else
         <p class="hint">Al menos 15 caracteres. Una frase larga sirve.</p>
         <label asp-for="ConfirmPassword">Repetir contraseña</label>
         <input type="password" asp-for="ConfirmPassword" autocomplete="new-password" maxlength="128" required>
-        @if (Model.RequiresTerms)
-        {
-            <label class="check">
-                <input type="checkbox" asp-for="AcceptTerms">
-                <span>Acepto los <a href="@Model.TermsUrl" target="_blank" rel="noopener">términos</a> y la <a href="@Model.PrivacyUrl" target="_blank" rel="noopener">política de privacidad</a>.</span>
-            </label>
-        }
+        <partial name="_Terms" model="Model.Documents" />
         <button type="submit">Crear cuenta</button>
     </form>
     @if (!string.IsNullOrEmpty(Model.ReturnUrl))

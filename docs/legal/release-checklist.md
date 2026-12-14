@@ -77,5 +77,7 @@ foreach ($slug in 'privacy','terms') {
 
 ## Voca.Api, habilitación posterior
 
-- [ ] Seguir la [guía de cuentas](../deployment/voca-api.md). Validar URL, versión obligatoria y contenido vigente, separar aceptación de consentimiento y prever reaceptaciones.
-- [ ] Probar registro con y sin términos, rechazo sin aceptación, guardado y baja en entorno aislado. Resolver el fallo de Ratings en SQLite y repetir en SQL Server de prueba. Validar certificados, proxy, correo, roles, migraciones y mecanismo independiente de cierre del registro antes de activarlo.
+- [x] Etapa 7.1 comprobada localmente el 14 de diciembre de 2026. La suite de API pasó 230 comprobaciones en SQLite temporal y las mismas 230 en SQL Server LocalDB con migraciones. Incluye Ratings, límites por cuenta e IP, alta cerrada, aceptación explícita, versión desactualizada, reaceptación, cancelación, PKCE, renovación y baja. Se usaron documentos ficticios y correo simulado. Ver [pruebas de términos](../../tests/api/TermsChecks.cs) y [Ratings](../../tests/api/RatingChecks.cs).
+- [ ] Seguir la [guía de cuentas](../deployment/voca-api.md). Verificar contenido vigente, URL, versión exacta, avisos de cambio y retención de la última constancia con el responsable. Una prueba con versiones ficticias no aprueba documentos.
+- [ ] En el ambiente de destino comprobar que el registro sigue cerrado, incluso después de configurar los documentos. Validar certificados, proxy, correo, roles, migraciones y el cierre independiente mediante `Accounts:RegistrationEnabled` antes de autorizar nuevas altas.
+- [ ] Validar la transición de versiones con el cliente distribuido. Revisar formularios abiertos, sesión previa, reaceptación y cancelación, acceso anónimo y baja sin aceptar otra versión.
