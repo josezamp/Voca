@@ -1,0 +1,30 @@
+{
+  "extensionDescription": {
+    "message": "Synchronized lyrics for YouTube Music™ in a separate window, with the Voca Desktop app for Windows.",
+    "description": "Manifest description and Chrome Web Store summary. At most 132 characters."
+  },
+  "actionTitle": {
+    "message": "Open Voca",
+    "description": "Toolbar button tooltip when Voca is ready."
+  },
+  "actionReopen": {
+    "message": "Open Voca again",
+    "description": "Toolbar button tooltip after the Voca Desktop window was closed."
+  },
+  "actionDisconnected": {
+    "message": "Voca is disconnected. Check that Voca Desktop is installed and click to try again.",
+    "description": "Toolbar button tooltip when the connection to Voca Desktop failed."
+  },
+  "actionPending": {
+    "message": "Voca needs your acceptance to start. Click to see what data it uses.",
+    "description": "Toolbar button tooltip while the disclosure has not been accepted."
+  },
+  "actionWithdrawFailed": {
+    "message": "Voca stopped reading, but your withdrawal could not be saved. Click to see how to make sure.",
+    "description": "Toolbar button tooltip when withdrawing the acceptance could not be stored."
+  },
+  "actionSaveFailed": {
+    "message": "Your acceptance could not be saved: Voca is still inactive. Click to try again.",
+    "description": "Toolbar button tooltip when the acceptance could not be stored."
+  }
+}

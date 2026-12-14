@@ -101,13 +101,13 @@ async function persist(accept) {
 const ready = load().then(saved => { if (revision === 0) accepted = saved; }, () => { storageFailed = true; }).then(() => {
     if (revision !== 0) return;
     // Las pestañas ya conectadas reciben su pedido en onConnect, que espera esta lectura.
-    if (accepted) setStatus("", "Abrir Voca");
+    if (accepted) setStatus("", text("actionTitle"));
     else pending();
 });
 // Las decisiones se aplican de a una, en el orden en que llegaron.
 let queue = ready;
 
-function pending(title = "Voca necesita tu aceptación para empezar. Hacé clic para ver qué datos usa.") {
+function pending(title = text("actionPending")) {
     setStatus("!", title);
 }
 
@@ -116,7 +116,7 @@ function tell(port, message) {
 }
 
 function allow() {
-    setStatus("", "Abrir Voca");
+    setStatus("", text("actionTitle"));
     for (const port of sessions.keys()) tell(port, "snapshot");
 }
 
@@ -158,12 +158,12 @@ async function apply(accept, mine) {
     // Llegó otra decisión mientras se guardaba esta: manda la última.
     if (mine !== revision) return { accepted, stored };
     if (!accept) {
-        if (stored === "failed") pending("Voca dejó de leer, pero no se pudo guardar el retiro. Hacé clic para ver cómo asegurarlo.");
+        if (stored === "failed") pending(text("actionWithdrawFailed"));
         return { accepted: false, stored };
     }
     // La lectura se habilita recién con la aceptación confirmada en el almacenamiento.
     if (stored !== "saved") {
-        pending("No se pudo guardar tu aceptación: Voca sigue inactiva. Hacé clic para reintentar.");
+        pending(text("actionSaveFailed"));
         return { accepted: false, stored };
     }
     accepted = true;
@@ -183,6 +183,11 @@ function sanitize(data) {
         artist: data.artist.slice(0, 300), positionMs: data.positionMs, rate: data.rate,
         durationSeconds: Number.isFinite(data.durationSeconds) && data.durationSeconds > 0
             ? data.durationSeconds : null };
+}
+
+// Textos del botón en el idioma del navegador, desde _locales.
+function text(key) {
+    return chrome.i18n.getMessage(key);
 }
 
 function setStatus(badge, title) {
@@ -206,10 +211,9 @@ function publish(changed, force = false) {
             host = undefined;
             lastSender = undefined;
             suspended = true;
-            setStatus("!", failure ? "Voca desconectado. Verificá el registro y hacé clic para reintentar." :
-                "Volver a abrir Voca");
+            setStatus("!", text(failure ? "actionDisconnected" : "actionReopen"));
         });
-        setStatus("", "Abrir Voca");
+        setStatus("", text("actionTitle"));
         force = true;
     }
     if (!host || (!force && changed !== selected && lastSender === selected)) return;

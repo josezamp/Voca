@@ -1,0 +1,30 @@
+{
+  "extensionDescription": {
+    "message": "Letras sincronizadas para YouTube Music™ en una ventana aparte, con la aplicación Voca Desktop para Windows.",
+    "description": "Descripción del manifiesto y resumen de Chrome Web Store. Hasta 132 caracteres."
+  },
+  "actionTitle": {
+    "message": "Abrir Voca",
+    "description": "Texto del botón de la barra cuando Voca está lista."
+  },
+  "actionReopen": {
+    "message": "Volver a abrir Voca",
+    "description": "Texto del botón de la barra después de cerrar la ventana de Voca Desktop."
+  },
+  "actionDisconnected": {
+    "message": "Voca desconectado. Verificá que Voca Desktop esté instalado y hacé clic para reintentar.",
+    "description": "Texto del botón de la barra cuando falló la conexión con Voca Desktop."
+  },
+  "actionPending": {
+    "message": "Voca necesita tu aceptación para empezar. Hacé clic para ver qué datos usa.",
+    "description": "Texto del botón de la barra mientras falta aceptar la divulgación."
+  },
+  "actionWithdrawFailed": {
+    "message": "Voca dejó de leer, pero no se pudo guardar el retiro. Hacé clic para ver cómo asegurarlo.",
+    "description": "Texto del botón de la barra cuando no se pudo guardar el retiro de la aceptación."
+  },
+  "actionSaveFailed": {
+    "message": "No se pudo guardar tu aceptación: Voca sigue inactiva. Hacé clic para reintentar.",
+    "description": "Texto del botón de la barra cuando no se pudo guardar la aceptación."
+  }
+}

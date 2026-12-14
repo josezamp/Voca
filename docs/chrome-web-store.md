@@ -19,7 +19,7 @@ El script devuelve la ruta y el SHA-256 de **`artifacts/chrome/voca-chrome-exten
 - `browser/store.mjs` comprueba el perfil MV3 de Voca, la versión de tres componentes, el permiso, los scripts, la página de divulgación (un único script propio, sin código en línea y con solo los dos enlaces legales), los sitios, los iconos PNG (tamaño, formato, CRC y datos comprimidos) y la sintaxis de los scripts. Rechaza archivos extra, rutas faltantes e indicadores comunes de credenciales y código remoto. Revisá los cambios de código y del perfil en cada entrega. Los patrones de búsqueda no detectan todos los secretos ni sustituyen la revisión de Google.
 - PowerShell genera el ZIP con orden y fechas fijos, lo vuelve a abrir y compara nombres y bytes antes de reemplazar la salida. Para reproducir el hash usá las mismas versiones de Node, PowerShell y .NET. Windows PowerShell 5.1 y PowerShell 7 pueden escribir distintas cabeceras ZIP con el mismo contenido.
 
-El ZIP contiene diez archivos, con `manifest.json` en la raíz según la [guía de preparación de Chrome](https://developer.chrome.com/docs/webstore/prepare).
+El ZIP contiene doce archivos, con `manifest.json` en la raíz según la [guía de preparación de Chrome](https://developer.chrome.com/docs/webstore/prepare).
 
 ```text
 manifest.json
@@ -28,6 +28,8 @@ relay.js
 disclosure.html
 disclosure.js
 youtube-music.js
+_locales/en/messages.json
+_locales/es/messages.json
 icons/16.png
 icons/32.png
 icons/48.png
@@ -38,7 +40,12 @@ Quedan fuera TypeScript, pruebas, herramientas de build, ejecutables, scripts de
 
 ## Auditoría de la extensión
 
-Nombre y nombre corto **Voca**. Descripción **Enjoy synchronized lyrics for your favorite songs on YouTube Music with Voca Desktop.** Se conserva el mínimo de Chrome 111. El escritorio WPF, la API de `server/` y el sitio de `web/` se distribuyen por separado.
+Nombre y nombre corto **Voca**, sin traducir. La descripción y el texto del botón salen de `_locales` (`default_locale: "en"`, con `en` y `es`). La descripción es también el resumen de la ficha:
+
+- en: **Synchronized lyrics for YouTube Music™ in a separate window, with the Voca Desktop app for Windows.**
+- es: **Letras sincronizadas para YouTube Music™ en una ventana aparte, con la aplicación Voca Desktop para Windows.**
+
+`browser/store.mjs` exige las mismas claves en ambos idiomas, exactamente las que usan el manifiesto y `background.js`. Rechaza claves sin usar, marcadores, enlaces, marcado, BOM y resúmenes de más de 132 caracteres. Se conserva el mínimo de Chrome 111. El escritorio WPF, la API de `server/` y el sitio de `web/` se distribuyen por separado.
 
 | Declaración | Uso y justificación |
 | --- | --- |
@@ -115,8 +122,9 @@ En un usuario de Windows de prueba con Desktop instalado, ejecutá `.\scripts\Re
 Hecha el 13 de diciembre de 2026 sobre el árbol de trabajo, sin publicar ni subir nada.
 
 - Pasaron las 20 pruebas de Node (`tests/browser.test.mjs`, `tests/chrome-store.test.mjs`, `tests/chrome-registration.test.mjs`), incluidas las de persistencia del consentimiento con fallas inyectadas, corte y reconexión del relay y eventos sintéticos de la página.
-- `.\scripts\Empaquetar-Chrome.ps1` con Node 24.22.1 y PowerShell 7.7.0, dos ejecuciones seguidas: mismo SHA-256, `5389da0a38fb77c0315e257f17593ab16e8eaba5e42f3beff7a6162160763a1f`, 42 573 bytes.
-- Un lector ZIP independiente verificó los CRC de las diez entradas. El manifiesto del paquete es MV3, versión 0.4.0, con `nativeMessaging` como único permiso, sin `host_permissions`, sin `key` y con `disclosure.html` como página de opciones. Las únicas URL del paquete son el patrón de `music.youtube.com` y los dos enlaces legales. Sin evaluación dinámica, solicitudes de red ni claves.
+- `.\scripts\Empaquetar-Chrome.ps1` con Node 24.22.1 y PowerShell 7.7.1, dos ejecuciones seguidas tras agregar `_locales` el 14 de diciembre: mismo SHA-256, `695d4ebc42561c6668b4da7dd61e056f40776c173dc9fc7d98722d847eb134fb`, 45 562 bytes. Reemplaza al hash anterior de 0.4.0 (`5389da0a…`), que no llegó a subirse.
+- Chromium 156, sin marca y con un perfil temporal, cargó el paquete de tienda en español y en inglés. La extensión abrió sola la pantalla de divulgación, y el resumen y el texto del botón salieron traducidos de `_locales` (`store/scripts/capturar-divulgacion.mjs`).
+- Un lector ZIP independiente verificó los CRC de las entradas. El manifiesto del paquete es MV3, versión 0.4.0, con `nativeMessaging` como único permiso, sin `host_permissions`, sin `key` y con `disclosure.html` como página de opciones. Las únicas URL del paquete son el patrón de `music.youtube.com` y los dos enlaces legales. Sin evaluación dinámica, solicitudes de red ni claves.
 - El perfil del manifiesto es el mismo que el de 0.3.0 salvo la versión, así que el paquete es compatible con el elemento `hjgmcgedhgcahdnnefepliobgclidfif`: la identidad la da la tienda, no el ZIP. Hay que confirmar en el panel que la versión del borrador es menor que 0.4.0.
 - **No se probó** en un navegador real: ni la carga del ZIP, ni YouTube Music, ni la identidad de tienda, ni fallas reales de almacenamiento. Queda en la [lista de publicación](legal/release-checklist.md).
 
@@ -137,4 +145,4 @@ Para verificar hoy el canal usá la instalación de desarrollo del [README](../R
 - **Persistencia del consentimiento.** Si el almacenamiento de la extensión falla por completo al retirar la aceptación y el worker se reinicia, un registro anterior podría volver a leerse como válido. La pantalla lo advierte y ofrece desactivar o quitar la extensión. Probarlo con el paquete real.
 - **Datos de reproducción.** Alinear la ficha, la interfaz y el formulario de privacidad con [los flujos de datos](privacy.md). Explicar el propósito único, los datos de la pista y su transferencia local, las búsquedas de Desktop en Voca Cloud y LRCLIB (desactivadas hasta que la persona elija). Publicar una política accesible, declarar el uso limitado y verificar con el paquete real que la pantalla de divulgación aparece al instalar y que nada se lee antes de aceptar. No declarar que todo permanece en el equipo.
 - **Integridad de la página.** El sitio puede alterar el mundo `MAIN` o emitir eventos sintéticos. Desde 0.4.0 eso no puede activar la lectura: la decisión vive en el mundo aislado. Sí puede falsear los datos de su propio reproductor, que se tratan como no confiables y se validan en el relay, el worker y el escritorio. Mantener esos límites. Probar cambios de reproductor, navegación interna, anuncios y pausas largas. El DOM de YouTube Music puede cambiar.
-- **Ficha, marca y contenido.** Preparar capturas reales con material autorizado, imágenes promocionales, soporte, distribución y justificaciones de permisos. Evitar sugerir afiliación con YouTube o Google. Revisar los derechos de uso de las letras y las [políticas del programa](https://developer.chrome.com/docs/webstore/program-policies/policies) antes de solicitar revisión.
+- **Ficha, marca y contenido.** Preparados en [store/](../store/README.md): fichas en inglés y en español, cinco capturas reales por idioma con una canción de demostración original, mosaico pequeño, marquesina y una propuesta de prácticas de privacidad. Falta que el responsable los revise y los cargue, y aprobar la política antes de enviar. Revisar las [políticas del programa](https://developer.chrome.com/docs/webstore/program-policies/policies) antes de solicitar revisión.

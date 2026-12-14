@@ -24,6 +24,25 @@ function checkIcon(png, size) {
     assert.equal(inflateSync(Buffer.concat(image), { maxOutputLength: length }).length, length);
 }
 
+// Traducciones del manifiesto y del botón. Mismas claves en todos los idiomas, sin claves sin usar, sin
+// marcadores, enlaces ni marcado. La descripción es también el resumen de la ficha: hasta 132 caracteres.
+export function validateLocales(entries, worker) {
+    const used = new Set(["extensionDescription", "actionTitle",
+        ...[...worker.matchAll(/\btext\(\s*(?:[^)]*?\?\s*)?"(\w+)"(?:\s*:\s*"(\w+)")?\s*\)/g)].flatMap(m => m.slice(1).filter(Boolean))]);
+    for (const [name, data] of entries) {
+        assert.ok(data && data[0] !== 0xef, "Falta o tiene BOM: " + name);
+        const messages = JSON.parse(data.toString("utf8"));
+        assert.deepEqual(new Set(Object.keys(messages)), used, "Claves distintas de las que usa la extensión en " + name);
+        for (const [key, entry] of Object.entries(messages)) {
+            assert.ok(Object.keys(entry).every(k => k === "message" || k === "description"), `${name}: ${key}`);
+            const text = entry.message;
+            assert.ok(typeof text === "string" && text.trim() === text && text, `${name}: ${key} vacío`);
+            assert.ok(!/[$<>]|https?:|www\./i.test(text), `${name}: ${key} con marcadores, marcado o enlaces`);
+        }
+        assert.ok([...messages.extensionDescription.message].length <= 132, "Descripción de más de 132 caracteres en " + name);
+    }
+}
+
 // Perfil revisado de Voca. Cualquier permiso, recurso o punto de entrada nuevo exige revisar el perfil.
 export function validateStoreFiles(files) {
     const manifest = JSON.parse(files.get("manifest.json"));
@@ -36,11 +55,12 @@ export function validateStoreFiles(files) {
     assert.ok(isDeepStrictEqual(profile, {
         manifest_version: 3,
         name: "Voca", short_name: "Voca",
-        description: "Enjoy synchronized lyrics for your favorite songs on YouTube Music with Voca Desktop.",
+        description: "__MSG_extensionDescription__",
+        default_locale: "en",
         minimum_chrome_version: "111",
         permissions: ["nativeMessaging"],
         icons,
-        action: { default_title: "Abrir Voca", default_icon: { 16: icons[16], 32: icons[32] } },
+        action: { default_title: "__MSG_actionTitle__", default_icon: { 16: icons[16], 32: icons[32] } },
         background: { service_worker: "background.js" },
         options_page: "disclosure.html",
         content_scripts: [
@@ -51,7 +71,9 @@ export function validateStoreFiles(files) {
     // La página de divulgación y su único script. Sin código en línea ni recursos de otros orígenes.
     const page = manifest.options_page;
     const scripts = [manifest.background.service_worker, ...manifest.content_scripts.flatMap(s => s.js), "disclosure.js"];
-    assert.deepEqual(new Set(files.keys()), new Set(["manifest.json", page, ...scripts, ...Object.values(icons)]));
+    const locales = ["_locales/en/messages.json", "_locales/es/messages.json"];
+    assert.deepEqual(new Set(files.keys()), new Set(["manifest.json", page, ...scripts, ...locales, ...Object.values(icons)]));
+    validateLocales(locales.map(name => [name, files.get(name)]), files.get(manifest.background.service_worker).toString("utf8"));
     const html = files.get(page).toString("utf8");
     assert.deepEqual([...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[0]),
         ['<script src="disclosure.js"></script>'], "La página solo puede cargar disclosure.js");

@@ -25,6 +25,7 @@ Voca Privacy Hardening. Corrige diferencias entre lo que Voca informa y lo que h
 - Validación estricta del registro guardado y decisiones simultáneas procesadas en orden.
 - Una pestaña que pierde el contacto con la extensión deja de leer y espera una autorización nueva.
 - La lectura se mudó al mundo aislado de la extensión: la página ya no puede activarla con eventos propios.
+- **Extensión en español e inglés.** El resumen y los textos del botón salen de `_locales`, según el idioma del navegador (inglés por defecto). Permite una ficha de Chrome Web Store en cada idioma.
 - Sin permisos nuevos. Mismo ID de Chrome Web Store (`hjgmcgedhgcahdnnefepliobgclidfif`). La divulgación de la extensión sigue en la versión 1: no vuelve a preguntar a quien ya aceptó.
 
 ### Instalador de Windows
@@ -38,6 +39,10 @@ Voca Privacy Hardening. Corrige diferencias entre lo que Voca informa y lo que h
 - `scripts/Empaquetar-Instalador.ps1` toma la versión de `Voca.Desktop.csproj`, valida identidad y contenido, genera `SHA256SUMS.txt` reproducible y firma si hay certificado configurado. Hoy se genera **sin firma**.
 - Voca.Web preparada para mostrar el instalador (versión, tamaño, SHA-256, requisitos) cuando esté publicado. Hasta entonces la descarga no cambia.
 
+### Ficha de Chrome Web Store
+
+- Nueva carpeta [store/](store/README.md) con las fichas en inglés y en español, cinco capturas por idioma generadas con la ventana real de Voca Desktop y una canción de demostración original, mosaico pequeño, marquesina y propuesta de prácticas de privacidad. Sin cargar en el panel.
+
 ### Documentación
 
 - Nuevo: [docs/architecture/privacy-hardening.md](docs/architecture/privacy-hardening.md), [docs/deployment/windows-installer.md](docs/deployment/windows-installer.md), [installer/README.md](installer/README.md) y [docs/chrome-web-store-review.md](docs/chrome-web-store-review.md).
@@ -47,6 +52,7 @@ Voca Privacy Hardening. Corrige diferencias entre lo que Voca informa y lo que h
 
 - Validación con el binario y el paquete reales, y autorización para publicar. Ver [docs/legal/release-checklist.md](docs/legal/release-checklist.md).
 - Firma del instalador y pruebas en Windows 10 y 11 limpios con Chrome y Edge.
+- Aprobar la política de privacidad y la ficha, y cargar las imágenes y la propuesta de privacidad en el panel.
 - Al publicar el release en GitHub, actualizar `version` y la URL de descarga en `web/src/config/distribution.ts`, que siguen apuntando a 0.3.0.
 
 ## 0.3.0

@@ -16,6 +16,10 @@ const files = new Map([
     ["disclosure.js", Buffer.from(readText("disclosure.js"))],
     ["youtube-music.js", Buffer.from(stripTypeScriptTypes(readText("youtube-music.ts")))]
 ]);
+for (const locale of ["en", "es"]) {
+    const name = `_locales/${locale}/messages.json`;
+    files.set(name, Buffer.from(readText(name)));
+}
 for (const size of [16, 32, 48, 128]) {
     const name = `icons/${size}.png`;
     files.set(name, readFileSync(new URL(name, source)));

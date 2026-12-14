@@ -57,6 +57,10 @@ foreach ($slug in 'privacy','terms') {
 - [ ] Con el paquete real de 0.4.0: recargar, desactivar y actualizar la extensión con YouTube Music abierto y comprobar que la pestaña deja de leer; comprobar que una página no puede activar la lectura con eventos propios; simular almacenamiento lleno o bloqueado y comprobar el aviso de la pantalla de divulgación.
 - [ ] Subir 0.4.0 al mismo elemento `hjgmcgedhgcahdnnefepliobgclidfif` (no crear otro) solo con autorización. Confirmar en el panel que la versión del borrador actual es menor que 0.4.0.
 - [ ] Ejecutar `dotnet run --project tests/wpf/SearchChecks.csproj` y comprobar en el binario distribuido que cada opción de **Privacidad** detiene sus consultas.
+- [x] Ficha preparada en `store/` (Voca Store Assets): textos en inglés y en español, cinco capturas reales por idioma con una canción de demostración original, mosaico pequeño, marquesina y propuesta de prácticas de privacidad. `node --test tests/store-assets.test.mjs` valida formato, tamaños y textos.
+- [ ] Revisar y aprobar los textos de [store/listing](../../store/listing/en.md) y la propuesta de [prácticas de privacidad](../../store/privacy-practices.md), incluida la decisión sobre **Web history**. Cotejar las etiquetas y las certificaciones con el formulario real del panel.
+- [ ] Subir el ZIP con `_locales` y comprobar en el panel las fichas en inglés y en español, el resumen traducido y las capturas reducidas a 640 × 400.
+- [ ] Verificar el dominio en Google Search Console si se quiere la URL oficial en la ficha.
 - [ ] Obtener autorización separada antes de enviar a revisión o publicar.
 
 ## Instalador de Windows

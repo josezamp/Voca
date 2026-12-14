@@ -14,7 +14,7 @@ test("el paquete conserva el manifiesto de desarrollo salvo la clave pública", 
     const { key, ...local } = JSON.parse(readFileSync(new URL("../browser/manifest.json", import.meta.url)));
     assert.ok(key);
     assert.deepEqual(manifest, local);
-    assert.equal(files.size, 10);
+    assert.equal(files.size, 12);
     validateStoreFiles(files);
 });
 
@@ -49,4 +49,29 @@ test("se rechazan archivos extra, faltantes, iconos incorrectos, código remoto 
         changed.set(name, Buffer.from(value));
         assert.throws(() => validateStoreFiles(changed), name);
     }
+});
+
+test("las traducciones tienen las mismas claves, las que usa el worker y un resumen de hasta 132 caracteres", () => {
+    const en = JSON.parse(files.get("_locales/en/messages.json"));
+    const es = JSON.parse(files.get("_locales/es/messages.json"));
+    assert.deepEqual(Object.keys(en).sort(), Object.keys(es).sort());
+    for (const messages of [en, es]) assert.ok(messages.extensionDescription.message.includes("YouTube Music™"));
+    const set = (name, messages) => {
+        const changed = new Map(files);
+        changed.set(name, Buffer.from(typeof messages === "string" ? messages : JSON.stringify(messages)));
+        return changed;
+    };
+    const { actionReopen, ...partial } = es;
+    for (const changed of [
+        set("_locales/es/messages.json", partial),
+        set("_locales/es/messages.json", { ...es, unused: { message: "x" } }),
+        set("_locales/en/messages.json", { ...en, extensionDescription: { message: "x".repeat(133) } }),
+        set("_locales/en/messages.json", { ...en, actionTitle: { message: "Open https://example.org" } }),
+        set("_locales/en/messages.json", { ...en, actionTitle: { message: "Open $1" } }),
+        set("_locales/en/messages.json", String.fromCharCode(0xfeff) + JSON.stringify(en)),
+        set("background.js", files.get("background.js").toString() + '\ntext("actionMissing");')
+    ]) assert.throws(() => validateStoreFiles(changed));
+    const missing = new Map(files);
+    missing.delete("_locales/es/messages.json");
+    assert.throws(() => validateStoreFiles(missing));
 });

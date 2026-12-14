@@ -71,6 +71,7 @@ function worker(indexedDB) {
                 return channel;
             } },
         tabs: { create: tab => opened.push(tab.url) },
+        i18n: { getMessage: key => key },
         action: { onClicked: click, setBadgeText: ({ text }) => badges.push(text), setTitle() {} }
     };
     vm.runInNewContext(source("background.js"), { chrome, performance, indexedDB });
