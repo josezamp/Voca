@@ -12,11 +12,12 @@
 # recuperar su transparencia. Durante unos segundos aparecen ventanas de Voca arriba a la izquierda. No muevas el
 # puntero sobre ellas.
 #
-# Uso (PowerShell 7, STA):  pwsh -STA -File store\scripts\Generar-Ficha.ps1 [-Chromium <chrome.exe>] [-Desktop <Voca.exe>]
+# Uso (PowerShell 7, STA):  pwsh -STA -File store\scripts\Generar-Ficha.ps1 [-Chromium <chrome.exe>] [-Desktop <Voca.exe>] [-PrivacyOnly]
 [CmdletBinding()]
 param(
     [string]$Chromium = $env:VOCA_CHROMIUM,
     [string]$Desktop,
+    [switch]$PrivacyOnly,
     [switch]$KeepCaptures
 )
 $ErrorActionPreference = 'Stop'
@@ -137,16 +138,20 @@ $captions = @{
         'Letras sincronizadas para YouTube Music™, en una ventana aparte',
         'Modo solo letra: el verso actual y el siguiente, sobre lo que estés haciendo',
         'Seis temas, y la fuente, los colores y la transparencia a tu gusto',
-        'Voca no busca letras en línea hasta que elijas qué servicios usar',
-        'La extensión no lee nada hasta que aceptes'
+        'Elegí dónde buscar letras',
+        'La extensión espera tu permiso para leer el reproductor'
     )
     en = @(
         'Synchronized lyrics for YouTube Music™ in a separate window',
         'Lyrics-only mode: the current and next line, over whatever you are doing',
         'Six themes, plus your own font, colors and transparency',
-        'Voca does not look up lyrics online until you choose which services to use',
-        'The extension reads nothing until you accept'
+        'Choose where to look for lyrics',
+        'The extension asks before reading the player'
     )
+}
+$details = @{
+    es = 'Voca Cloud, la búsqueda automática y LRCLIB vienen desactivados. Podés usar tus archivos .lrc sin activar ningún servicio.'
+    en = 'Voca Cloud, automatic search and LRCLIB are off by default. You can use your own .lrc files with all services off.'
 }
 $notes = @{ es = $null; en = 'The Voca Desktop interface is in Spanish.' }
 $names = '01-letras', '02-solo-letra', '03-apariencia', '04-privacidad', '05-divulgacion'
@@ -278,6 +283,7 @@ $scenes = @(
 $raw = @{}
 foreach ($language in 'es', 'en') {
     foreach ($scene in $scenes) {
+        if ($PrivacyOnly -and $scene.Name -ne 'privacidad') { continue }
         $file = Join-Path $work "$language-$($scene.Name).png"
         $process = $null
         try {
@@ -372,27 +378,43 @@ function Read-Image([string]$file) {
 }
 
 # $radius: radio de las esquinas en píxeles de la imagen; $clip recorta la imagen con ese radio.
-function Save-Slide([string]$caption, [string]$note, [string]$source, [string]$file, [double]$radius, [bool]$clip, [bool]$shadow) {
+function Save-Slide([string]$caption, [string]$note, [string]$source, [string]$file, [double]$radius, [bool]$clip, [bool]$shadow, [string]$detail) {
     $w = 1280; $h = 800; $margin = 72
     $visual = [Windows.Media.ContainerVisual]::new()
     $back = [Windows.Media.DrawingVisual]::new()
     [void]$visual.Children.Add($back)
     $dc = $back.RenderOpen()
     Draw-Background $dc $w $h
-    $title = Text $caption 38 '#FAF7FF' 'SemiBold' ($w - 2 * $margin)
-    $dc.DrawText($title, [Windows.Point]::new($margin, 50))
-    $top = 50 + $title.Height + 18
-    if ($note) {
-        $small = Text $note 21 '#B9B0CC' 'Normal' ($w - 2 * $margin)
-        $dc.DrawText($small, [Windows.Point]::new($margin, $top - 6))
-        $top += $small.Height + 10
-    }
-    $top += 14
     $image = Read-Image $source
-    $areaW = $w - 2 * $margin; $areaH = $h - $top - 48
+    if ($detail) {
+        # El asistente es vertical. Dejarle todo el alto y explicar la elección al lado.
+        $left = 648; $top = 30; $areaW = $w - $left - 36; $areaH = $h - 2 * $top
+        Draw-Logo $dc $margin 122 58
+        $dc.DrawText((Text 'Voca Desktop' 33 '#CDB8FA' 'SemiBold' 0), [Windows.Point]::new(($margin + 78), 127))
+        $title = Text $caption 60 '#FAF7FF' 'SemiBold' 474
+        $dc.DrawText($title, [Windows.Point]::new($margin, 225))
+        $body = Text $detail 31 '#E0D9EF' 'Normal' 532
+        $y = 225 + $title.Height + 30
+        $dc.DrawText($body, [Windows.Point]::new($margin, $y))
+        if ($note) {
+            $small = Text $note 23 '#CDB8FA' 'Normal' 540
+            $dc.DrawText($small, [Windows.Point]::new($margin, ($y + $body.Height + 38)))
+        }
+    } else {
+        $title = Text $caption 38 '#FAF7FF' 'SemiBold' ($w - 2 * $margin)
+        $dc.DrawText($title, [Windows.Point]::new($margin, 50))
+        $top = 50 + $title.Height + 18
+        if ($note) {
+            $small = Text $note 21 '#B9B0CC' 'Normal' ($w - 2 * $margin)
+            $dc.DrawText($small, [Windows.Point]::new($margin, $top - 6))
+            $top += $small.Height + 10
+        }
+        $top += 14
+        $left = $margin; $areaW = $w - 2 * $margin; $areaH = $h - $top - 48
+    }
     $scale = [Math]::Min(1.0, [Math]::Min($areaW / $image.PixelWidth, $areaH / $image.PixelHeight))
     $iw = $image.PixelWidth * $scale; $ih = $image.PixelHeight * $scale
-    $box = [Windows.Rect]::new(($w - $iw) / 2, $top + ($areaH - $ih) / 2, $iw, $ih)
+    $box = [Windows.Rect]::new(($left + ($areaW - $iw) / 2), $top + ($areaH - $ih) / 2, $iw, $ih)
     $r = $radius * $scale
     $dc.Close()
     $front = [Windows.Media.DrawingVisual]::new()
@@ -440,18 +462,21 @@ function Save-Promo([int]$w, [int]$h, [hashtable]$layout, [string]$file) {
 }
 foreach ($language in 'es', 'en') {
     $folder = Join-Path $images $language
-    if (Test-Path $folder) { Get-ChildItem $folder -Filter '*.png' | Remove-Item }
     for ($i = 0; $i -lt 5; $i++) {
+        if ($PrivacyOnly -and $i -lt 3) { continue }
+        $detail = if ($i -eq 3) { $details[$language] } else { $null }
         $key = "$language-" + $names[$i].Substring(3)
         # La divulgación se captura al doble (radio CSS de 16 px); las ventanas de Voca, en píxeles de pantalla.
         $radius = if ($i -eq 4) { 32 } else { 16 * $dpi }
         # El aviso de idioma vale para las ventanas de Voca Desktop, no para la pantalla de la extensión.
         $note = if ($i -lt 4) { $notes[$language] } else { $null }
-        Save-Slide $captions[$language][$i] $note $raw[$key] (Join-Path $folder ($names[$i] + '.png')) $radius ($i -eq 4) ($i -ne 1)
+        Save-Slide $captions[$language][$i] $note $raw[$key] (Join-Path $folder ($names[$i] + '.png')) $radius ($i -eq 4) ($i -ne 1) $detail
     }
 }
-Save-Promo 440 280 @{ Unit = 1; Logo = 44, 58, 92; Word = 42, 160, 60; Card = 210, 52, 196, 176 } (Join-Path $images 'promo-440x280.png')
-Save-Promo 1400 560 @{ Unit = 2; Logo = 150, 120, 200; Word = 140, 330, 120; Card = 640, 112, 610, 336 } (Join-Path $images 'marquee-1400x560.png')
+if (!$PrivacyOnly) {
+    Save-Promo 440 280 @{ Unit = 1; Logo = 44, 58, 92; Word = 42, 160, 60; Card = 210, 52, 196, 176 } (Join-Path $images 'promo-440x280.png')
+    Save-Promo 1400 560 @{ Unit = 2; Logo = 150, 120, 200; Word = 140, 330, 120; Card = 640, 112, 610, 336 } (Join-Path $images 'marquee-1400x560.png')
+}
 
 if ($KeepCaptures) { Write-Host "Capturas sin componer en $work" } else { Remove-Item -Recurse -Force $work }
 Get-ChildItem $images -Recurse -Filter '*.png' | ForEach-Object {

@@ -11,23 +11,22 @@ internal static class PrivacyCopy
 {
     public const string CloudTitle = "Voca Cloud", AutoTitle = "Búsqueda automática de letras", LrclibTitle = "LRCLIB";
     public const string Cloud =
-        "Catálogo compartido y cuentas de Voca. Cuando se busca la letra de una canción, Voca le envía el ID del video, el título, " +
-        "el artista y la duración para recibir versiones candidatas y sus valoraciones. La búsqueda no lleva tus archivos, tus " +
-        "ajustes ni datos de tu cuenta. Si iniciaste sesión, Voca además la renueva con el servidor al abrirse. Desactivado, " +
-        "Voca no se conecta con Voca Cloud por su cuenta: no hay catálogo, valoraciones ni reportes, y la sesión guardada queda " +
-        "en pausa, sin borrarse. Las letras guardadas siguen funcionando.";
+        "Con LRCLIB activo, cada consulta al catálogo envía el ID del video, el título, el artista y la duración disponible. " +
+        "La primera búsqueda puede guardar esos datos en el catálogo compartido, visible para otras personas. No incluye " +
+        "tu cuenta, tus archivos ni tus ajustes. Si iniciaste sesión, Voca la renueva al abrirse. Al desactivar Voca Cloud " +
+        "la sesión guardada queda en pausa, sin borrarse, y dejan de estar disponibles el catálogo, las valoraciones y los reportes.";
     public const string Auto =
         "Busca la letra apenas empieza una canción que no tiene una guardada, sin que lo pidas. Desactivada, Voca solo busca " +
         "cuando elegís «Buscar letra» (búsqueda manual).";
     public const string Lrclib =
-        "Proveedor externo de letras. Recibe el título y el artista de cada búsqueda y el identificador de la letra que se descarga, " +
+        "Proveedor externo de letras. Recibe el título y el artista o lo que escribas al buscar, y el ID de la letra que se descarga, " +
         "además de tu dirección IP. Desactivado, Voca no busca ni descarga letras, ni directamente ni a través de Voca Cloud. " +
         "Podés seguir usando las letras guardadas y vincular archivos .lrc.";
     // Lo que la extensión lee del reproductor y a dónde va. Coincide con docs/privacy.md.
     public const string Player =
-        "La extensión lee del reproductor de YouTube Music el ID del video, el título, el artista, la duración, la posición, " +
-        "la velocidad y el estado de reproducción, y se los pasa a esta aplicación dentro de tu equipo. No lee el audio, " +
-        "contraseñas ni otras pestañas, no guarda un historial y no hace solicitudes de red.";
+        "Si aceptás en la extensión, lee el ID del video, el título, el artista, la duración, la posición, la velocidad y el estado " +
+        "en cada pestaña de YouTube Music, incluso en segundo plano. Envía una sola sesión a la vez a esta aplicación " +
+        "dentro de tu equipo. La posición, la velocidad y el estado se quedan en tu PC. No lee el audio ni tus contraseñas.";
 }
 
 // Un servicio externo en la ventana de privacidad: interruptor, explicación y de dónde sale su valor.

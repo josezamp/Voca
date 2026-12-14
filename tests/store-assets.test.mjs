@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { crc32 } from "node:zlib";
 
 const root = new URL("../", import.meta.url);
@@ -112,4 +113,72 @@ test("la propuesta de privacidad coincide con el paquete y marca la política pe
         assert.ok(text.includes("**Bloqueante.**"));
         assert.ok(read("store/README.md").includes("**Bloqueante:** borrador sin aprobar"));
     }
+});
+
+function disclosure(language) {
+    const fields = [...read("browser/disclosure.html").matchAll(/data-text="(\w+)"/g)]
+        .map(([, text]) => ({ dataset: { text } }));
+    const document = {
+        documentElement: {},
+        querySelectorAll: selector => {
+            assert.equal(selector, "[data-text]");
+            return fields;
+        },
+        getElementById: () => ({ addEventListener() {} })
+    };
+    runInNewContext(read("browser/disclosure.js"), {
+        document, navigator: { language },
+        chrome: { runtime: { sendMessage: async () => ({ accepted: false, stored: "saved" }) } }
+    });
+    assert.equal(document.documentElement.lang, language);
+    for (const field of fields) assert.ok(field.innerHTML?.trim(), field.dataset.text);
+    return fields.map(field => field.innerHTML.replace(/<\/?strong>/g, "")).join(" ");
+}
+
+test("la ficha y la divulgación explican las pestañas, la sesión local y las búsquedas opcionales en ambos idiomas", () => {
+    for (const language of languages) {
+        const spanish = language === "es";
+        const summary = messages(language).extensionDescription.message;
+        assert.match(summary, spanish ? /Requiere Voca Desktop para Windows/ : /Requires Voca Desktop for Windows/);
+        assert.ok(read("docs/chrome-web-store.md").includes(summary));
+        const listingText = description(language);
+        assert.match(listingText, /Chrome 111/);
+        assert.match(listingText, /nativeMessaging/);
+        const consent = disclosure(language);
+        for (const text of [listingText, consent]) {
+            assert.doesNotMatch(text, /ni (?:a )?otras pestañas|or other tabs|reads nothing|no lee nada/i);
+            assert.match(text, spanish ? /cada pestaña.*segundo plano/ : /each tab.*background tabs/);
+            assert.match(text, spanish ? /una sola sesión por vez/ : /one session at a time/);
+            assert.match(text, spanish ? /hasta que aceptes/i : /until you accept/i);
+            assert.match(text, spanish ? /retirar tu aceptación/i : /withdraw consent/i);
+            assert.match(text, spanish ? /la posición, la velocidad y el estado se quedan en tu PC/i : /position, speed and playback state stay on your PC/i);
+            assert.match(text, spanish ? /vienen desactivad[oa]s/ : /off by default/);
+            assert.match(text, spanish ? /búsqueda automática/i : /automatic search/i);
+            assert.match(text, /LRCLIB/);
+            assert.match(text, /Voca Cloud/);
+            assert.match(text, spanish ? /catálogo compartido.*otras personas/ : /shared catalog.*other people/);
+        }
+        const draft = read(`web/src/locales/legal.${language}.ts`);
+        assert.match(draft, spanish ? /cada pestaña de music\.youtube\.com, incluso en segundo plano/ : /each music\.youtube\.com tab, including background tabs/);
+        assert.match(draft, spanish ? /una sola sesión por vez/ : /one session at a time/);
+    }
+});
+
+test("las prácticas documentan el tratamiento local sin certificar automáticamente las respuestas del panel", () => {
+    const text = read("store/privacy-practices.md");
+    for (const category of ["Website content", "Web history"])
+        assert.ok(text.includes(`| ${category} | **Marcar**`));
+    assert.match(text, /User activity \| \*\*Revisar/);
+    assert.match(text, /IndexedDB/);
+    assert.match(text, /background tabs/);
+    assert.match(text, /shared catalog visible to others/);
+    assert.doesNotMatch(text, /marcar las tres|no other site, tab/i);
+});
+
+test("la guía permite reproducir la prueba local en ambos idiomas sin omitir alertas de Windows", () => {
+    const guide = read("docs/chrome-web-store-review.md");
+    const sample = read("examples/prueba.lrc").split(/\r?\n/).slice(1, 4).join("\n");
+    assert.equal(guide.replaceAll("\r", "").split(sample).length, 3);
+    assert.doesNotMatch(guide, /run anyway|ejecutar de todas formas/i);
+    assert.equal(guide.match(/Vincular \.lrc/g)?.length, 2);
 });

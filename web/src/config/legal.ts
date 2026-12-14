@@ -23,7 +23,7 @@ export const releases: Record<LegalKind, Release> = {
   privacy: {
     approved: false,
     version: '1.0.0',
-    updated: '2026-12-13',
+    updated: '2026-12-14',
     published: null,
     effective: null,
     url: site.origin + routes.privacy,

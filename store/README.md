@@ -36,6 +36,15 @@ Requisitos:
 pwsh -STA -File store\scripts\Generar-Ficha.ps1
 ```
 
+Para actualizar solo las capturas 04 y 05 de cada idioma, agregá `-PrivacyOnly`. Usá un ejecutable compilado con los textos actuales del asistente. La versión 0.4.0 por sí sola no distingue las compilaciones locales anteriores. Por ejemplo, para generar las capturas sin reemplazar el instalador existente, desde la raíz del repositorio en PowerShell 7 ejecutá
+
+```powershell
+dotnet publish desktop/Voca.Desktop.csproj -c Release -r win-x64 --self-contained true -o artifacts/store/desktop
+pwsh -NoProfile -STA -File store\scripts\Generar-Ficha.ps1 -Desktop (Resolve-Path artifacts/store/desktop/Voca.exe).Path -PrivacyOnly
+```
+
+La captura 04 muestra el asistente de Desktop y resume los servicios opcionales al costado. La 05 muestra la divulgación de la extensión. El script verifica que los textos y controles se carguen sin desborde horizontal a 360 y 1180 píxeles. Después de capturar, prueba rechazar, aceptar y retirar en el perfil temporal.
+
 Durante unos segundos aparecen ventanas de Voca arriba a la izquierda: no muevas el puntero sobre ellas. Voca usa una carpeta de datos temporal con la canción de demostración. No toca `%LOCALAPPDATA%\Voca` ni el registro, y no consulta servicios en línea. Chromium usa un perfil temporal que se borra al terminar. El resultado depende de las fuentes y del escalado de pantalla del equipo. Las imágenes versionadas se hicieron con Segoe UI al 125 %.
 
 `node --test tests/store-assets.test.mjs` comprueba los tamaños y el formato de las imágenes (PNG RGB de 8 bits, sin transparencia), los textos de las fichas y la propuesta de privacidad.
@@ -56,8 +65,8 @@ Durante unos segundos aparecen ventanas de Voca arriba a la izquierda: no muevas
 ## Antes de enviar a revisión
 
 - [ ] Aprobar y publicar la política de privacidad y los términos, y alinear la sección de la extensión con [privacy-practices.md](privacy-practices.md).
-- [ ] Publicar el instalador firmado y actualizar la descarga del sitio, porque la ficha manda a buscar Voca Desktop ahí.
-- [ ] Subir el ZIP 0.4.0 con `_locales` y comprobar en el panel que aparecen las fichas en inglés y en español.
-- [ ] Cotejar las etiquetas de datos y las certificaciones con el formulario real.
+- [ ] Volver a compilar el instalador con los nuevos textos de Desktop, firmarlo, publicarlo y actualizar la descarga del sitio, porque la ficha manda a buscar Voca Desktop ahí.
+- [ ] Confirmar que la versión del borrador sea menor que 0.4.0. Con autorización, subir el ZIP 0.4.0 con `_locales` y comprobar en el panel que aparecen las fichas en inglés y en español.
+- [ ] Revisar la divulgación previa a la instalación, el uso de metadatos en el catálogo compartido, las categorías de datos y cada certificación con el formulario real.
 - [ ] Revisar las capturas en el panel, que las reduce a 640 × 400.
-- [ ] Completar las [instrucciones para revisores](../docs/chrome-web-store-review.md) con la URL del instalador publicado.
+- [ ] Completar las [instrucciones para revisores](../docs/chrome-web-store-review.md) con la URL y el SHA-256 verificados del instalador publicado.

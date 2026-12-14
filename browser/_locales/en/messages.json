@@ -1,6 +1,6 @@
 {
   "extensionDescription": {
-    "message": "Synchronized lyrics for YouTube Music™ in a separate window, with the Voca Desktop app for Windows.",
+    "message": "Synced lyrics for YouTube Music™ in a floating window. Requires Voca Desktop for Windows.",
     "description": "Manifest description and Chrome Web Store summary. At most 132 characters."
   },
   "actionTitle": {

@@ -37,6 +37,9 @@ internal partial class Program
                     model.Choices.All(c => !c.IsOn && !c.IsLocked && c.Description.Length > 40) && panel.AcceptButton.IsVisible &&
                     panel.SummaryText.Text.StartsWith("Modo local") && panel.SummaryText.Text.Contains("ninguna consulta por su cuenta"),
                     "en una instalación nueva el asistente se abre solo, informa qué se lee y qué se envía, y no trae nada premarcado");
+                Check(panel.PlayerText.Text.Contains("cada pestaña de YouTube Music") && panel.PlayerText.Text.Contains("una sola sesión") &&
+                    model.Choices.First().Description.Contains("catálogo compartido") && model.Choices.First().Description.Contains("visible"),
+                    "el asistente explica la selección entre pestañas y la visibilidad de los datos del catálogo");
                 Check(fixture.Requests.Count == 0 && !window.FindButton.IsEnabled && window.NextLine.Text == LyricsSearch.Pending &&
                     privacy.FirstRunPending, "mientras el asistente espera no sale ninguna consulta, ni automática ni manual");
 

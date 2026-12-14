@@ -6,35 +6,34 @@ Texto para la pestaña **Store listing** con el idioma **English** seleccionado.
 
 Sale del paquete, de `browser/_locales/en/messages.json` (`extensionDescription`). No se edita en el panel.
 
-> Synchronized lyrics for YouTube Music™ in a separate window, with the Voca Desktop app for Windows.
+> Synced lyrics for YouTube Music™ in a floating window. Requires Voca Desktop for Windows.
 
 ## Descripción
 
 Copiar el bloque tal cual, sin las comillas de código. El panel acepta texto plano.
 
 ```text
-Voca shows the synchronized lyrics of what is playing on YouTube Music™ in a separate Windows window that stays on top of your other apps.
+Follow along with YouTube Music™ lyrics in a floating window while you use other apps. Voca Desktop shows the current and next lines and stays in sync when you pause, skip ahead or switch songs.
 
-HOW IT WORKS
-The extension reads the video identifier, title, artist, duration, position, speed and playback state from the music.youtube.com player and hands them to Voca Desktop, a Windows app installed separately. Voca Desktop shows the lyrics and follows them line by line, through pauses, seeks and song changes.
+WHAT YOU NEED
+• Chrome 111 or later and Windows 10 (1809 or later) or 11, x64.
+• Install Voca Desktop separately from voca.lacasadelplan.com.ar. No administrator rights or Voca account required. The extension alone cannot display lyrics. The Voca Desktop interface is in Spanish.
 
-REQUIREMENTS
-• Windows 10 (version 1809 or later) or 11, 64-bit.
-• Voca Desktop, from voca.lacasadelplan.com.ar. The installer does not require administrator rights.
-• Without Voca Desktop the extension cannot show lyrics and its icon shows "!".
-• The Voca Desktop interface is in Spanish.
+WHAT THE EXTENSION READS
+• Until you accept, the extension does not read the player or open Voca Desktop. Your browser saves your choice. You can withdraw consent in the extension options.
+• Only on music.youtube.com, it reads the player in each tab, including background tabs. It reads the video identifier, title, artist, duration, position, speed and playback state.
+• It sends one session at a time to Voca Desktop over a local connection (the nativeMessaging permission) to sync the lyrics. It prioritizes a playing tab. Position, speed and playback state stay on your PC.
+• The extension makes no network requests and does not read audio, passwords or browsing history. No ads or sale of data.
 
-WHAT YOU CAN DO
-• See the current and the next line, or only the lyrics over a transparent background.
-• Look up synchronized versions on LRCLIB or link your own .lrc files.
-• Shift the lyrics earlier or later by half a second, for each song.
-• Choose one of six themes and adjust the font, size, colors and transparency.
+USING VOCA
+• Play a song. Reload any tab that was open when you installed the extension. If you see “!” on the Voca icon, click it to review your consent or retry the connection to Desktop.
+• Link your own .lrc files or use saved lyrics. Adjust the timing for each song in half-second steps.
+• Switch to lyrics-only mode or choose from six themes and customize the font, colors and transparency.
 
-PRIVACY
-• The extension reads nothing until you accept its disclosure screen. You can withdraw your acceptance from its options.
-• It only works on music.youtube.com. It does not read the audio, your Google account, passwords or other tabs, and it makes no network requests: it hands the data to Voca Desktop on your computer.
-• Voca Desktop asks you separately before using online services (Voca Cloud and LRCLIB). Until you choose, it does not look up lyrics online.
-• No advertising and no sale of data.
+OPTIONAL ONLINE SEARCHES IN DESKTOP
+Voca Cloud, automatic search and LRCLIB are off by default. Choose them separately when you first open Voca Desktop and change them under Privacidad (Privacy).
+• If you enable LRCLIB, it receives the title and artist or your search text, plus the lyrics ID when you download a version. Enable automatic search as well to look up songs that have no local lyrics.
+• If you enable both Voca Cloud and LRCLIB, Desktop queries the catalog with the video ID, title, artist and available duration. The first search may save these details in the shared catalog where other people can see them. The server also queries LRCLIB.
 
 YouTube Music is a trademark of Google LLC. Voca is not affiliated with, or endorsed by, Google or YouTube.
 ```
@@ -48,8 +47,8 @@ Subir en este orden desde `store/images/en/`. Las genera `store/scripts/Generar-
 | `01-letras.png` | Synchronized lyrics for YouTube Music™ in a separate window |
 | `02-solo-letra.png` | Lyrics-only mode: the current and next line, over whatever you are doing |
 | `03-apariencia.png` | Six themes, plus your own font, colors and transparency |
-| `04-privacidad.png` | Voca does not look up lyrics online until you choose which services to use |
-| `05-divulgacion.png` | The extension reads nothing until you accept |
+| `04-privacidad.png` | Choose where to look for lyrics |
+| `05-divulgacion.png` | The extension asks before reading the player |
 
 ## Imágenes promocionales (todos los idiomas)
 

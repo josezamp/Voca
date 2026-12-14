@@ -28,14 +28,14 @@ export const legalEn: typeof legalEs = {
         title: 'Scope and controller',
         paragraphs: [
           'This policy covers Voca.Web, the Chrome and Edge extension, Voca Desktop for Windows and Voca Cloud services, including Voca Accounts and Voca Ratings. Voca’s operator in Argentina is responsible for the data processing described in this policy.',
-          'Public registration remains closed. Accounts, ratings and reports are implemented, but actions that require a verified account are not yet available to the general public. The extension is installed manually.',
+          'Public registration remains closed. Accounts, ratings and reports are implemented, but actions that require a verified account are not yet available to the general public. The extension and Voca Desktop are installed separately.',
         ],
       },
       extension: {
         title: 'Player data',
         paragraphs: [
-          'When installed, the extension shows a screen explaining what it reads and where it goes. Until you accept, it does not read the player or open Voca Desktop, and you can withdraw your acceptance from the extension options. The decision is stored in the extension’s storage in your browser, and reading starts only once your acceptance is confirmed as saved. If you withdraw your acceptance, the extension stops reading immediately, and if it cannot save that decision it tells you. Its scripts load only in the top-level page of each music.youtube.com tab and, once you accept, read the video identifier, title, artist, duration, position, speed and playback state. If the identifier is missing, they may extract it from the player link.',
-          'The extension selects a tab in memory and sends this data to Voca Desktop through Chrome Native Messaging, a local browser channel. This lets the app identify the song, find lyrics and follow pauses and seeks. Position, speed and playback state stay on the device.',
+          'When installed, the extension shows a screen explaining what it reads and where it goes. Until you accept, it does not read the player or open Voca Desktop, and you can withdraw your acceptance from the extension options. The extension stores your choice, the date and the disclosure version in your browser. It starts reading only after it verifies that your consent was saved. If you withdraw your acceptance, the extension stops reading immediately, and if it cannot save that decision it tells you. Its scripts load only in the top-level page of each music.youtube.com tab, including background tabs. Once you accept, they read the video identifier, title, artist, duration, position, speed and playback state. If the identifier is missing, they may extract it from the player link.',
+          'The extension keeps sessions in memory and prioritizes playing tabs. It sends data from one session at a time to Voca Desktop through Chrome Native Messaging, a local browser channel. This lets the app identify the song, find lyrics and follow pauses and seeks. Position, speed and playback state stay on the device.',
           'The extension makes no network requests of its own, sends no audio or full URLs and does not access other websites. It does not obtain Google passwords or tokens, read emails or private conversations, or record general browsing history.',
         ],
       },
@@ -50,7 +50,7 @@ export const legalEn: typeof legalEs = {
       cloud: {
         title: 'Voca Cloud',
         paragraphs: [
-          'The shared catalog is optional and disabled until you choose. The first time you open Voca Desktop, a setup screen explains what is sent and lets you choose whether to turn on Voca Cloud, automatic search and LRCLIB. Until you save your choice, Desktop contacts none of those services, and closing that screen authorizes nothing. With all three off, Desktop works in local mode: it makes no requests on its own and uses only stored lyrics and files you import. With Voca Cloud and LRCLIB on, if local lyrics are missing, Desktop may search automatically. To look up the track or identify a version, it sends the provider, video ID, title, artist and available duration to Voca.Api. It does not send local files, settings or offsets.',
+          'The shared catalog is optional and disabled until you choose. The first time you open Voca Desktop, a setup screen explains what is sent and lets you choose whether to turn on Voca Cloud, automatic search and LRCLIB. Until you save your choice, Desktop contacts none of those services, and closing that screen authorizes nothing. With all three off, Desktop works in local mode: it makes no requests on its own and uses only stored lyrics and files you import. Desktop only looks up missing lyrics automatically if you enable both automatic search and LRCLIB. If you enable LRCLIB and Voca Cloud, Desktop queries the catalog or identifies a version by sending the provider, video ID, title, artist and available duration to Voca.Api. It does not send local files, settings or offsets.',
           'These catalog lookups carry no session tokens and are not linked to your account, even when you are signed in. The connection can reveal your IP address. Data from the first lookup may remain in the catalog and be shown to others.',
           'The catalog stores identifiers, recording and lyrics metadata such as title, artist, album and duration, external references, versions, hashes, creation and provider lookup dates and a mismatch counter. It processes external lyrics to compute their hash and discards the text.',
           'To avoid repeated searches, the API caches results by title and artist in memory for 30 minutes by default. Catalog records are kept independently of accounts, with no confirmed deletion schedule.',
@@ -112,7 +112,7 @@ export const legalEn: typeof legalEs = {
         paragraphs: [
           'Voca will use information obtained through the extension in compliance with the Chrome Web Store User Data Policy, including its Limited Use requirements. This applies to derived and aggregated data as well.',
           'The sole purpose is to provide and improve synchronized lyrics display, including lyrics lookup. Transfers and human access are restricted to the circumstances permitted by that policy. Voca does not sell personal data or use it for personalized advertising, lending or creditworthiness assessments.',
-          'This policy does not replace prominent disclosure or informed consent before installing the extension.',
+          'This policy does not replace the prominent disclosure and informed consent required by the Chrome Web Store before installation. Once installed, the extension also asks for consent before reading the player.',
         ],
       },
       contact: {

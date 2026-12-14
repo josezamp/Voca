@@ -25,6 +25,7 @@ Voca Privacy Hardening. Corrige diferencias entre lo que Voca informa y lo que h
 - Validación estricta del registro guardado y decisiones simultáneas procesadas en orden.
 - Una pestaña que pierde el contacto con la extensión deja de leer y espera una autorización nueva.
 - La lectura se mudó al mundo aislado de la extensión: la página ya no puede activarla con eventos propios.
+- **Store Assets Hardening (6.1).** Fichas, divulgación y capturas de privacidad en ambos idiomas. Se aclara qué se lee en cada pestaña de YouTube Music, qué sesión recibe Desktop y qué datos pueden quedar visibles en el catálogo compartido. Las elecciones de privacidad se conservan.
 - **Extensión en español e inglés.** El resumen y los textos del botón salen de `_locales`, según el idioma del navegador (inglés por defecto). Permite una ficha de Chrome Web Store en cada idioma.
 - Sin permisos nuevos. Mismo ID de Chrome Web Store (`hjgmcgedhgcahdnnefepliobgclidfif`). La divulgación de la extensión sigue en la versión 1: no vuelve a preguntar a quien ya aceptó.
 

@@ -2,9 +2,9 @@
 
 ## Qué lee la extensión
 
-Al instalarla, la extensión abre una pantalla que explica qué lee y a dónde va. Hasta que aceptes no lee el reproductor ni abre Voca Desktop. Si no aceptás queda inactiva, y podés retirar tu aceptación desde las opciones de la extensión. La decisión se guarda en el almacenamiento propio de la extensión en tu navegador, sin permisos adicionales. La lectura empieza recién cuando la extensión comprobó que la aceptación quedó guardada. Al retirarla deja de leer en el acto, borra su estado en memoria y cierra el canal con Voca Desktop; si no puede guardar el retiro, sigue detenida, te lo avisa y te sugiere desactivarla o quitarla desde el navegador. Si una pestaña pierde el contacto con la extensión (por ejemplo, al actualizarla o desactivarla), deja de leer y espera una autorización nueva.
+Al instalarla, la extensión abre una pantalla que explica qué lee y a dónde va. Hasta que aceptes no lee el reproductor ni abre Voca Desktop. Si no aceptás queda inactiva, y podés retirar tu aceptación desde las opciones de la extensión. La extensión guarda tu decisión, la fecha y la versión del aviso en IndexedDB en tu navegador, sin permisos adicionales. La lectura empieza recién cuando la extensión comprobó que la aceptación quedó guardada. Al retirarla deja de leer en el acto, borra su estado en memoria y cierra el canal con Voca Desktop; si no puede guardar el retiro, sigue detenida, te lo avisa y te sugiere desactivarla o quitarla desde el navegador. Si una pestaña pierde el contacto con la extensión (por ejemplo, al actualizarla o desactivarla), deja de leer y espera una autorización nueva.
 
-Una vez que aceptás, y solo en el documento principal de `https://music.youtube.com/`, Voca observa el reproductor para sincronizar la letra. Lee el ID del video, título, artista, duración, posición, velocidad y estado de reproducción. Si falta el ID en los metadatos puede extraerlo del enlace del reproductor. Selecciona una pestaña en memoria y envía esos datos al proceso local de Voca Desktop mediante Native Messaging. Cuando no hay una pista activa le indica que está inactivo.
+Una vez que aceptás, Voca observa el reproductor en la página principal de cada pestaña de `https://music.youtube.com/`, incluso en segundo plano, para sincronizar la letra. Lee el ID del video, título, artista, duración, posición, velocidad y estado de reproducción. Si falta el ID en los metadatos puede extraerlo del enlace del reproductor. Mantiene las sesiones en memoria, prioriza las que están reproduciendo música y envía una sola sesión por vez a Voca Desktop mediante Native Messaging. Cuando no hay una pista activa le indica que está inactivo.
 
 La extensión no guarda un historial ni envía el audio, la URL completa, cookies o credenciales. No realiza solicitudes de red propias. Las búsquedas de letras que puede iniciar el escritorio se detallan más abajo.
 
@@ -40,18 +40,18 @@ Quien administra el equipo puede restringir los servicios con `appsettings.json`
 
 ## Lo que envía el escritorio
 
-Voca Cloud usa la dirección de `appsettings.json`, junto a `Voca.exe`, y solo se consulta si lo activaste. Se desactiva desde **Privacidad**, con `"Enabled": false` en ese archivo o con la variable `VOCA_CLOUD=off`. Activo, y con LRCLIB también activo, el escritorio envía una solicitud por canción, solo cuando no hay letra local:
+Voca Cloud usa la dirección de `appsettings.json`, junto a `Voca.exe`, y solo se consulta si lo activaste. Se desactiva desde **Privacidad**, con `"Enabled": false` en ese archivo o con la variable `VOCA_CLOUD=off`. Con Voca Cloud y LRCLIB activos, el escritorio envía los siguientes datos al consultar el catálogo. La búsqueda automática requiere además tu permiso y solo se inicia si falta una letra local.
 
 | Dato | Motivo |
 | --- | --- |
 | `provider` (`youtube`) e ID del video | Identificar la grabación |
 | Título, artista, duración | Buscar candidatas |
 
-No envía archivos locales, desfases, posición de reproducción, historial, identificadores de instalación ni datos de la cuenta del navegador. La consulta de letras es anónima también con la sesión iniciada: no lleva el token de la cuenta. El User-Agent es `Voca/` seguido de la versión del escritorio, por ejemplo `Voca/0.4.0`.
+No envía archivos locales, desfases, posición de reproducción, historial, identificadores de instalación ni datos de la cuenta del navegador. La consulta al catálogo no lleva el token de la cuenta. El servidor puede ver la IP. Los datos de la primera consulta pueden quedar en el catálogo compartido y mostrarse a otras personas. El User-Agent es `Voca/` seguido de la versión del escritorio, por ejemplo `Voca/0.4.0`.
 
 Valorar o reportar son acciones que iniciás vos desde el menú. Al abrir esa ventana el escritorio consulta las valoraciones públicas de la versión (sin token). Si valorás, envía los identificadores de la asociación y de la versión, las estrellas y el hash del contenido guardado; si reportás, la categoría y el texto que escribas. Esas dos operaciones llevan el token de tu cuenta. El texto de la letra no se envía nunca, tampoco al pedir que se actualice una versión: en ese caso es el servidor quien consulta al proveedor. No hay cola sin conexión ni envíos automáticos por reproducción.
 
-A LRCLIB, el escritorio le envía como hasta ahora el título y el artista al buscar, y el ID del registro elegido (por la persona o por la elección automática) al descargar una letra de Voca Cloud. Con LRCLIB desactivado en **Privacidad** no le envía nada, y tampoco consulta el catálogo de Voca Cloud, porque esa consulta hace que el servidor busque en LRCLIB.
+Al buscar en LRCLIB, el escritorio envía el título y el artista, variantes o el texto que escribas. Al descargar una versión elegida manual o automáticamente, envía su ID. Con LRCLIB desactivado en **Privacidad** no le envía nada, y tampoco consulta el catálogo de Voca Cloud, porque esa consulta hace que el servidor busque en LRCLIB.
 
 ## Cuentas
 

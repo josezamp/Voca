@@ -88,16 +88,37 @@ try {
     if (seen.title !== expected.actionPending.message) throw new Error("Título del botón no localizado: " + seen.title);
 
     const tab = session(page.webSocketDebuggerUrl);
-    await tab.send("Emulation.setDeviceMetricsOverride", { width: 760, height: 900, deviceScaleFactor: 2, mobile: false });
+    await tab.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 900, deviceScaleFactor: 2, mobile: false });
     await until("los textos y el estado", () => evaluate(tab, `document.readyState === "complete" &&
-        document.documentElement.lang === "${language}" && document.querySelector("#accept").textContent.length > 0 &&
+        document.documentElement.lang === "${language}" && document.querySelector("#accept").textContent.length > 0 && !document.querySelector("#accept").disabled &&
         document.fonts.status === "loaded"`));
-    await sleep(400);
+    const checkLayout = async () => {
+        const ok = await evaluate(tab, `document.documentElement.scrollWidth <= innerWidth &&
+            [...document.querySelectorAll("[data-text]")].every(el => el.textContent.trim() && el.textContent !== "undefined") &&
+            ["accept", "decline"].every(id => document.getElementById(id).getClientRects().length > 0) &&
+            document.getElementById("withdraw").hidden && !document.getElementById("status").textContent`);
+        if (!ok) throw new Error("Divulgación incompleta o con desborde en " + language);
+    };
+    await checkLayout();
+    await tab.send("Emulation.setDeviceMetricsOverride", { width: 1180, height: 900, deviceScaleFactor: 2, mobile: false });
+    await checkLayout();
     const box = await evaluate(tab, `(() => { const r = document.querySelector("main").getBoundingClientRect();
         return { x: r.x, y: r.y, width: r.width, height: r.height }; })()`);
     const shot = await tab.send("Page.captureScreenshot", {
         format: "png", captureBeyondViewport: true, clip: { ...box, scale: 1 }
     });
+    // Probar los tres controles después de fotografiar el estado inicial, sin abrir sitios ni iniciar Desktop.
+    for (const id of ["decline", "accept", "withdraw"]) {
+        await evaluate(tab, `document.getElementById("${id}").click()`);
+        await until("respuesta al botón " + id, () => evaluate(tab, `!document.getElementById("accept").disabled`));
+        const state = await evaluate(tab, `(async () => ({
+            accepted: (await chrome.runtime.sendMessage({ type: "voca-disclosure-status" })).accepted,
+            canWithdraw: !document.getElementById("withdraw").hidden,
+            status: document.getElementById("status").textContent
+        }))()`);
+        if (state.accepted !== (id === "accept") || state.canWithdraw !== state.accepted || !state.status)
+            throw new Error("Estado inesperado después de " + id + " en " + language);
+    }
     tab.close();
     writeFileSync(output, Buffer.from(shot.data, "base64"));
     console.log(JSON.stringify({ language, ...seen, width: box.width, height: box.height }));
