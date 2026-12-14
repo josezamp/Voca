@@ -94,7 +94,7 @@ Menú del logo, grupo de cuenta:
 - La cuenta nace pendiente y solo se habilita al confirmar el correo con un token de Identity. El enlace lleva a una página que pide una acción explícita.
 - Registro, reenvío y recuperación responden igual exista o no el correo. Si ya tenía cuenta, esa persona recibe un aviso.
 - Límites por IP (`ApiLimits:AccountsPerMinute`, `ApiLimits:SignInPerMinute`), espera entre correos por cuenta y bloqueo temporal tras 5 contraseñas incorrectas.
-- Las contraseñas no se registran. Los registros usan el identificador interno de la cuenta.
+- Los [logs de Voca.Api](logging-data-minimization.md) omiten la identidad de la cuenta, las credenciales y los enlaces. Los fallos de correo y mantenimiento generan avisos generales. Los contadores de acceso, bloqueos y sesiones siguen en la base de datos.
 
 ## Registro y reaceptación (etapa 7.1)
 

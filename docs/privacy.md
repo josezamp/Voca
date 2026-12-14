@@ -92,13 +92,12 @@ No guarda:
 - Perfiles anónimos, IPs ni historiales de escucha, con cuenta o sin ella. La primera persona que resuelve un video no queda asociada a él.
 - El texto de letras externas. LRCLIB no declara una licencia para su contenido, así que el servidor no lo persiste ni lo redistribuye.
 
-## Registros del servidor
+## Registros de Voca.Api
 
-- No se registra el cuerpo de las solicitudes, el contenido de las letras ni los títulos consultados.
-- Se registran IDs internos (`TrackId`, `LyricsId`), conteos y tipos de falla de proveedores.
-- El rate limiting usa la IP (IPv6 agrupada por /64) en memoria, durante el minuto de la ventana. No se persiste. Las escrituras de valoraciones, los reportes y las actualizaciones a pedido se limitan por cuenta, con el identificador interno, también solo en memoria.
-- De valoraciones, verificaciones y reportes se registran identificadores internos, nunca las estrellas ni el texto de un reporte.
-- Los errores devuelven un `traceId` para correlacionar, sin trazas ni datos de infraestructura.
+- La aplicación registra avisos operativos, tipos de falla y cantidades de resultados descartados de LRCLIB. El manejador de errores internos genera un `traceId` aleatorio por solicitud y lo comparte con la respuesta para localizar el incidente.
+- Se omiten rutas, consultas, IP, cabeceras, cuerpos, credenciales, excepciones y eventos de actividad individual. Los identificadores de cuentas, pistas, letras, versiones y asociaciones quedan fuera de estos logs.
+- Los límites de solicitudes usan en memoria la IP o un prefijo IPv6 /64, o bien la cuenta, durante ventanas de un minuto o una hora según la operación. Estas ventanas son independientes de la retención de logs.
+- IIS, Cloudflare y los recolectores pueden guardar datos de conexión y URL por separado. Quedan pendientes la inspección del entorno, los registros anteriores y los plazos de borrado. Ver [alcance y pruebas](architecture/logging-data-minimization.md).
 
 ## Política de almacenamiento de letras
 

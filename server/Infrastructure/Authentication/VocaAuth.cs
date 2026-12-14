@@ -305,7 +305,7 @@ public sealed class IdentityMaintenance(IServiceProvider services, IOptions<Acco
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    logger.LogWarning("No se pudieron borrar los tokens vencidos: {Error}", ex.GetType().Name);
+                    logger.LogWarning("No se pudieron borrar los tokens vencidos.");
                 }
             } while (await timer.WaitForNextTickAsync(stoppingToken));
         }
@@ -331,7 +331,7 @@ public sealed class IdentityMaintenance(IServiceProvider services, IOptions<Acco
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Sin las tablas de cuentas (migración pendiente) el catálogo sigue funcionando; se reintenta cada minuto.
-            logger.LogError(ex, "No se pudieron registrar los roles y el cliente de escritorio");
+            logger.LogError("No se pudieron registrar los roles y el cliente de escritorio");
         }
     }
 }

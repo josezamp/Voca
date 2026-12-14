@@ -28,7 +28,7 @@ public enum LookupStatus
 public sealed record ResolveCommand(string Provider, string ExternalId, string Title, string Artist, string? Album, int? DurationMs);
 
 public sealed class CatalogService(VocaDbContext db, IEnumerable<ILyricsProvider> providers, ProviderSearch search,
-    IOptions<CatalogOptions> options, TimeProvider time, ILogger<CatalogService> logger)
+    IOptions<CatalogOptions> options, TimeProvider time)
 {
     public const string TitleArtistSearch = "title-artist-search";
     private const int MaxConflictCount = 1_000_000;
@@ -76,7 +76,6 @@ public sealed class CatalogService(VocaDbContext db, IEnumerable<ILyricsProvider
         try
         {
             await db.SaveChangesAsync(cancellationToken);
-            logger.LogInformation("Pista {TrackId} registrada", track.Id);
             return track;
         }
         catch (DbUpdateException)
@@ -169,7 +168,6 @@ public sealed class CatalogService(VocaDbContext db, IEnumerable<ILyricsProvider
                     .SetProperty(l => l.Status, AssociationStatus.AutomaticMatch)
                     .SetProperty(l => l.VerifiedByUserId, (Guid?)null).SetProperty(l => l.VerifiedAtUtc, (DateTime?)null)
                     .SetProperty(l => l.DurationDifferenceMs, difference).SetProperty(l => l.UpdatedAtUtc, now), cancellationToken);
-                logger.LogInformation("Asociación {TrackLyricsId}: pasa a la versión {VersionId}", link.Id, version.Id);
             }
             return;
         }
@@ -236,7 +234,6 @@ public sealed class CatalogService(VocaDbContext db, IEnumerable<ILyricsProvider
             try
             {
                 await db.SaveChangesAsync(cancellationToken);
-                if (latest is not null) logger.LogInformation("Letra {LyricsId}: nueva versión {Version}", lyrics.Id, version.VersionNumber);
                 return version;
             }
             catch (DbUpdateException) when (attempt < 3)

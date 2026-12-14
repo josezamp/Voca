@@ -17,6 +17,8 @@ Este documento describe cómo preparar y publicar la API. No hay un despliegue c
 | HTTPS | Opcional (`http://localhost:5187`) | Redirección a HTTPS y HSTS |
 | Registros | Consola legible | JSON estructurado en consola |
 
+En ambos ambientes se aplica la [política de registros de Voca.Api](../architecture/logging-data-minimization.md). `Logging:LogLevel:Default` vale `None` y `Voca.Api` vale `Information`. Los niveles permiten reducir la salida. Subirlos no habilita categorías externas ni contextos de solicitud. Para comprobar disponibilidad usar `/health` y para localizar un error interno usar el `traceId` de la respuesta. Verificar por separado la captura de consola, IIS, Cloudflare y los recolectores.
+
 Toda la configuración se puede sobrescribir con variables de entorno, usando `__` como separador: `ConnectionStrings__Voca`, `Providers__LrcLib__Contact`, `ApiLimits__ResolvePerMinute`.
 
 | Sección | Clave | Predeterminado | Para qué |

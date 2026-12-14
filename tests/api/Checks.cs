@@ -34,6 +34,7 @@ internal static class Checks
         try
         {
             Console.WriteLine(Api.SqlServer is null ? "Base de datos: SQLite temporal" : "Base de datos: SQL Server con migraciones");
+            await LoggingChecks.Run();
             await Registration();
             await SearchFallback();
             await MetadataConflicts();

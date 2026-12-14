@@ -21,6 +21,24 @@ using Voca.Api.Infrastructure.Persistence;
 var builder = WebApplication.CreateBuilder(args);
 var limits = builder.Configuration.GetSection(ApiLimitsOptions.Section).Get<ApiLimitsOptions>() ?? new();
 
+// Las categorías del framework pueden volcar peticiones, tokens, consultas SQL o excepciones.
+// Una regla específica por proveedor tiene prioridad sobre AddFilter. Aplicar el límite a cada regla,
+// incluso al recargar la configuración, y al caso sin regla explícita.
+builder.Services.Configure<LoggerFactoryOptions>(o => o.ActivityTrackingOptions = ActivityTrackingOptions.None);
+builder.Services.PostConfigure<LoggerFilterOptions>(options =>
+{
+    options.CaptureScopes = false;
+    options.Rules.Insert(0, new LoggerFilterRule(null, null, options.MinLevel, null));
+    for (int i = 0; i < options.Rules.Count; i++)
+    {
+        var rule = options.Rules[i];
+        options.Rules[i] = new LoggerFilterRule(rule.ProviderName, rule.CategoryName, rule.LogLevel,
+            (provider, category, level) => level >= LogLevel.Information &&
+                (category == typeof(ApiExceptionHandler).FullName || category == typeof(AccountService).FullName ||
+                 category == typeof(IdentityMaintenance).FullName || category == typeof(LrcLibLyricsProvider).FullName) &&
+                (rule.Filter?.Invoke(provider, category, level) ?? true));
+    }
+});
 if (builder.Environment.IsProduction())
     builder.Logging.AddJsonConsole(o => o.IncludeScopes = false);
 
@@ -78,6 +96,7 @@ if (lrclib.Enabled)
                 System.Net.Http.Headers.ProductInfoHeaderValue.TryParse($"(+{o.Contact})", out var contact))
                 http.DefaultRequestHeaders.UserAgent.Add(contact);
         })
+        .RemoveAllLoggers()
         .AddResilienceHandler("lrclib", (pipeline, context) =>
         {
             var o = context.ServiceProvider.GetRequiredService<IOptions<LrcLibOptions>>().Value;
@@ -113,7 +132,7 @@ builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = c =>
 {
     // Sin trazas ni rutas internas; solo un identificador para correlacionar con el registro.
     c.ProblemDetails.Extensions.Remove("exception");
-    c.ProblemDetails.Extensions["traceId"] = c.HttpContext.TraceIdentifier;
+    c.ProblemDetails.Extensions["traceId"] = ApiExceptionHandler.ErrorId(c.HttpContext);
 });
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddVocaRateLimiting(limits);

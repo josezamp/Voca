@@ -56,7 +56,7 @@ public sealed class RatingRanking(IOptions<RatingsOptions> options)
         count > 0 && count >= Options.MinimumRecommendationVotes && (double)sum / count >= Options.MinimumRecommendationAverage;
 }
 
-public sealed class RatingService(VocaDbContext db, RatingRanking ranking, TimeProvider time, ILogger<RatingService> logger)
+public sealed class RatingService(VocaDbContext db, RatingRanking ranking, TimeProvider time)
 {
     // La asociación con la versión pedida, solo si esa versión pertenece a la misma letra.
     public async Task<(TrackLyrics Link, LyricsVersion Version)?> FindAsync(Guid associationId, Guid versionId, CancellationToken cancellationToken)
@@ -123,7 +123,6 @@ public sealed class RatingService(VocaDbContext db, RatingRanking ranking, TimeP
             try
             {
                 await db.SaveChangesAsync(cancellationToken);
-                if (created) logger.LogInformation("Valoración registrada para la asociación {TrackLyricsId}", associationId);
                 return (RatingFailure.None, new(rating.Stars, rating.CreatedAtUtc, rating.UpdatedAtUtc));
             }
             catch (DbUpdateException) when (created && attempt < 2)

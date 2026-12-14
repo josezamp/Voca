@@ -98,7 +98,7 @@ Entidad aparte de las valoraciones. Un reporte no cambia la puntuación, no ocul
 - Moderación con `VocaAuth.ModeratorPolicy` y, además, el rol comprobado en la base: quitar un rol surte efecto aunque el token siga vigente.
 - Límites por cuenta para valorar, reportar y pedir actualizaciones. En esas rutas, OpenIddict inicializa el contexto antes de que `UseRateLimitIdentity` valide el token y seleccione el cupo por cuenta o, sin token válido, por IP. La autorización se comprueba a continuación. Las demás rutas aplican el cupo por IP antes de autenticar, incluso si OpenIddict rechaza la petición a `/connect/token`.
 - CORS sin cambios: `PUT` y `DELETE` no se habilitaron para orígenes web.
-- Los registros llevan identificadores internos, nunca estrellas ni el texto de un reporte.
+- Los [logs de Voca.Api](logging-data-minimization.md) omiten votos, reportes y verificaciones, incluidos los identificadores de cuenta, asociación y versión. Los datos necesarios para estas operaciones siguen en la base.
 
 ## Escritorio
 

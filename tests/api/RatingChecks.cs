@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Voca.Api.Domain;
 using Voca.Api.Features.Providers;
 using Voca.Api.Infrastructure.Persistence;
@@ -407,7 +408,8 @@ internal static class RatingChecks
 
     private static async Task Deletion()
     {
-        await using var api = new Api();
+        var logs = new LogCapture();
+        await using var api = new Api(logs.Register);
         api.Lrclib.Respond = _ => Ok(Rows(Row(2, "Tema", "Banda", "Estudio", 185, synced: Uno), Row(3, "Tema", "Banda", "Otra", 185, synced: "[00:00.00]Otra")));
         var http = api.CreateClient();
         var resolved = await Resolve(http, "deletion001", "Tema", "Banda", 185_000);
@@ -445,6 +447,11 @@ internal static class RatingChecks
             "no se borran pistas, letras, versiones ni asociaciones; lo que verificó sigue verificado, sin su identidad");
         Check((await Flow.Send(http, HttpMethod.Put, first.Route + "/ratings/me", ana.Access, new { stars = 5, contentHash = first.Hash })).Status == HttpStatusCode.Unauthorized,
             "el token de una cuenta eliminada ya no sirve para valorar");
+        Check(logs.Events.IsEmpty, "catálogo, registro, sesión, votos, reportes, moderación y baja no generan logs de actividad");
+        api.Mail.Fail = true;
+        var recovery = await http.PostAsJsonAsync("/api/v1/accounts/forgot-password", new { email = "beto@voca.test" });
+        Check(recovery.StatusCode == HttpStatusCode.Accepted && logs.Events.Single().IsSafe(LogLevel.Warning,
+            "No se pudo enviar un correo de cuenta."), "un fallo de correo deja solo el aviso operativo, sin identificar la cuenta");
     }
 
     private static async Task Limits()

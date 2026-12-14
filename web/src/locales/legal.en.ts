@@ -86,9 +86,9 @@ export const legalEn: typeof legalEs = {
       retention: {
         title: 'Logs and retention',
         paragraphs: [
-          'Voca.Api logs operational events, internal identifiers, counts, errors and, for some failures, paths and exceptions. To limit requests it uses the IP address or an IPv6 prefix in memory in one-minute windows. Certain operations use per-account limits over a minute or an hour. These windows do not determine log retention.',
+          'Voca.Api limits its logs to operational notices, types of failures and counts of discarded results. When an internal error occurs, it generates a random code to help locate that error without logging your account or the song. To limit requests it uses the IP address or an IPv6 prefix in memory in one-minute windows. Certain operations use per-account limits over a minute or an hour. These windows do not determine log retention.',
           'Authentication uses failed attempts, lockouts, dates and session states to protect your account. By default, access lasts 15 minutes and sessions allow up to 30 days of inactivity and 90 days in total. A daily task requests cleanup of eligible tokens and authorizations with a configurable 14-day threshold. Expiration does not guarantee immediate deletion.',
-          'Account data is kept while the account exists. An expired unconfirmed registration may be removed on a new registration attempt. Account deletion revokes sessions. Security and API logs, IIS server logs and Cloudflare logs are managed separately. They may include IP addresses or other connection data. Their contents, access and retention and the backup deletion cycle still need confirmation.',
+          'Account data is kept while the account exists. An expired unconfirmed registration may be removed on a new registration attempt. Account deletion revokes sessions. The IIS server, Cloudflare and other diagnostic systems may separately record your IP address, the requested URL and other connection data. We still need to confirm which logs are kept in production, who can access them, how long they are retained and when backups are deleted.',
         ],
       },
       web: {

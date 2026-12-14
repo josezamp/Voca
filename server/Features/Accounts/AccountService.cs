@@ -219,7 +219,6 @@ public sealed class AccountService(UserManager<VocaUser> users, SessionService s
             errors[""] = ["No se pudo eliminar la cuenta. Intentá de nuevo."];
             return errors;
         }
-        logger.LogInformation("Cuenta {UserId} eliminada", user.Id);
         await SendAsync("deleted", user, () => Task.FromResult(AccountEmails.AccountDeleted(email, username)), throttle: false);
         return errors;
     }
@@ -318,7 +317,7 @@ public sealed class AccountService(UserManager<VocaUser> users, SessionService s
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             cache.Remove(key);
-            logger.LogWarning("No se pudo enviar el correo {Kind} de la cuenta {UserId}: {Error}", kind, user.Id, ex.GetType().Name);
+            logger.LogWarning("No se pudo enviar un correo de cuenta.");
         }
     }
 

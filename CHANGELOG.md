@@ -2,6 +2,12 @@
 
 Versiones de Voca Desktop y de la extensión, que comparten número. Voca.Api y Voca.Web se versionan aparte. Las versiones de la divulgación, del formato de `privacy.json` y de los documentos legales son independientes de este número (ver [docs/architecture/privacy-hardening.md](docs/architecture/privacy-hardening.md#estados-del-consentimiento)).
 
+## Voca.Api · etapa 7.2.1, sin publicar
+
+- Se quitaron de los logs los eventos de actividad de cuentas, catálogo, valoraciones y moderación. Las fallas de correo e inicialización conservan avisos generales.
+- La API restringe las categorías de diagnóstico en todos los ambientes. Un error 500 del manejador central deja un tipo de falla y el mismo código aleatorio que recibe el cliente. Se omiten las rutas, las excepciones y el contexto de la solicitud.
+- Se añadieron pruebas de los eventos recibidos por los proveedores y se ajustó el borrador de privacidad en ambos idiomas. Siguen pendientes la verificación de la infraestructura y la aprobación de los documentos.
+
 ## Voca.Api · etapa 7.1, sin publicar
 
 - Ratings valida el token después de inicializar OpenIddict, manteniendo los límites por cuenta y por IP.

@@ -84,9 +84,9 @@ export const legalEs = {
       retention: {
         title: 'Registros y conservación',
         paragraphs: [
-          'Voca.Api registra eventos operativos, identificadores internos, recuentos, errores y, en ciertos fallos, rutas y excepciones. Para limitar solicitudes usa en memoria la IP o un prefijo IPv6 en ventanas de un minuto. Algunas operaciones usan límites por cuenta de un minuto o una hora. Estas ventanas no determinan cuánto duran los registros.',
+          'Voca.Api limita sus registros a avisos de funcionamiento, tipos de falla y recuentos de resultados descartados. Ante un error interno genera un código aleatorio para ubicar ese fallo sin registrar tu cuenta ni la canción. Para limitar solicitudes usa en memoria la IP o un prefijo IPv6 en ventanas de un minuto. Algunas operaciones usan límites por cuenta de un minuto o una hora. Estas ventanas no determinan cuánto duran los registros.',
           'La autenticación usa intentos fallidos, bloqueos, fechas y estados de sesión para proteger la cuenta. Por defecto el acceso dura 15 minutos y la sesión permite hasta 30 días de inactividad y 90 días en total. Una tarea diaria solicita la limpieza de tokens y autorizaciones elegibles con un umbral configurable de 14 días. El vencimiento no garantiza el borrado inmediato.',
-          'Los datos de la cuenta se conservan mientras exista. Un registro sin confirmar cuyo plazo venció puede eliminarse al volver a intentar el alta. La baja revoca las sesiones. Los registros de seguridad y de la API, los del servidor IIS y los de Cloudflare se administran por separado. Pueden incluir IP u otros datos de conexión. Faltan confirmar su contenido, acceso y retención y el ciclo de borrado de las copias de seguridad.',
+          'Los datos de la cuenta se conservan mientras exista. Un registro sin confirmar cuyo plazo venció puede eliminarse al volver a intentar el alta. La baja revoca las sesiones. El servidor IIS, Cloudflare y otros sistemas de diagnóstico pueden registrar por separado tu IP, la dirección solicitada y otros datos de conexión. Falta confirmar qué registros se guardan en producción, quién accede, cuánto tiempo se conservan y cuándo se eliminan las copias de seguridad.',
         ],
       },
       web: {

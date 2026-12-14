@@ -45,7 +45,7 @@ public static class ModerationEndpoints
 
     private static async Task<Results<Ok<VerificationResponse>, ValidationProblem, UnauthorizedHttpResult, ProblemHttpResult>> VerifyAsync(
         Guid associationId, VerificationRequest? request, ClaimsPrincipal principal, AccountService accounts, VocaDbContext db,
-        TimeProvider time, ILoggerFactory logs, CancellationToken cancellationToken)
+        TimeProvider time, CancellationToken cancellationToken)
     {
         if (await accounts.FindActiveAsync(principal) is not { } user) return TypedResults.Unauthorized();
         if (!await accounts.IsModeratorAsync(user)) return Forbidden();
@@ -61,12 +61,11 @@ public static class ModerationEndpoints
                 .SetProperty(l => l.UpdatedAtUtc, now), cancellationToken);
         if (updated == 0)
             return TypedResults.Problem(title: "La asociación ya apunta a otra versión. Revisá la versión actual.", statusCode: StatusCodes.Status409Conflict);
-        logs.CreateLogger("Voca.Api.Moderation").LogInformation("Asociación {TrackLyricsId} verificada por {UserId}", associationId, user.Id);
         return TypedResults.Ok(new VerificationResponse(associationId, versionId, AssociationStatus.Verified, now));
     }
 
     private static async Task<Results<Ok<VerificationResponse>, UnauthorizedHttpResult, ProblemHttpResult>> UnverifyAsync(Guid associationId,
-        ClaimsPrincipal principal, AccountService accounts, VocaDbContext db, TimeProvider time, ILoggerFactory logs, CancellationToken cancellationToken)
+        ClaimsPrincipal principal, AccountService accounts, VocaDbContext db, TimeProvider time, CancellationToken cancellationToken)
     {
         if (await accounts.FindActiveAsync(principal) is not { } user) return TypedResults.Unauthorized();
         if (!await accounts.IsModeratorAsync(user)) return Forbidden();
@@ -77,7 +76,6 @@ public static class ModerationEndpoints
                 .SetProperty(l => l.UpdatedAtUtc, now), cancellationToken);
         var link = await db.TrackLyrics.AsNoTracking().FirstOrDefaultAsync(l => l.Id == associationId, cancellationToken);
         if (link is null) return Missing();
-        logs.CreateLogger("Voca.Api.Moderation").LogInformation("Verificación de {TrackLyricsId} retirada por {UserId}", associationId, user.Id);
         return TypedResults.Ok(new VerificationResponse(associationId, link.LyricsVersionId, link.Status, link.VerifiedAtUtc));
     }
 

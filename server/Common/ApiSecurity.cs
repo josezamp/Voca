@@ -138,9 +138,19 @@ public static class ApiSecurity
     }
 }
 
-// Errores no controlados: Problem Details sin detalles internos. El registro conserva el tipo, no el cuerpo.
+// Errores no controlados: Problem Details sin detalles internos. Un ID aleatorio por solicitud, independiente de la conexión y las cabeceras.
 public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger<ApiExceptionHandler> logger) : IExceptionHandler
 {
+    private static readonly object ErrorIdKey = new();
+
+    internal static string ErrorId(HttpContext context)
+    {
+        if (context.Items[ErrorIdKey] is string id) return id;
+        var fresh = Guid.NewGuid().ToString("N");
+        context.Items[ErrorIdKey] = fresh;
+        return fresh;
+    }
+
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellationToken)
     {
         int status;
@@ -159,7 +169,14 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger
                 title = "La operación tardó demasiado.";
                 break;
             default:
-                logger.LogError(exception, "Error no controlado en {Path}", context.Request.Path);
+                // Nunca pasar la excepción al proveedor. Hasta el mensaje interno puede incluir SQL o una URL.
+                var failure = exception switch
+                {
+                    System.Data.Common.DbException or Microsoft.EntityFrameworkCore.DbUpdateException => "database",
+                    HttpRequestException => "http",
+                    _ => "unexpected"
+                };
+                logger.LogError("Error interno {Failure} ({TraceId})", failure, ErrorId(context));
                 status = StatusCodes.Status500InternalServerError;
                 title = "Ocurrió un error inesperado.";
                 break;
@@ -167,7 +184,7 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger
         context.Response.StatusCode = status;
         return await problems.TryWriteAsync(new ProblemDetailsContext
         {
-            HttpContext = context, Exception = exception,
+            HttpContext = context,
             ProblemDetails = new ProblemDetails { Status = status, Title = title }
         });
     }
